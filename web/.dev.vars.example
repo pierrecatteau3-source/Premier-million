@@ -1,0 +1,3 @@
+# Copie ce fichier en .dev.vars pour le développement local.
+# En ligne : le secret se règle dans le tableau de bord Cloudflare, ou avec « npx cf workers secrets update ».
+SIGNUP_CODE="choisis-un-code"

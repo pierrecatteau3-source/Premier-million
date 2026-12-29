@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { PRIVATE_IDS, PUBLIC_IDS } from "@shared/achievements";
+import { RULE_IDS, hasRecovered, levelOf, newlyUnlocked, points, status, type Context } from "@/domain/achievements";
+import type { Facts, Market } from "@/domain/types";
+import { emptyProgress } from "@/domain/types";
+import { asset, buy, context, income, manual, market, profile, sell, series } from "./helpers";
+import { SUCCES } from "@/engine/succes.js";
+
+const CW8 = "equity:CW8.PA";
+const crypto = () => asset({ pillar: "crypto", kind: "crypto", instrument: "crypto:BTC" });
+const worth = (value: number) => { const h = manual({ pillar: "other", kind: "savings" }); return context({ assets: [h], movements: [buy(h, "2026-12-01", value)] }); };
+const earned = (gain: number, paid = 100_000) => { const a = asset(); return context({ assets: [a], movements: [buy(a, "2026-12-01", paid, 1)] }, market({ series: [series(CW8, [["2026-12-01", paid], ["2026-12-28", paid + gain]])] })); };
+const paid = (months: string[], today = "2026-12-29") => { const h = manual(); return context({ assets: [h], movements: months.map((m) => buy(h, `${m}-05`, 100)) }, market(), today); };
+const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => `${from + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
+const marked = (id: string) => context({ progress: { ...emptyProgress(), marks: { [id]: "2026-12-29" } } });
+const owns = (...l: { pillar: Facts["assets"][number]["pillar"]; kind: Facts["assets"][number]["kind"]; v: number }[]) => { const as = l.map((o) => manual({ pillar: o.pillar, kind: o.kind })); return context({ assets: as, movements: as.map((a, i) => buy(a, "2026-12-01", l[i]!.v)) }); };
+const waves = (closes: number[], o: { paidEvery?: boolean; sellIn?: string } = {}): Context => {
+  const a = asset();
+  const month = (i: number) => `2026-${String(i + 1).padStart(2, "0")}`;
+  const s = series(CW8, closes.map((c, i) => [`${month(i)}-01`, c]));
+  const movements = [buy(a, "2026-01-01", closes[0]! * 100, 100), ...(o.paidEvery ? closes.slice(1).map((c, i) => buy(a, `${month(i + 1)}-02`, c, 1)) : []), ...(o.sellIn ? [sell(a, `${o.sellIn}-10`, 10, 1)] : [])];
+  return context({ assets: [a], movements }, market({ series: [s] }));
+};
+const note = (text: string, date = "2026-01-01", verdict: -1 | 0 | 1 | 2 = -1) => ({ id: text + date, date, text, verdict });
+const notes = (n: number) => context({ decisions: Array.from({ length: n }, (_, i) => note(`Décision ${i}`)) });
+
+/** Pour chaque succès : une situation qui le donne, et une toute proche qui ne le donne pas. */
+const CASES: Record<string, [yes: () => Context, no: () => Context]> = {
+  pas: [() => worth(1), () => context()],
+  chariot: [() => worth(1), () => context({ assets: [manual()] })],
+  drapeau: [() => context({ assets: [asset({ kind: "stock" })] }), () => context({ assets: [asset()] })],
+  bitcoin: [() => context({ assets: [crypto()] }), () => context({ assets: [asset()] })],
+  maison: [() => context({ assets: [manual()] }), () => context({ assets: [asset()] })],
+  cochon: [() => context({ profile: profile({ monthlySaving: 200 }) }), () => context()],
+  euro: [() => context({ profile: profile({ emergencyFund: 1 }) }), () => context()],
+  carte: [() => context({ profile: profile({ monthlySaving: 1, emergencyFund: 1, monthlyExpenses: 1, birthYear: 1995 }) }), () => context({ profile: profile({ monthlySaving: 1, emergencyFund: 1, birthYear: 1995 }) })],
+  avion: [() => context({ profile: profile({ targetsChosen: true }) }), () => context()],
+  borne: [() => worth(1e3), () => worth(999)], de: [() => worth(5e3), () => worth(4999)], medaille: [() => worth(1e4), () => worth(9999)], marches: [() => worth(25e3), () => worth(24999)],
+  barres: [() => worth(5e4), () => worth(49999)], casque: [() => worth(1e5), () => worth(99999)], mallette: [() => worth(145e3), () => worth(144999)], etoile: [() => worth(25e4), () => worth(249999)],
+  sablier: [() => worth(5e5), () => worth(499999)], lunettes: [() => worth(9e5), () => worth(899999)], trophee: [() => worth(1e6), () => worth(999999)],
+  calendrier: [() => paid(["2026-10", "2026-11", "2026-12"]), () => paid(["2026-11", "2026-12"])],
+  coureur: [() => paid(range(2026, 6), "2026-06-20"), () => paid(range(2026, 5), "2026-05-20")],
+  basket: [() => paid(range(2025, 12)), () => paid(range(2025, 11))],
+  haltere: [() => paid(range(2023, 24)), () => paid(range(2023, 23))],
+  ble: [() => paid(range(2023, 36)), () => paid(range(2023, 35))],
+  sapin: [() => paid(range(2021, 60)), () => paid(range(2021, 59))],
+  gateau: [() => context({ profile: profile({ createdAt: "2025-12-29" }) }), () => context({ profile: profile({ createdAt: "2025-12-30" }) })],
+  cadeau: [() => paid(["2025-01"]), () => paid(["2025-02"])],
+  chevrons: [() => { const h = manual(); return context({ assets: [h], movements: [buy(h, "2026-12-01", 300)], profile: profile({ monthlySaving: 200 }) }); }, () => { const h = manual(); return context({ assets: [h], movements: [buy(h, "2026-12-01", 200)], profile: profile({ monthlySaving: 200 }) }); }],
+  joker: [() => paid(range(2025, 12)), () => paid(range(2025, 12).filter((m) => m !== "2025-07"))],
+  marteau: [() => owns(...Array.from({ length: 5 }, () => ({ pillar: "other" as const, kind: "gold" as const, v: 1 }))), () => owns(...Array.from({ length: 4 }, () => ({ pillar: "other" as const, kind: "gold" as const, v: 1 })))],
+  tabouret: [() => owns({ pillar: "stocks", kind: "fund", v: 1 }, { pillar: "crypto", kind: "crypto", v: 1 }, { pillar: "other", kind: "gold", v: 1 }), () => owns({ pillar: "stocks", kind: "fund", v: 1 }, { pillar: "crypto", kind: "crypto", v: 1 })],
+  epees: [() => owns({ pillar: "stocks", kind: "fund", v: 1 }, { pillar: "crypto", kind: "crypto", v: 1 }, { pillar: "other", kind: "gold", v: 1 }, { pillar: "realEstate", kind: "scpi", v: 1 }), () => owns({ pillar: "stocks", kind: "fund", v: 1 })],
+  pouce: [() => context({ progress: { ...emptyProgress(), quests: { "2026-12:crypto": "2026-12-05" } } }), () => context()],
+  cerises: [() => owns({ pillar: "stocks", kind: "fund", v: 1 }, { pillar: "stocks", kind: "stock", v: 1 }, { pillar: "crypto", kind: "crypto", v: 1 }, { pillar: "realEstate", kind: "home", v: 1 }), () => owns({ pillar: "stocks", kind: "fund", v: 1 }, { pillar: "crypto", kind: "crypto", v: 1 }, { pillar: "realEstate", kind: "home", v: 1 })],
+  panier: [() => owns({ pillar: "stocks", kind: "fund", v: 40 }, { pillar: "stocks", kind: "stock", v: 30 }, { pillar: "crypto", kind: "crypto", v: 30 }), () => owns({ pillar: "stocks", kind: "fund", v: 50 }, { pillar: "crypto", kind: "crypto", v: 50 })],
+  vagues: [() => owns({ pillar: "stocks", kind: "fund", v: 45 }, { pillar: "crypto", kind: "crypto", v: 15 }, { pillar: "realEstate", kind: "scpi", v: 30 }, { pillar: "other", kind: "gold", v: 10 }), () => owns({ pillar: "crypto", kind: "crypto", v: 1 })],
+  balance: [() => owns({ pillar: "stocks", kind: "fund", v: 45 }, { pillar: "crypto", kind: "crypto", v: 15 }, { pillar: "realEstate", kind: "scpi", v: 30 }, { pillar: "other", kind: "gold", v: 10 }), () => owns({ pillar: "stocks", kind: "fund", v: 55 }, { pillar: "crypto", kind: "crypto", v: 15 }, { pillar: "realEstate", kind: "scpi", v: 20 }, { pillar: "other", kind: "gold", v: 10 })],
+  lit: [() => context({ profile: profile({ emergencyFund: 1000 }) }), () => context({ profile: profile({ emergencyFund: 999 }) })],
+  parapluie: [() => context({ profile: profile({ emergencyFund: 4500, monthlyExpenses: 1500 }) }), () => context({ profile: profile({ emergencyFund: 4500 }) })],
+  bouclier: [() => context({ profile: profile({ emergencyFund: 8000 }) }), () => context({ profile: profile({ emergencyFund: 7999 }) })],
+  orage: [() => marked("orage"), () => context()],
+  pluie: [() => waves([100, 90, 95], { paidEvery: true }), () => waves([100, 90, 95])],
+  ancre: [() => waves([100, 90, 80, 85]), () => waves([100, 90, 80, 85], { sellIn: "2026-03" })],
+  coq: [() => waves([100, 90, 105]), () => waves([100, 98, 105])],
+  tortue: [() => { const a = manual(); return context({ assets: [a], movements: [buy(a, "2025-12-29", 1)] }); }, () => { const a = manual(); return context({ assets: [a], movements: [buy(a, "2025-12-29", 9), sell(a, "2026-06-01", 1)] }); }],
+  germe: [() => earned(100), () => earned(99)], pot: [() => earned(1e3), () => earned(999)], pomme: [() => earned(5e3), () => earned(4999)], raisin: [() => earned(1e4), () => earned(9999)], grange: [() => earned(5e4), () => earned(49999)],
+  feuille: [() => earned(25, 100), () => earned(24, 100)],
+  pieces: [() => earned(100, 100), () => earned(99, 100)],
+  cle: [() => { const a = manual(); return context({ assets: [a], movements: [buy(a, "2026-01-01", 1), income(a, "2026-02-01", 1)] }); }, () => worth(1)],
+  flocon: [() => earned(150, 100), () => earned(99, 100)],
+  moitie: [() => earned(101, 100), () => earned(100, 100)],
+  registre: [() => notes(1), () => context()], plume: [() => notes(5), () => notes(4)], parchemin: [() => notes(10), () => notes(9)],
+  ampoule: [() => context({ decisions: [note("Acheter du Bitcoin en décembre, pour diversifier.")] }), () => context({ decisions: [note("Attendre.")] })],
+  retour: [() => marked("retour"), () => notes(1)],
+  oeil: [() => context({ decisions: [note("A", "2026-01-01", 0)] }), () => notes(1)],
+  gomme: [() => context({ decisions: [note("A", "2026-01-01", 2)] }), () => context({ decisions: [note("A", "2026-01-01", 0)] })],
+  ...Object.fromEntries(["boussole", "volcan", "spirale", "loupe", "eclair", "fusee", "ptero", "lune", "feux"].map((id) => [id, [() => marked(id), () => context()]] as const)),
+  cintre: [() => context({}, market(), "2026-12-29", 8), () => context({}, market(), "2026-12-29", 7)],
+  pinceau: [() => context({}, market(), "2026-12-29", 0, 5), () => context({}, market(), "2026-12-29", 0, 4)],
+  zeros: [() => worth(3000), () => worth(3001)],
+};
+
+describe("les 75 succès", () => {
+  it("ont chacun une règle, un cas de test et une place parmi les publics ou les privés", () => {
+    const ids = (SUCCES as { id: string }[]).map((s) => s.id).sort();
+    expect(ids).toHaveLength(75);
+    expect([...RULE_IDS].sort()).toEqual(ids);
+    expect(Object.keys(CASES).sort()).toEqual(ids);
+    expect([...PRIVATE_IDS, ...PUBLIC_IDS].sort()).toEqual(ids);
+  });
+
+  for (const [id, [yes, no]] of Object.entries(CASES)) {
+    it(`${id} : se gagne, et pas trop tôt`, () => {
+      expect(status(id, yes()).ok).toBe(true);
+      expect(status(id, no()).ok).toBe(false);
+    });
+  }
+
+  it("ne révèlent pas de montant quand ils sont publics", () => {
+    for (const s of SUCCES as { id: string; dit: string; cap?: number; gain?: number }[]) if (/€/.test(s.dit) || s.cap || s.gain) expect(PRIVATE_IDS).toContain(s.id);
+  });
+
+  it("restent gagnés quand le marché baisse", () => {
+    const h = manual();
+    const c = context({ assets: [h], movements: [buy(h, "2026-12-01", 900)], progress: { ...emptyProgress(), unlocked: { borne: "2026-06-01" } } });
+    expect(status("borne", c)).toMatchObject({ ok: true, part: 1 });
+    expect(newlyUnlocked(c)).not.toContain("borne");
+  });
+
+  it("n'offrent rien à une île vide", () => expect(newlyUnlocked(context())).toEqual([]));
+});
+
+describe("points et niveau", () => {
+  it("ne comptent jamais un succès lié à un montant", () => {
+    const metals = { trophee: 3, pas: 0 };
+    expect(points({ unlocked: { trophee: "x" }, quests: {} }, metals, 0)).toBe(0);
+    expect(points({ unlocked: { trophee: "x", pas: "x" }, quests: { "2026-12:crypto": "x" } }, metals, 2)).toBe(20 + 60 + 20);
+  });
+  it("montent d'un niveau à la fois", () => {
+    expect(levelOf(0)).toEqual({ level: 1, have: 0, need: 100 });
+    expect(levelOf(100)).toEqual({ level: 2, have: 0, need: 150 });
+    expect(levelOf(5000).need).toBe(500);
+  });
+});
+
+it("retrouver son plus haut demande une vraie baisse", () => {
+  const m = (gain: number, value: number) => ({ month: "2026-01", net: 0, sells: 0, income: 0, gain, value });
+  expect(hasRecovered([{ ...m(0, 100), net: 100 }, m(-10, 90), m(5, 95)])).toBe(false);
+  expect(hasRecovered([{ ...m(0, 100), net: 100 }, m(-10, 90), m(12, 102)])).toBe(true);
+});
+export type { Market };

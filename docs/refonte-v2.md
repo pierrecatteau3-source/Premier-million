@@ -1,0 +1,194 @@
+# Premier Million v2 : feuille de route
+
+Mise à jour le 29/12/2026. Branche locale `refonte-v2`, rien n'est poussé. Ce fichier remplace la carte
+de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
+
+## 1. Où on en est
+
+| Morceau | État |
+|---|---|
+| Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
+| Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. Pas encore en ligne |
+| Tests | 171 tests automatiques, et un parcours complet dans Chrome, au format ordinateur et téléphone |
+| Diagnostic de l'ancienne app | Fait (annexes 8 et 9) |
+
+Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, et l'appli **sur un vrai iPhone**.
+
+## 2. Ce que veut Pierre (décidé)
+
+- Une application où **les données restent chez chaque utilisateur**, pour limiter les coûts d'hébergement.
+- Un **classement entre amis**.
+- Pas de migration de l'ancienne app : il réimporte ses données.
+- 5 îles (Accueil, Patrimoine, Analyse, Théâtre, Réglages) et un volcan caché qui porte les succès.
+- Un objet par succès, des succès secrets avec indices, un œuf par catégorie complète, le journal en livre.
+- Un succès gagné reste gagné, même si le marché baisse.
+- Tous les prix passent par notre serveur : l'utilisateur n'a rien à configurer. 15 min de retard conviennent.
+- Un **compte utilisateur** pour suivre l'avancée. Le patrimoine, lui, reste sur l'appareil.
+- Un seul appareil par personne pour le moment.
+- Appli web ajoutée à l'écran d'accueil de l'iPhone, sans passer par l'App Store.
+- Plusieurs groupes par personne, avec un code d'invitation. Entre amis seulement. Le classement vient après.
+
+## 3. Comment ça marche (codé)
+
+| Partie | Où elle tourne | Ce qu'elle voit |
+|---|---|---|
+| L'application (îles, calculs, succès) | Sur l'appareil, installable depuis le navigateur | Tout |
+| Les données | Dans le stockage du navigateur (IndexedDB) | Jamais envoyées |
+| Serveur de prix | Petit service gratuit en ligne (Cloudflare) | Des symboles demandés (« CW8 »), ni montants ni quantités |
+| Comptes et groupes | Même service, petite base gratuite | Pseudo, empreinte du mot de passe, groupes, niveau, points, succès sans montant. **Aucun montant** |
+
+Coût visé : 0 € par mois. L'offre gratuite de Cloudflare autorise 100 000 requêtes par jour et 5 Go de base.
+Un nom de domaine serait en plus, et facultatif.
+
+Conséquences :
+- Plus de PostgreSQL, de Prisma ni de Railway. Les règles de `CLAUDE.md` qui en parlent
+  (`requireSession`, `userId` dans chaque requête) seront à réécrire.
+- Vider le navigateur ou perdre l'appareil **efface tout**. La sauvegarde fait donc partie de la première version.
+- Se connecter sur un nouvel appareil rend le niveau et les groupes, **pas le patrimoine** : il faut le fichier de sauvegarde.
+- 19 succès révèlent un montant (11 caps, 5 paliers de gains, 2 d'épargne, et un secret qui demande au moins 1 000 €). Ils
+  restent sur l'appareil, ne donnent pas de points et ne partent jamais au serveur. Le pourcentage vers le million non plus.
+
+## 4. Décisions à prendre
+
+| | Question | Ma recommandation | Bloque |
+|---|---|---|---|
+| **A** | Un seul appareil, ou plusieurs ? | **Décidé** : un seul pour le moment, avec un fichier de sauvegarde | Rien |
+| **B** | Quelles plateformes et quels placements faut-il gérer (PEA, assurance-vie, SCPI, crypto…) ? | **Décidé** : surtout PEA, crypto et immobilier. Le reste selon les besoins | Rien |
+| **C** | Sur quoi se classe-t-on ? | Des points de régularité et de succès. Jamais le patrimoine ni la performance, qui poussent à prendre des risques | Lot 6 |
+| **D** | Qui peut entrer dans un groupe ? | **Décidé** : code d'invitation, plusieurs groupes par personne, sans annuaire public | Rien |
+| **E** | Tes amis ont-ils tous le même Pio ? | Même corps, avec cheveux et teint au choix | Lot 6 |
+| **F** | Appli réservée à tes amis, ou ouverte à tous ? | **Décidé** : les amis. L'ouvrir demanderait des mentions légales et une source de prix sous contrat | Rien |
+| **G** | Verrouiller l'ouverture par un code ? | Plus tard. Le téléphone est déjà verrouillé | Rien |
+| **H** | Créer un compte Cloudflare gratuit (à faire par Pierre) | Oui, c'est ce qui manque pour mettre en ligne | Mise en ligne |
+| **I** | Que voient le serveur et les amis de l'avancée ? | **Décidé** : niveau, points et succès sans montant. Jamais le pourcentage vers le million | Rien |
+| **J** | Compte par pseudo ou par e-mail ? | **Décidé** : pseudo et mot de passe. En cas d'oubli, Pierre donne un code | Rien |
+
+Déjà proposé et jamais contredit : Pio répond à des questions toutes faites, sans IA au début. Un rappel mensuel
+en un clic remplace les achats récurrents automatiques. Sans serveur, ce rappel n'apparaît qu'à l'ouverture de l'appli.
+
+## 5. Inconnues à tester
+
+1. **Yahoo depuis le relais.** Les tests ont réussi depuis ce PC, pas depuis Cloudflare. Il était instable depuis
+   Railway en juin 2026, et ce n'est pas un service officiel. C'est le plus gros risque du projet, donc le premier
+   test du lot 2. Repli : justETF, puis Lang & Schwarz (section 6), à tester aussi depuis Cloudflare. Sinon, source payante.
+2. **La 3D sur un vrai téléphone.** Testée seulement au format téléphone sur l'ordinateur (plus de 30 images par
+   seconde). Test possible tout de suite : ouvrir la maquette sur un téléphone.
+3. **iPhone.** Safari efface les données d'un site après 7 jours d'usage sans y revenir. D'après WebKit, une appli ajoutée à
+   l'écran d'accueil en est exemptée, mais ses données sont séparées de celles de Safari : installer d'abord, se connecter
+   ensuite. À vérifier sur un vrai iPhone, avec la demande de stockage persistant.
+4. **Triche.** Les données étant chez chacun, le service ne peut pas vérifier les points. Acceptable entre amis.
+5. **La limite de calcul gratuite** (10 ms par requête) : à surveiller sur les longs historiques, une fois en ligne.
+
+## 6. Les données : récupérer, stocker, modifier
+
+### Récupérer (testé le 29/12/2026 depuis ce PC)
+
+| Besoin | Source | Appel direct depuis le navigateur |
+|---|---|---|
+| Actions et ETF : cours, historique, recherche par nom ou ISIN | Yahoo | **Non, relais obligatoire** |
+| Crypto : cours et historique | Binance, puis Yahoo, puis BitPanda (cours seulement) | Oui |
+| Devises (taux BCE) | Frankfurter | Oui |
+| Achats BitPanda | API BitPanda, avec ta clé | Oui, l'appareil l'appelle directement. À essayer avec une vraie clé |
+| Immobilier, SCPI, livrets, assurance-vie | Saisie d'une valeur à une date | Sans objet |
+
+**Décidé** : même les cryptos et les devises passent par le serveur, qui interroge chaque source une fois pour tout le monde.
+
+Sources de secours pour les actions et ETF, testées le 29/12/2026 depuis ce PC, pas encore depuis Cloudflare :
+
+| Source | Recherche | Testé | Statut |
+|---|---|---|---|
+| justETF | ISIN | CW8, Thales, Apple : cours en euros et historique depuis 2023 | Non officiel |
+| Lang & Schwarz | ISIN | Historique : CW8 depuis 2015, Thales depuis 2008 | Non officiel |
+| EODHD | Symbole | Non testé. 19,99 $ par mois pour toutes les places | Officiel, payant |
+
+Écartés : Twelve Data gratuit (États-Unis seulement), Google Sheets (historique bloqué hors du tableur), Stooq (page
+introuvable), Boursorama (accès fermé). Les cours viennent de places différentes : 0,1 % d'écart constaté sur CW8.
+
+- Paris arrive avec 16 à 19 min de retard. On affiche « différé 15 min », pas « temps réel ».
+- Source en panne : on garde le dernier prix connu avec son heure, jamais un zéro.
+- La clé BitPanda reste sur l'appareil et ne passe pas par le relais.
+
+### Stocker : seulement des faits
+
+| Table locale | Contenu |
+|---|---|
+| `Actif` | Nom, catégorie, symbole, devise, source du prix |
+| `Mouvement` | Achat, vente, dépôt, retrait, dividende : date, quantité, montant, frais |
+| `Estimation` | Valeur saisie à la main, à une date |
+| `PrixJour`, `TauxJour` | Clôtures et taux de change. Retéléchargeables, donc hors sauvegarde |
+| `Profil` | Objectif, épargne du mois, date de naissance, réglages |
+| `Decision` | Journal |
+| `Progression` | Succès gagnés avec leur date, objets portés, œufs, joker |
+
+Règle unique : **valeur d'un jour = quantité détenue × clôture × taux de change**, avec le dernier cours connu les
+week-ends. Rien de calculé n'est enregistré : corriger un achat de 2023 corrige toute la courbe.
+
+### Modifier
+
+- **Ajouter** en 3 champs : quoi, combien, quand. Prix, devise et catégorie se remplissent seuls.
+- **Corriger, supprimer, vendre** depuis la fiche d'un actif, avec « Annuler » juste après.
+- **Vendre plus que ce qu'on possède** à cette date est refusé, avec l'explication.
+- **Sauvegarder et restaurer** : un fichier unique. Rappel si la dernière sauvegarde a plus d'un mois.
+- **Exporter** en Excel.
+
+## 7. Ce qu'il reste à faire, dans l'ordre
+
+| Lot | Contenu | Fini quand |
+|---|---|---|
+| **1. Socle et données** | Appli installable, stockage local, calculs, sauvegarde et restauration | Les tests passent : achat ancien, vente, week-end, dollar, restauration sur un appareil vide |
+| **2. Prix** | Test de Yahoo depuis le relais, relais, crypto, devises, historique complet, mode hors connexion | Le total d'un portefeuille connu est juste à la date du jour et à trois dates passées |
+| **3. Saisie** | Dessin puis code : premier lancement, ajout, correction, vente, import BitPanda, autres plateformes | Pierre a réimporté tout son patrimoine sans aide |
+| **4. Les îles** | Reprise de la maquette 3D avec les vraies données, îles vides au départ, test sur téléphone | Plus aucun chiffre fictif |
+| **5. Progression** | Règles réelles des 75 succès, points, objets, œufs, journal | Chaque succès a un test, et aucun n'est impossible à gagner |
+| **6. Comptes et groupes, puis classement** | Dessin puis code : compte, groupes par code, points, Pio de chaque ami | Deux appareils se voient dans le même groupe, sans aucun montant envoyé |
+| **7. Mise en ligne** | Comparaison avec l'ancienne app, essai avec 2 ou 3 amis, arrêt de Railway | Les écarts avec l'ancienne app sont expliqués |
+
+Les lots 1 à 5 et les groupes du lot 6 sont codés. Restent la saisie du vrai patrimoine par Pierre (fin du lot 3), le
+classement (lot 6, à sa demande) et le lot 7. La marche à suivre pour la mise en ligne est dans `web/README.md`.
+
+### Repères pour reprendre
+
+- Maquette : https://claude.ai/artifact/CLtFDLCmLYfdAY6VG5Lix6 (privée).
+- Ses sources : dossier `Premier-million-maquette`, à côté de ce repo. `node build.mjs 3170` réassemble `project/Main.dc.html`.
+- Dans `web/` : `src/domain` (calculs), `src/data` (coffre local, prix, avancée), `src/engine` (3D reprise de la maquette),
+  `src/ui` (écrans), `server` (comptes, groupes, prix), `shared` (ce que les deux se disent).
+- Sources des limites citées : [Cloudflare Workers](https://developers.cloudflare.com/workers/platform/limits/),
+  [base de données gratuite](https://developers.cloudflare.com/workers/platform/pricing/),
+  [stockage dans Safari](https://webkit.org/tracking-prevention/).
+
+## 8. Annexe : pourquoi les chiffres étaient faux dans l'ancienne app
+
+### Temps réel
+
+| Constat | Où | Effet |
+|---|---|---|
+| Les prix restent en cache 24 h dans le navigateur, plus 1 h côté serveur | `hooks/usePrices.ts:6`, `yahoo.service.ts:24` | Un prix affiché « temps réel » peut avoir une journée de retard |
+| Aucune conversion de devise | `yahoo.service.ts:121` | 1 action Apple à 343 $ est comptée 343 € |
+| Les variations crypto 7 j et 30 j sont demandées à un appel CoinGecko qui ne les renvoie pas | `coingecko.service.ts` | Toujours vides |
+| Les routes de prix sont ouvertes sans connexion | `app/api/prices/` | N'importe qui peut consommer le quota |
+
+### Historique
+
+Cause principale : la table `Snapshot` stocke **une valeur en euros déjà calculée**, et quatre
+traitements y écrivent des choses différentes sur la même clé (actif, jour), sans indiquer laquelle :
+valeur de marché (cron, sync, backfill), coût d'achat cumulé (transactions, sync, BitPanda) et
+valeur saisie à la main.
+
+| Constat | Où | Effet |
+|---|---|---|
+| Modifier ou supprimer un achat remplace la valeur de marché du jour par le coût d'achat | `api/transactions/[id]/route.ts` | Marche ou creux artificiel dans la courbe |
+| Ajouter un achat ancien ne recalcule pas les jours suivants | `api/transactions/route.ts` | Courbe fausse jusqu'au prochain backfill |
+| La réparation automatique regarde l'actif le plus récent, pas le plus en retard | `PortfolioClient.tsx`, `needsHeal` | Un seul actif à jour masque tous les autres |
+| Les apports excluent les liquidités, la courbe les inclut | `api/portfolio/history/route.ts` | La performance nette mélange épargne et gains |
+| La variation « mensuelle » compare les deux derniers snapshots | `portfolio.service.ts`, `monthlyChange` | C'est en fait la variation du dernier jour |
+| Investissement récurrent sans prix disponible : la valeur totale de la position sert de prix unitaire | `recurring-investments/[id]/execute` | Quantité achetée fausse |
+| Aucune vente possible | schéma et formulaires | Impossible de sortir d'une position |
+
+## 9. Annexe : succès et personnage dans l'ancienne app
+
+- 59 succès, mais **aucun ne débloque quoi que ce soit** : les 5 emplacements d'équipement sont des cadenas décoratifs.
+- **Un succès peut être retiré** quand sa condition n'est plus remplie. Une baisse de marché fait perdre des paliers, et « Carpe diem » disparaît forcément au bout de 7 jours.
+- Les succès liés aux liquidités ne marchent pas (la part de liquidités n'est jamais calculée) : deux sont impossibles et « Lièvre téméraire » est donné à presque tout le monde.
+- Le plus haut historique est celui d'un seul actif, pas du patrimoine : les succès de baisse sont faux.
+- Le niveau vaut « succès / 3 + 1 » sur la page du personnage et est écrit en dur (« niv. 4 ») dans le menu.
+- Plusieurs succès récompensent le nombre de transactions ou 80 % de crypto. À éviter dans une app d'épargne.

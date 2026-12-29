@@ -1,0 +1,6 @@
+// Ne sert qu'aux tests : une vraie base D1, en mémoire. La configuration de l'appli est dans cloudflare.config.ts.
+{
+  "name": "premier-million-tests",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "tests", "database_id": "tests" }]
+}

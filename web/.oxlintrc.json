@@ -1,0 +1,7 @@
+{
+  "env": { "browser": true, "es2024": true },
+  "categories": { "correctness": "error" },
+  "rules": { "no-undef": "error", "no-unused-vars": "warn" },
+  "overrides": [{ "files": ["scripts/*"], "env": { "node": true } }, { "files": ["src/engine/*.js"], "rules": { "no-unused-vars": "off" } }],
+  "ignorePatterns": ["dist", "node_modules", "worker-configuration.d.ts"]
+}

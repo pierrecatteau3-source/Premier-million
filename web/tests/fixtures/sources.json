@@ -1,0 +1,541 @@
+{
+ "yahooQuote": {
+  "chart": {
+   "result": [
+    {
+     "meta": {
+      "currency": "EUR",
+      "symbol": "CW8.PA",
+      "exchangeName": "PAR",
+      "isCMEFuture": false,
+      "fullExchangeName": "Paris",
+      "instrumentType": "ETF",
+      "firstTradeDate": 1245135600,
+      "regularMarketTime": 1798562114,
+      "hasPrePostMarketData": false,
+      "gmtoffset": 3600,
+      "timezone": "CET",
+      "exchangeTimezoneName": "Europe/Paris",
+      "regularMarketPrice": 719.96,
+      "regularMarketChangePercent": 0.131,
+      "fulldayPrice": 719.96,
+      "fulldayChange": 0.94,
+      "fulldayChangePercent": 0.131,
+      "fiftyTwoWeekHigh": 721.48,
+      "fiftyTwoWeekLow": 583.888,
+      "regularMarketDayHigh": 721.48,
+      "regularMarketDayLow": 718.29,
+      "regularMarketVolume": 6780,
+      "longName": "Amundi Index Solutions - Amundi MSCI World Swap UCITS ETF EUR Acc",
+      "shortName": "Amundi MSCI World Swap UCITS ET",
+      "chartPreviousClose": 707.54,
+      "priceHint": 2,
+      "currentTradingPeriod": {
+       "pre": {
+        "timezone": "CET",
+        "start": 1798531200,
+        "end": 1798531200,
+        "gmtoffset": 3600
+       },
+       "regular": {
+        "timezone": "CET",
+        "start": 1798531200,
+        "end": 1798561800,
+        "gmtoffset": 3600
+       },
+       "post": {
+        "timezone": "CET",
+        "start": 1798561800,
+        "end": 1798561800,
+        "gmtoffset": 3600
+       }
+      },
+      "dataGranularity": "1d",
+      "range": "5d",
+      "validRanges": [
+       "1d",
+       "5d",
+       "1mo",
+       "3mo",
+       "6mo",
+       "1y",
+       "2y",
+       "5y",
+       "10y",
+       "ytd",
+       "max"
+      ]
+     },
+     "timestamp": [
+      1797926400,
+      1798012800,
+      1798099200,
+      1798444800,
+      1798531200
+     ],
+     "indicators": {
+      "quote": [
+       {
+        "low": [
+         706.2899780273438,
+         710.530029296875,
+         716.260009765625,
+         716.0900268554688,
+         718.2899780273438
+        ],
+        "high": [
+         710.7000122070312,
+         714.8300170898438,
+         718.239990234375,
+         719.5700073242188,
+         721.47998046875
+        ],
+        "close": [
+         707.5399780273438,
+         712.72998046875,
+         717.2100219726562,
+         719.02001953125,
+         719.9600219726562
+        ],
+        "open": [
+         710.7000122070312,
+         710.8300170898438,
+         717.0900268554688,
+         717.0399780273438,
+         721.0
+        ],
+        "volume": [
+         6385,
+         7064,
+         2881,
+         6615,
+         6780
+        ]
+       }
+      ],
+      "adjclose": [
+       {
+        "adjclose": [
+         707.5399780273438,
+         712.72998046875,
+         717.2100219726562,
+         719.02001953125,
+         719.9600219726562
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "error": null
+  }
+ },
+ "yahooSplit": {
+  "chart": {
+   "result": [
+    {
+     "meta": {
+      "currency": "USD",
+      "symbol": "AAPL",
+      "exchangeName": "NMS",
+      "isCMEFuture": false,
+      "fullExchangeName": "NasdaqGS",
+      "instrumentType": "EQUITY",
+      "firstTradeDate": 345479400,
+      "regularMarketTime": 1798578001,
+      "hasPrePostMarketData": true,
+      "gmtoffset": -18000,
+      "timezone": "EST",
+      "exchangeTimezoneName": "America/New_York",
+      "regularMarketPrice": 343.4,
+      "regularMarketChangePercent": -0.105,
+      "fulldayPrice": 342.8,
+      "fulldayChange": -0.96,
+      "fulldayChangePercent": -0.279,
+      "fiftyTwoWeekHigh": 360.83,
+      "fiftyTwoWeekLow": 243.42,
+      "regularMarketDayHigh": 345.17,
+      "regularMarketDayLow": 341.63,
+      "regularMarketVolume": 20554218,
+      "longName": "Apple Inc.",
+      "shortName": "Apple Inc.",
+      "chartPreviousClose": 73.412,
+      "priceHint": 2,
+      "currentTradingPeriod": {
+       "pre": {
+        "timezone": "EST",
+        "start": 1798534800,
+        "end": 1798554600,
+        "gmtoffset": -18000
+       },
+       "regular": {
+        "timezone": "EST",
+        "start": 1798554600,
+        "end": 1798578000,
+        "gmtoffset": -18000
+       },
+       "post": {
+        "timezone": "EST",
+        "start": 1798578000,
+        "end": 1798592400,
+        "gmtoffset": -18000
+       }
+      },
+      "dataGranularity": "1d",
+      "range": "",
+      "validRanges": [
+       "1d",
+       "5d",
+       "1mo",
+       "3mo",
+       "6mo",
+       "1y",
+       "2y",
+       "5y",
+       "10y",
+       "ytd",
+       "max"
+      ]
+     },
+     "timestamp": [
+      1598535000,
+      1598621400,
+      1598880600,
+      1598967000,
+      1599053400
+     ],
+     "events": {
+      "splits": {
+       "1598880600": {
+        "date": 1598880600,
+        "numerator": 4.0,
+        "denominator": 1.0,
+        "splitRatio": "4:1"
+       }
+      }
+     },
+     "indicators": {
+      "quote": [
+       {
+        "close": [
+         125.01000213623047,
+         124.80750274658203,
+         129.0399932861328,
+         134.17999267578125,
+         131.39999389648438
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "yahooIsin": {
+  "explains": [],
+  "count": 1,
+  "quotes": [
+   {
+    "exchange": "PAR",
+    "shortname": "Amundi MSCI World Swap UCITS ET",
+    "quoteType": "ETF",
+    "symbol": "CW8.PA",
+    "index": "quotes",
+    "score": 20075.0,
+    "typeDisp": "ETF",
+    "longname": "Amundi Index Solutions - Amundi MSCI World Swap UCITS ETF EUR Acc",
+    "exchDisp": "Paris",
+    "isYahooFinance": true
+   }
+  ],
+  "news": [],
+  "nav": [],
+  "lists": [],
+  "researchReports": [],
+  "screenerFieldResults": [],
+  "totalTime": 19,
+  "timeTakenForQuotes": 411,
+  "timeTakenForNews": 0,
+  "timeTakenForAlgowatchlist": 400,
+  "timeTakenForPredefinedScreener": 400,
+  "timeTakenForCrunchbase": 0,
+  "timeTakenForNav": 400,
+  "timeTakenForResearchReports": 0,
+  "timeTakenForQuestions": 0,
+  "timeTakenForScreenerField": 0,
+  "timeTakenForCulturalAssets": 0,
+  "timeTakenForSearchLists": 0
+ },
+ "yahooBitcoin": {
+  "explains": [],
+  "count": 7,
+  "quotes": [
+   {
+    "exchange": "CCC",
+    "shortname": "Bitcoin USD",
+    "quoteType": "CRYPTOCURRENCY",
+    "symbol": "BTC-USD",
+    "index": "quotes",
+    "score": 491283.22,
+    "typeDisp": "Cryptocurrency",
+    "longname": "Bitcoin USD",
+    "exchDisp": "CCC",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "TOR",
+    "quoteType": "EQUITY",
+    "symbol": "BTCC-B.TO",
+    "index": "quotes",
+    "score": 90588.0,
+    "typeDisp": "Equity",
+    "longname": "Purpose Bitcoin ETF",
+    "exchDisp": "Toronto",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "NGM",
+    "shortname": "iShares Bitcoin Trust ETF",
+    "quoteType": "ETF",
+    "symbol": "IBIT",
+    "index": "quotes",
+    "score": 44481.0,
+    "typeDisp": "ETF",
+    "longname": "iShares Bitcoin Trust ETF",
+    "exchDisp": "NASDAQ",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "TOR",
+    "quoteType": "EQUITY",
+    "symbol": "BTCC-U.TO",
+    "index": "quotes",
+    "score": 37043.0,
+    "typeDisp": "Equity",
+    "longname": "Purpose Bitcoin ETF",
+    "exchDisp": "Toronto",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "CCC",
+    "shortname": "Bitcoin Cash USD",
+    "quoteType": "CRYPTOCURRENCY",
+    "symbol": "BCH-USD",
+    "index": "quotes",
+    "score": 32486.4,
+    "typeDisp": "Cryptocurrency",
+    "longname": "Bitcoin Cash USD",
+    "exchDisp": "CCC",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "CME",
+    "shortname": "Bitcoin Futures,Jan-2027",
+    "quoteType": "FUTURE",
+    "symbol": "BTC=F",
+    "index": "quotes",
+    "score": 30983.0,
+    "typeDisp": "Futures",
+    "exchDisp": "Chicago Mercantile Exchange",
+    "isYahooFinance": true
+   },
+   {
+    "exchange": "CME",
+    "shortname": "Micro Bitcoin Futures,Jan-2027",
+    "quoteType": "FUTURE",
+    "symbol": "MBT=F",
+    "index": "quotes",
+    "score": 30042.0,
+    "typeDisp": "Futures",
+    "exchDisp": "Chicago Mercantile Exchange",
+    "isYahooFinance": true
+   }
+  ],
+  "news": [],
+  "nav": [],
+  "lists": [],
+  "researchReports": [],
+  "screenerFieldResults": [],
+  "totalTime": 20,
+  "timeTakenForQuotes": 413,
+  "timeTakenForNews": 0,
+  "timeTakenForAlgowatchlist": 400,
+  "timeTakenForPredefinedScreener": 400,
+  "timeTakenForCrunchbase": 0,
+  "timeTakenForNav": 400,
+  "timeTakenForResearchReports": 0,
+  "timeTakenForQuestions": 0,
+  "timeTakenForScreenerField": 0,
+  "timeTakenForCulturalAssets": 0,
+  "timeTakenForSearchLists": 0
+ },
+ "etfQuote": {
+  "latestQuote": {
+   "raw": 720.18,
+   "localized": "720,18"
+  },
+  "latestQuoteDate": "2026-12-29",
+  "previousQuote": {
+   "raw": 718.11,
+   "localized": "718,11"
+  },
+  "previousQuoteDate": "2026-12-28",
+  "dtdPrc": {
+   "raw": 0.29,
+   "localized": "0,29"
+  },
+  "dtdAmt": {
+   "raw": 2.07,
+   "localized": "2,07"
+  },
+  "quoteTradingVenue": "XETRA",
+  "quoteLowHigh": {
+   "low": {
+    "raw": 583.16,
+    "localized": "583,16"
+   },
+   "high": {
+    "raw": 721.57,
+    "localized": "721,57"
+   }
+  }
+ },
+ "etfHistory": {
+  "series": [
+   {
+    "date": "2025-12-01",
+    "value": {
+     "raw": 603.59,
+     "localized": "603,59"
+    }
+   },
+   {
+    "date": "2025-12-02",
+    "value": {
+     "raw": 605.85,
+     "localized": "605,85"
+    }
+   },
+   {
+    "date": "2025-12-03",
+    "value": {
+     "raw": 605.3,
+     "localized": "605,30"
+    }
+   },
+   {
+    "date": "2025-12-04",
+    "value": {
+     "raw": 606.9,
+     "localized": "606,90"
+    }
+   }
+  ]
+ },
+ "lsSearch": [
+  {
+   "id": 606761,
+   "displayname": "AIS-AM.MSCI WLD UE EOC",
+   "isin": "LU1681043599",
+   "wkn": "A2H59Q",
+   "categoryid": 2,
+   "productcount": 0,
+   "alias": "",
+   "categorysort": 0,
+   "instrumentId": 606761,
+   "categorySymbol": "ETF",
+   "categoryName": "ETF",
+   "url": 606761,
+   "link": "/de/etf/606761"
+  }
+ ],
+ "lsChart": {
+  "series": {
+   "history": {
+    "data": [
+     [
+      1797897600000,
+      709.4
+     ],
+     [
+      1797984000000,
+      717.41
+     ],
+     [
+      1798416000000,
+      720.87
+     ],
+     [
+      1798502400000,
+      719.57
+     ],
+     [
+      1798581604000,
+      720.78
+     ]
+    ]
+   }
+  }
+ },
+ "ticker": {
+  "symbol": "BTCEUR",
+  "price": "45352.89000000"
+ },
+ "klines": [
+  [
+   1764547200000,
+   "90360.01000000",
+   "90417.00000000",
+   "83822.76000000",
+   "86286.01000000",
+   "34509.01227000",
+   1764633599999,
+   "2977024047.22316070",
+   7709685,
+   "15524.33346000",
+   "1338718794.00131230",
+   "0"
+  ],
+  [
+   1764633600000,
+   "86286.01000000",
+   "92307.65000000",
+   "86184.39000000",
+   "91277.88000000",
+   "28210.22732000",
+   1764719999999,
+   "2519515177.66236480",
+   6397299,
+   "13512.33949000",
+   "1206199898.29415110",
+   "0"
+  ],
+  [
+   1764720000000,
+   "91277.88000000",
+   "94150.00000000",
+   "90990.23000000",
+   "93429.95000000",
+   "25712.52585000",
+   1764806399999,
+   "2386223626.86139030",
+   6733182,
+   "12993.19312000",
+   "1206219500.45773430",
+   "0"
+  ]
+ ],
+ "rates": {
+  "rates": {
+   "2026-12-01": {
+    "USD": 1.0907
+   },
+   "2026-12-02": {
+    "USD": 1.0856
+   },
+   "2026-12-03": {
+    "USD": 1.0827
+   }
+  }
+ }
+}

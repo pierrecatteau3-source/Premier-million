@@ -4,6 +4,27 @@
 
 ---
 
+## 0. Nouvelle appli (v2) : dossier `web/`
+
+La v2 remplace l'ancienne appli Next.js. Elle est complète dans `web/`, avec ses propres `package.json`, tests et build.
+**Tout nouveau travail se fait dans `web/`.** Les sections 1 à 14 décrivent l'ancienne appli, qui reste en ligne sur
+Railway et ne change plus jusqu'à son arrêt. Feuille de route : [`docs/refonte-v2.md`](docs/refonte-v2.md).
+Lancer et mettre en ligne : [`web/README.md`](web/README.md).
+
+Règles propres à la v2 :
+
+1. **Aucun montant ne quitte l'appareil.** Ni en euros, ni en quantité, ni en pourcentage vers l'objectif. Le serveur
+   reçoit seulement `{ level, points, achievements }`, défini dans `web/shared/api.ts`.
+2. **Un succès qui révèle un montant** va dans `PRIVATE_IDS` (`web/shared/achievements.ts`) et ne donne aucun point.
+3. **Seuls des faits sont enregistrés** (achats, ventes, valeurs saisies). Tout le reste se recalcule, dans `web/src/domain/`.
+4. **Un seul chemin d'écriture** : `app.commit()` (`web/src/data/app.ts`).
+5. **Les prix passent par notre serveur**, toujours en POST : aucun nom de placement dans une adresse.
+   Seul l'import BitPanda va directement de l'appareil à BitPanda, et sa clé n'est jamais enregistrée.
+6. **Validation Zod** de chaque corps de requête, messages d'erreur génériques, aucun journal des requêtes.
+7. **Les anciennes règles Prisma, NextAuth et Railway ne s'appliquent pas** à `web/`.
+
+---
+
 ## 1. Mission & stratégie produit
 
 ### 1.1 Mission

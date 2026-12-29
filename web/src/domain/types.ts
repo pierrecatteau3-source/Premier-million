@@ -1,0 +1,121 @@
+import type { IsoDate } from "@shared/api";
+
+export const PILLARS = ["stocks", "crypto", "realEstate", "other"] as const;
+export type Pillar = (typeof PILLARS)[number];
+export type PerPillar = [number, number, number, number];
+
+export type AssetKind = "fund" | "stock" | "crypto" | "home" | "rental" | "scpi" | "savings" | "gold" | "other";
+
+export interface Asset {
+  id: string;
+  name: string;
+  pillar: Pillar;
+  kind: AssetKind;
+  /** market : le cours vient du serveur. manual : tu donnes la valeur toi-même */
+  pricing: "market" | "manual";
+  instrument?: string;
+  createdAt: IsoDate;
+}
+
+export interface Movement {
+  id: string;
+  assetId: string;
+  /** income : loyer, dividende ou intérêt reçu */
+  type: "buy" | "sell" | "income";
+  date: IsoDate;
+  /** Nombre de parts ce jour-là. Toujours 0 pour un actif suivi à la main */
+  quantity: number;
+  /** En euros, hors frais */
+  amount: number;
+  fees: number;
+  /** Identifiant chez la plateforme d'origine, pour ne jamais importer deux fois */
+  externalId?: string;
+}
+
+/** Valeur totale d'un actif suivi à la main, à une date. */
+export interface Estimate {
+  id: string;
+  assetId: string;
+  date: IsoDate;
+  value: number;
+}
+
+export interface Series {
+  instrument: string;
+  currency: string;
+  source: string;
+  points: [IsoDate, number][];
+  splits: [IsoDate, number][];
+  /** Premier jour demandé, même si la cotation commence plus tard */
+  from: IsoDate;
+  fetchedAt: number;
+}
+
+export interface Quote {
+  instrument: string;
+  price: number;
+  currency: string;
+  at: number;
+  source: string;
+  fetchedAt: number;
+}
+
+export interface Rates {
+  currency: string;
+  points: [IsoDate, number][];
+  from: IsoDate;
+  fetchedAt: number;
+}
+
+export interface Profile {
+  goal: number;
+  monthlySaving: number;
+  birthYear: number;
+  /** Argent de côté, compté à part des îles */
+  emergencyFund: number;
+  monthlyExpenses: number;
+  /** Part visée par pilier, en pour cent. La somme fait 100 */
+  targets: PerPillar;
+  targetsChosen: boolean;
+  createdAt: IsoDate;
+}
+
+export interface Decision {
+  id: string;
+  date: IsoDate;
+  text: string;
+  verdict: -1 | 0 | 1 | 2;
+}
+
+/** Ce qui est gagné, porté ou découvert. Rien de tout ça n'est jamais repris. */
+export interface Progress {
+  /** Succès gagnés, avec leur date */
+  unlocked: Record<string, IsoDate>;
+  /** Gestes et secrets : « orage », « loupe »… */
+  marks: Record<string, IsoDate>;
+  /** Quêtes finies, « 2026-12:crypto » */
+  quests: Record<string, IsoDate>;
+  worn: string[];
+  hatched: number[];
+  image: 0 | 1 | 2;
+}
+
+/** Tout ce que l'appli sait. Rien de calculé n'est enregistré. */
+export interface Facts {
+  assets: Asset[];
+  movements: Movement[];
+  estimates: Estimate[];
+  decisions: Decision[];
+  profile: Profile;
+  progress: Progress;
+}
+
+export interface Market {
+  series: ReadonlyMap<string, Series>;
+  quotes: ReadonlyMap<string, Quote>;
+  rates: ReadonlyMap<string, Rates>;
+}
+
+export const DEFAULT_TARGETS: PerPillar = [45, 15, 30, 10];
+
+export const emptyProgress = (): Progress => ({ unlocked: {}, marks: {}, quests: {}, worn: [], hatched: [], image: 0 });
