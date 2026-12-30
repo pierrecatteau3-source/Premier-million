@@ -20,7 +20,8 @@ export function tickerOf(xtb: string): string {
   return symbol.replace(/[.\s/]/g, "-") + (SUFFIXES[place!] ?? `.${place}`);
 }
 
-const ORDER = /\b(OPEN|CLOSE)\s+BUY\s+([\d.,]+)(?:\s*\/\s*[\d.,]+)?\s*@/i;
+/** « OPEN BUY 16 @ 6.15 », ou « OPEN BUY DCAM.FR 16 @ 6.25 » dans les exports plus récents. */
+const ORDER = /\b(OPEN|CLOSE)\s+BUY\s+(?:(?=\S*[A-Z])\S+\s+)?([\d.,]+)(?:\s*\/\s*[\d.,]+)?\s*@/i;
 
 export function readXtb(sheets: Sheet[]): Parsed | null {
   let found = false;

@@ -89,6 +89,15 @@ describe("XTB", () => {
     expect(lines.map((l) => [l.type, l.code, l.date, l.quantity, l.amount, l.fees])).toEqual([["buy", "CW8.PA", "2026-01-05", 1, 500.5, 0], ["buy", "TTE.PA", "2026-01-06", 10, 556, 0], ["sell", "TTE.PA", "2026-02-10", 4, 240, 0], ["income", "TTE.PA", "2026-04-01", 0, 5, 1.25]]);
   });
 
+  it("lit les ordres dont le commentaire répète le symbole", async () => {
+    const { lines } = await readFile(xtbFile([
+      ["Stock purchase", "CW8.FR", "Amundi MSCI World", "05/01/2026 09:12:33", -1001, 81, "OPEN BUY CW8.FR 2 @ 500.50", ""],
+      ["Stock purchase", "4GLD.DE", "Xetra-Gold", "06/01/2026 09:12:33", -300, 82, "OPEN BUY 4GLD.DE 3/10 @ 100.00", ""],
+      ["Stock sale", "CW8.FR", "Amundi MSCI World", "07/01/2026 09:12:33", 510, 83, "CLOSE BUY CW8.FR 1/2 @ 510.00", ""],
+    ]));
+    expect(lines.map((l) => [l.type, l.code, l.quantity, l.amount])).toEqual([["buy", "CW8.PA", 2, 1001], ["buy", "4GLD.DE", 3, 300], ["sell", "CW8.PA", 1, 510]]);
+  });
+
   it("laisse de côté l'argent et les CFD", async () => {
     const { lines, skipped } = await readFile(xtbFile([XTB_BUY, ["Deposit", "", "", "02/01/2026 09:00:00", 1000, 1, "Virement", ""], ["Close trade", "EURUSD", "", "03/01/2026 09:00:00", 12, 2, "Profit of position", ""], ["Swap", "EURUSD", "", "03/01/2026 09:00:00", -2, 3, "swap", ""]]));
     expect(lines).toHaveLength(1);
