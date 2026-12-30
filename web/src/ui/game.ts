@@ -51,6 +51,10 @@ export interface UiState {
   asset: number;
   setting: number;
   period: number;
+  /** Le portefeuille : un placement par ligne, ou rangé par pilier */
+  portfolio: "each" | "pillars";
+  /** Les piliers dépliés dans le portefeuille */
+  unfolded: number[];
   /* Analyse */
   pillar: number;
   time: number;
@@ -124,7 +128,7 @@ class Game extends Store<UiState> {
 
   constructor() {
     super({
-      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: 1, pillar: 0, ...REAL,
+      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: 1, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
       thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, bubble: "", book: false, dialog: null,
     });
   }

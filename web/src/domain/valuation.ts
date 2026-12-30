@@ -1,6 +1,6 @@
 import type { IsoDate } from "@shared/api";
 import { addMonths, endOfMonth, monthOf, toIso } from "./dates";
-import { PILLARS, type Asset, type Estimate, type Market, type Movement, type PerPillar } from "./types";
+import { PILLARS, type Asset, type Estimate, type Market, type Movement, type PerPillar, type Pillar } from "./types";
 
 /**
  * La règle unique : valeur d'un jour = quantité détenue × clôture × taux de change,
@@ -88,6 +88,12 @@ export class Ledger {
 
   get firstDate(): IsoDate | null {
     return this.movements[0]?.date ?? null;
+  }
+
+  /** Les mêmes comptes, pour un seul pilier. */
+  only(pillar: Pillar): Ledger {
+    const estimates = [...this.perAsset.values()].flatMap((x) => x.estimates);
+    return new Ledger({ assets: this.assets.filter((a) => a.pillar === pillar), movements: this.movements, estimates }, this.market, this.today);
   }
 
   movementsOf(assetId: string): Movement[] {

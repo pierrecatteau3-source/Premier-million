@@ -5,6 +5,7 @@ import { eur, plural } from "@/domain/format";
 import { PILLARS, type PerPillar } from "@/domain/types";
 import { PILIERS } from "@/engine";
 import { game, useGame, YEARS } from "../game";
+import { Chevron } from "../parts/Chevron";
 import { Gauge } from "../parts/Gauge";
 import { PillarIcon } from "../parts/PillarIcon";
 import { room } from "../room";
@@ -96,7 +97,6 @@ function RiskSummary({ pillars }: { pillars: PerPillar }) {
     </section>
   );
 }
-const Chevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>;
 
 /** Un quartier touché : son poids, sa cible, et ce qu'il contient. */
 export function PillarCard() {

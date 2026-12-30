@@ -4,10 +4,12 @@ import { eur } from "@/domain/format";
 import type { CurvePoint } from "@/domain/valuation";
 import { axis } from "./axis";
 
-type Props = { points: CurvePoint[]; label: string };
+type Props = { points: CurvePoint[]; label: string; color?: string };
+
+export const GOLD = "#f2c75c";
 
 /** La valeur et ce qui a été versé. Le doigt ou la souris lit un jour. */
-export function Chart({ points, label }: Props) {
+export function Chart({ points, label, color = GOLD }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const n = points.length - 1;
   const [low, high] = useMemo(() => axis(Math.min(...points.map((p) => Math.min(p.value, p.invested))), Math.max(...points.map((p) => Math.max(p.value, p.invested)))), [points]);
@@ -31,16 +33,16 @@ export function Chart({ points, label }: Props) {
     <div className="graphe" onPointerMove={read} onPointerDown={read} onPointerLeave={() => setAt(null)}>
       <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label={label}>
         <path d="M0 0H1000M0 150H1000M0 300H1000" fill="none" stroke="#3a2a19" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        <path d={`${values}L1000 300L0 300Z`} fill="#f2c75c" fillOpacity=".14" />
+        <path d={`${values}L1000 300L0 300Z`} fill={color} fillOpacity=".14" />
         <path d={line("invested")} fill="none" stroke="#a08a66" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        <path d={values} fill="none" stroke="#f2c75c" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <path d={values} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
       {[high, (low + high) / 2, low].map((v, i) => <span key={i} className="grad num" style={{ top: `${i * 50}%` }}>{eur(v)}</span>)}
       {ticks.map((t) => <span key={t.month} className="date" style={{ left: `${(t.i / n) * 100}%` }}>{shortMonth(t.month)}{long ? ` ${t.month.slice(0, 4)}` : ""}</span>)}
       {point && (
         <>
           <div className="fil" style={{ left: `${left}%`, opacity: 1 }} />
-          <div className="point" style={{ left: `${left}%`, top: `${(y(point.value) / 300) * 100}%`, opacity: 1 }} />
+          <div className="point" style={{ background: color, left: `${left}%`, top: `${(y(point.value) / 300) * 100}%`, opacity: 1 }} />
           <div className="info" style={{ left: `${left}%`, top: 8, opacity: 1, transform: left > 50 ? "translateX(calc(-100% - 16px))" : "translateX(16px)" }}>
             <strong>{longDate(point.date)}</strong>
             <span className="num">Valeur : {eur(point.value)}</span>
