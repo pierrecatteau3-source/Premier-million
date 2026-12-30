@@ -1,5 +1,6 @@
 import type { PriceHistory, PriceQuote, SearchResult } from "@shared/api";
 import { daily, getJson, isoOf, isPrice } from "./http";
+import { krakenHistory, krakenQuote } from "./kraken";
 import { yahooHistory, yahooQuote } from "./yahoo";
 
 const BASE = "https://data-api.binance.vision/api/v3";
@@ -32,14 +33,16 @@ export async function cryptoQuote(symbol: string): Promise<Omit<PriceQuote, "ins
   if (euros) return { price: euros, currency: "EUR", at: Date.now(), source: "Binance" };
   const [dollars, rate] = await Promise.all([ticker(`${symbol}USDT`), ticker("EURUSDT")]);
   if (dollars && rate) return { price: dollars / rate, currency: "EUR", at: Date.now(), source: "Binance" };
-  return (await yahooQuote(`${symbol}-EUR`)) ?? bitpandaQuote(symbol);
+  return (await yahooQuote(`${symbol}-EUR`)) ?? (await krakenQuote(symbol)) ?? bitpandaQuote(symbol);
 }
 
-/** BitPanda publie ses cours sans compte : utile pour ses propres jetons. */
+/** BitPanda publie ses cours sans compte, jusqu'au 31 janvier 2027. À retirer ensuite. */
 async function bitpandaQuote(symbol: string): Promise<Omit<PriceQuote, "instrument"> | null> {
   const price = Number((await getJson<Record<string, { EUR?: string }>>("https://api.bitpanda.com/v1/ticker"))?.[symbol]?.EUR);
   return isPrice(price) ? { price, currency: "EUR", at: Date.now(), source: "BitPanda" } : null;
 }
+
+const otherHistory = async (symbol: string, from: string) => (await yahooHistory(`${symbol}-EUR`, from)) ?? krakenHistory(symbol, from);
 
 export async function cryptoHistory(symbol: string, from: string): Promise<Omit<PriceHistory, "instrument"> | null> {
   if (symbol === "USDT") return { currency: "USD", source: "Parité", points: [[from, 1]], splits: [] };
@@ -48,11 +51,11 @@ export async function cryptoHistory(symbol: string, from: string): Promise<Omit<
   for (let start = Date.parse(from), page = 0; page < 6 && start < Date.now(); page++) {
     const rows = await getJson<[number, string, string, string, string][]>(`${BASE}/klines?symbol=${symbol}USDT&interval=1d&startTime=${start}&limit=${PAGE}`);
     /* Une page manquante laisserait un trou dans la courbe : mieux vaut l'autre source */
-    if (!rows) return yahooHistory(`${symbol}-EUR`, from);
+    if (!rows) return otherHistory(symbol, from);
     for (const r of rows) points.push([isoOf(r[0]), Number(r[4])]);
     if (rows.length < PAGE) break;
     start = rows.at(-1)![0] + DAY;
   }
   /* 1 USDT est compté pour 1 dollar, puis converti au taux de la BCE */
-  return points.length ? { currency: "USD", source: "Binance", points: daily(points, from), splits: [] } : yahooHistory(`${symbol}-EUR`, from);
+  return points.length ? { currency: "USD", source: "Binance", points: daily(points, from), splits: [] } : otherHistory(symbol, from);
 }

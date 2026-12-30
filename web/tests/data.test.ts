@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PRIVATE_IDS } from "@shared/achievements";
 import { progressSchema } from "@shared/api";
 import { readBackup, writeBackup, writeCsv } from "@/data/backup";
-import { addTrades, type Trade } from "@/data/bitpanda";
+import { addTrades, fetchTrades, type Trade } from "@/data/bitpanda";
 import { deriveKey } from "@/data/key";
 import { isPriced, merge, needs, refresh } from "@/data/prices";
 import { publicProgress, settle, welcomeBack } from "@/data/progress";
@@ -140,6 +140,21 @@ describe("import BitPanda", () => {
     expect(r).toMatchObject({ added: 2, known: 0, skipped: 0 });
     expect(r.facts.assets).toMatchObject([{ instrument: "crypto:BTC", pillar: "crypto" }]);
     expect(r.facts.movements.map((m) => [m.type, m.date, m.quantity, m.amount])).toEqual([["buy", "2026-03-04", 0.002, 55], ["sell", "2026-03-04", 0.001, 55]]);
+  });
+  it("ne demande que les ordres avec la clé, et le nom des cryptos sans elle", async () => {
+    const asked: [string, boolean][] = [];
+    vi.stubGlobal("fetch", async (url: string, o: RequestInit) => {
+      asked.push([url, "X-Api-Key" in (o.headers ?? {})]);
+      if (url.endsWith("/v3/currencies")) return Response.json({ data: { attributes: { cryptocoins: [{ id: "1", attributes: { symbol: "BTC", name: "Bitcoin" } }], stocks: [{ id: "75", attributes: { symbol: "AAPL", name: "Apple" } }] } } });
+      return url.includes("cursor=") ? Response.json({ data: [trade("b")], meta: {} }) : Response.json({ data: [trade("a")], meta: { next_cursor: "suite" } });
+    });
+    const { trades, coins: found } = await fetchTrades("cle-inventee");
+    expect(trades.map((t) => t.id)).toEqual(["a", "b"]);
+    expect([...found]).toEqual([["1", { symbol: "BTC", name: "Bitcoin" }]]);
+    expect(asked).toEqual([["https://api.bitpanda.com/v1/trades?page_size=100", true], ["https://api.bitpanda.com/v1/trades?page_size=100&cursor=suite", true], ["https://api.bitpanda.com/v3/currencies", false]]);
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+    await expect(fetchTrades("mauvaise")).rejects.toThrow("Trading (Lecture)");
+    vi.unstubAllGlobals();
   });
   it("relancé, ne double rien", () => {
     const one = addTrades(facts(), [trade("a")], coins, today);

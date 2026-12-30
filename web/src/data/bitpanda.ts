@@ -4,15 +4,15 @@ import { toIso } from "@/domain/dates";
 /**
  * Import BitPanda, directement de ton appareil à BitPanda : la clé ne passe pas par notre serveur et n'est jamais enregistrée.
  * On prend les achats et les ventes de cryptos. Relancer l'import ne crée pas de doublon.
+ * BitPanda ferme cette adresse le 31 janvier 2027. La nouvelle (api.public.bitpanda.com) refuse les appels venus d'un
+ * navigateur : elle demanderait de faire passer la clé et les achats par notre serveur.
  */
-const BASE = "https://api.bitpanda.com/v1";
+const BASE = "https://api.bitpanda.com";
 const MAX_PAGES = 60;
 
 export class BitpandaError extends Error {}
 
-interface Wallet {
-  attributes?: { cryptocoin_id?: string; cryptocoin_symbol?: string; name?: string };
-}
+type Coins = Map<string, { symbol: string; name: string }>;
 export interface Trade {
   id: string;
   attributes?: {
@@ -26,30 +26,36 @@ export interface Trade {
   };
 }
 
-async function ask<T>(path: string, key: string): Promise<T> {
+async function ask<T>(path: string, key?: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { headers: { "X-Api-Key": key }, credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20_000) });
+    res = await fetch(`${BASE}${path}`, { ...(key ? { headers: { "X-Api-Key": key } } : {}), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new BitpandaError("BitPanda ne répond pas. Vérifie ta connexion et réessaie.");
   }
-  if (res.status === 401 || res.status === 403) throw new BitpandaError("BitPanda refuse cette clé. Il lui faut les droits « Solde » et « Trading », et elle doit être confirmée par e-mail.");
+  if (res.status === 401 || res.status === 403) throw new BitpandaError("BitPanda refuse cette clé. Vérifie qu'elle a l'autorisation « Trading (Lecture) », et qu'elle est « Actif » dans ta liste de clés.");
   if (res.status === 429) throw new BitpandaError("BitPanda demande de patienter. Réessaie dans quelques minutes.");
   if (!res.ok) throw new BitpandaError(`BitPanda a répondu une erreur (${res.status}).`);
   return (await res.json()) as T;
 }
 
-export async function fetchTrades(key: string): Promise<{ trades: Trade[]; coins: Map<string, { symbol: string; name: string }> }> {
-  const wallets = await ask<{ data?: Wallet[] }>("/wallets?page_size=500", key);
-  const coins = new Map<string, { symbol: string; name: string }>();
-  for (const { attributes: a } of wallets.data ?? []) if (a?.cryptocoin_id && a.cryptocoin_symbol) coins.set(a.cryptocoin_id, { symbol: a.cryptocoin_symbol.toUpperCase(), name: a.name?.replace(/ Wallet$/i, "").trim() || a.cryptocoin_symbol });
+/** Un ordre ne donne que le numéro de la crypto. La liste publique donne son nom, sans clé : pas besoin du droit de lire les soldes. */
+async function listCoins(): Promise<Coins> {
+  const list = await ask<{ data?: { attributes?: { cryptocoins?: { id?: string; attributes?: { symbol?: string; name?: string } }[] } } }>("/v3/currencies");
+  const coins: Coins = new Map();
+  for (const { id, attributes: a } of list.data?.attributes?.cryptocoins ?? []) if (id && a?.symbol) coins.set(id, { symbol: a.symbol.toUpperCase(), name: a.name?.trim() || a.symbol });
+  if (!coins.size) throw new BitpandaError("BitPanda ne donne plus la liste de ses cryptos. Réessaie plus tard.");
+  return coins;
+}
+
+export async function fetchTrades(key: string): Promise<{ trades: Trade[]; coins: Coins }> {
   const trades: Trade[] = [];
   let cursor = "";
   for (let page = 0; page < MAX_PAGES; page++) {
-    const r = await ask<{ data?: Trade[]; meta?: { next_cursor?: string | null } }>(`/trades?page_size=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, key);
+    const r = await ask<{ data?: Trade[]; meta?: { next_cursor?: string | null } }>(`/v1/trades?page_size=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, key);
     trades.push(...(r.data ?? []));
     cursor = r.meta?.next_cursor ?? "";
-    if (!cursor || !r.data?.length) return { trades, coins };
+    if (!cursor || !r.data?.length) return { trades, coins: await listCoins() };
   }
   throw new BitpandaError("Ton historique BitPanda est trop long pour être lu en une fois.");
 }
@@ -62,7 +68,7 @@ export interface ImportResult {
 }
 
 /** Range les ordres dans le portefeuille. Un ordre inachevé, un échange ou une crypto inconnue est laissé de côté, et compté. */
-export function addTrades(facts: Facts, trades: Trade[], coins: Map<string, { symbol: string; name: string }>, today: string, newId: () => string = () => crypto.randomUUID()): ImportResult {
+export function addTrades(facts: Facts, trades: Trade[], coins: Coins, today: string, newId: () => string = () => crypto.randomUUID()): ImportResult {
   const seen = new Set(facts.movements.map((m) => m.externalId).filter(Boolean));
   const assets = [...facts.assets];
   const movements: Movement[] = [];

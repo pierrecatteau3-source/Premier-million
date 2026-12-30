@@ -1,6 +1,6 @@
 # Premier Million v2 : feuille de route
 
-Mise à jour le 30/12/2026. Branche locale `refonte-v2`, rien n'est poussé. Ce fichier remplace la carte
+Mise à jour le 30/12/2026. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
 de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
 
 ## 1. Où on en est
@@ -8,12 +8,12 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 | Morceau | État |
 |---|---|
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
-| Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. Pas encore en ligne |
+| Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. **En ligne depuis le 30/12/2026**, un push sur `refonte-v2` déploie |
 | Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre, puis retouché le même jour (section 2 bis) |
-| Tests | 206 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
-| Diagnostic de l'ancienne app | Fait (annexes 8 et 9) |
+| Tests | 207 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
+| Ancienne app | Diagnostic fait (annexes 8 et 9), code retiré de `refonte-v2` le 30/12/2026. Elle tourne encore sur Railway depuis `main` |
 
-Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, l'import Trade Republic **avec un vrai fichier** (celui de XTB est vérifié), et l'appli **sur un vrai iPhone**.
+Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé** (à refaire en import de fichier avant le 31/01/2027, date où BitPanda ferme l'accès direct depuis un navigateur), l'import Trade Republic **avec un vrai fichier** (celui de XTB est vérifié), et l'appli **sur un vrai iPhone**.
 
 ## 2. Ce que veut Pierre (décidé)
 
@@ -93,8 +93,7 @@ Coût visé : 0 € par mois. L'offre gratuite de Cloudflare autorise 100 000 re
 Un nom de domaine serait en plus, et facultatif.
 
 Conséquences :
-- Plus de PostgreSQL, de Prisma ni de Railway. Les règles de `CLAUDE.md` qui en parlent
-  (`requireSession`, `userId` dans chaque requête) seront à réécrire.
+- Plus de PostgreSQL, de Prisma ni de Railway. `CLAUDE.md` a été réécrit pour la nouvelle app.
 - Vider le navigateur ou perdre l'appareil **efface tout**. La sauvegarde fait donc partie de la première version.
 - Se connecter sur un nouvel appareil rend le niveau et les groupes, **pas le patrimoine** : il faut le fichier de sauvegarde.
 - 19 succès révèlent un montant (11 caps, 5 paliers de gains, 2 d'épargne, et un secret qui demande au moins 1 000 €). Ils

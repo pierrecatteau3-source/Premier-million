@@ -52,6 +52,10 @@ describe("cours du jour", () => {
     expect((await quotes("crypto:BTC"))[0]).toMatchObject({ price: 45352.89, currency: "EUR", source: "Binance" });
     online(["symbol=XYZUSDT", { price: "2.2" }], ["EURUSDT", { price: "1.1" }]);
     expect((await quotes("crypto:XYZ"))[0]!.price).toBeCloseTo(2);
+    online(["Ticker?pair=VSNEUR", { error: [], result: { VSNEUR: { c: ["0.03523", "624.4"] } } }]);
+    expect((await quotes("crypto:VSN"))[0]).toMatchObject({ price: 0.03523, currency: "EUR", source: "Kraken" });
+    online(["OHLC?pair=VSNEUR", { error: [], result: { VSNEUR: [[1798416000, "0.034", "0.036", "0.033", "0.035", "0.035", "9", 3]], last: 1798416000 } }]);
+    expect((await history("crypto:VSN", "2026-01-01")).body).toMatchObject({ currency: "EUR", source: "Kraken", points: [["2026-12-28", 0.035]] });
     online(["bitpanda", { BEST: { EUR: "0.5259" } }]);
     expect((await quotes("crypto:BEST"))[0]).toMatchObject({ price: 0.5259, source: "BitPanda" });
   });

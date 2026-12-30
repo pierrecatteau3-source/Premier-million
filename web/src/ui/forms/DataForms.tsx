@@ -31,10 +31,10 @@ export function BitpandaForm({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog title="Importer depuis BitPanda" onClose={onClose}>
-      <p className="petit" style={{ marginTop: -8 }}>Sur BitPanda, crée une clé API en lecture seule, avec les droits « Solde » et « Trading ». Ton appareil parle directement à BitPanda : la clé n'est ni envoyée à notre serveur, ni enregistrée.</p>
+      <p className="petit" style={{ marginTop: -8 }}>Sur BitPanda, crée une clé API avec une seule autorisation : « Trading (Lecture) ». Ton appareil parle directement à BitPanda : la clé n'est ni envoyée à notre serveur, ni enregistrée.</p>
       <form noValidate style={{ padding: 0 }} onSubmit={(e) => { e.preventDefault(); start(); }}>
         <Field label="Ta clé API" type="password" value={key} onChange={setKey} autoComplete="off" />
-        <p className="petit">Les achats et les ventes de cryptos sont repris. Les dépôts, les retraits et les récompenses ne le sont pas. Tu peux relancer l'import quand tu veux, rien n'est compté deux fois.</p>
+        <p className="petit">Les achats et les ventes de cryptos sont repris. Les dépôts, les retraits et les récompenses ne le sont pas. Tu peux relancer l'import, rien n'est compté deux fois. BitPanda ferme cet accès le 31 janvier 2027.</p>
         {error && <p className="reponse" role="alert">{error}</p>}
         {done && <p className="reponse bien" role="status">{done}</p>}
         {done ? <button type="button" className="or lien" onClick={onClose}>C'est bon</button> : <button type="submit" className="or lien" disabled={busy}>{busy ? "Lecture en cours…" : "Importer"}</button>}
