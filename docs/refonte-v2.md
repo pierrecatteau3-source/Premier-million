@@ -10,7 +10,7 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. Pas encore en ligne |
 | Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre, puis retouché le même jour (section 2 bis) |
-| Tests | 204 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
+| Tests | 206 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
 | Diagnostic de l'ancienne app | Fait (annexes 8 et 9) |
 
 Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, l'import Trade Republic **avec un vrai fichier** (celui de XTB est vérifié), et l'appli **sur un vrai iPhone**.
@@ -54,9 +54,9 @@ de l'île. Toucher le vide fait briller tout ce qui se touche.
 | Île | Objets |
 |---|---|
 | Accueil | Drapeaux, maison (série, objet à gagner), feu de camp (groupes) |
-| Patrimoine | Un ballon par placement, coffre (courbe et mouvements), ballon à plat (ajouter) |
+| Patrimoine | Un ballon par placement (taille : poids dans le portefeuille ; hauteur : gain ; rouge et fumée : perte), tableau de vol (tout le portefeuille d'un coup d'œil), coffre (courbe et mouvements), ballon à plat (ajouter) |
 | Analyse | Grande pancarte (l'analyse complète), quatre quartiers, machine à voyager dans le temps, nuage noir (tempête) |
-| Théâtre | Socles (Pio met l'objet), rideau (toute la collection) |
+| Théâtre | Un socle par emplacement, de la tête au copain : il montre ce que Pio porte, ou reste vide. Rideau (toute la collection) |
 | Réglages | Moulin, télescope, machine à vapeur, livre (journal), coffre blindé (données et compte) |
 | Volcan | Un nid par catégorie, le volcan |
 

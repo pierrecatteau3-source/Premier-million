@@ -3,11 +3,12 @@ import { useApp } from "@/data/app";
 import { monthsBefore } from "@/domain/dates";
 import { eur, percent, quantity, signed } from "@/domain/format";
 import type { Asset, Movement } from "@/domain/types";
+import { PILIERS } from "@/engine";
 import { Chart } from "../Chart";
 import { game, useGame } from "../game";
 import { Choices } from "../parts/Choices";
 import { PillarIcon } from "../parts/PillarIcon";
-import { pillarOf, priceLine, shortDate } from "../words";
+import { nick, pillarOf, priceLine, roughly, shortDate } from "../words";
 
 const PERIODS = [
   { value: 0, name: "6 mois", months: 6, text: "6 mois" },
@@ -22,7 +23,7 @@ export function wealthHead(app: ReturnType<typeof useApp>): { big: string; verdi
   return {
     big: eur(value),
     verdict: holdings.length && Math.abs(gain) < 0.5 ? "Ni gain ni perte, pour l'instant." : holdings.length ? `${signed(gain)} de gains${invested > 0 ? `, soit ${percent(gain / invested)}` : ""}.` : "Aucun ballon ne vole encore.",
-    legend: holdings.length ? "Plus un ballon est gros, plus il pèse. Plus il vole haut, plus il a gagné." : "Chaque placement devient une montgolfière.",
+    legend: holdings.length ? "Plus un ballon est gros, plus il pèse. Plus il vole haut, plus il a gagné. S'il rougit et fume, il perd." : "Chaque placement devient une montgolfière.",
   };
 }
 
@@ -37,7 +38,7 @@ export function BalloonCard() {
   if (!h) return null;
   return (
         <div className="panneau fiche">
-          <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={pillarOf(h.asset)} /><h2 className="jeu t21">{h.asset.name}</h2></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={pillarOf(h.asset)} /><h2 className="jeu t21" title={h.asset.name}>{nick(h.asset.name)}</h2></div>
           <p className="jeu num t34 jaune" style={{ marginTop: 8 }}>{eur(h.value)}</p>
           <div className="fil-de-lignes">
             <div><span>Prix payé</span><span className="num gras serre">{eur(h.cost)}</span></div>
@@ -59,32 +60,51 @@ export function BalloonCard() {
   );
 }
 
-/** Tous les placements, vendus compris. */
-export function BalloonList() {
+/** Le tableau de vol : tout le portefeuille d'un coup d'œil, du plus gros au plus petit. */
+export function PortfolioDetails() {
   const { facts, view } = useApp();
-  const { holdings } = view.context;
+  const { holdings, value, gain, invested } = view.context;
+  const traded = new Set(facts.movements.map((m) => m.assetId));
   const idle = facts.assets.filter((a) => !holdings.some((x) => x.asset.id === a.id));
+  if (!facts.assets.length) return <p>PEA, crypto, SCPI, appartement, livret : tout peut voler. Ajoute un placement, et il s'affiche ici.</p>;
   return (
-      <div className="panneau defile" style={{ padding: "16px 16px 18px" }}>
-        <h2 className="jeu t21" style={{ margin: "0 4px 11px" }}>{holdings.length > 1 ? `Tes ${holdings.length} ballons` : "Tes ballons"}</h2>
-        <div className="colonne" style={{ gap: 8 }}>
-          {holdings.map((x, i) => (
-            <button key={x.asset.id} type="button" className="quete" onClick={() => game.openSpot(String(i))}>
-              <PillarIcon pillar={pillarOf(x.asset)} size={34} />
-              <span className="gras" style={{ flex: "1 1 auto", lineHeight: 1.25 }}>{x.asset.name}</span>
-              <span style={{ textAlign: "right" }}><span className="num gras serre" style={{ display: "block", lineHeight: 1.25 }}>{eur(x.value)}</span><span className={`num ${tint(x.gain)}`} style={{ display: "block", fontSize: 14, lineHeight: 1.3 }}>{percent(x.gainRatio)}</span></span>
+    <>
+      <dl className="resume">
+        <div><dt>Valeur</dt><dd className="jeu num jaune">{eur(value)}</dd></div>
+        <div><dt>Versé</dt><dd className="jeu num">{eur(invested)}</dd></div>
+        <div><dt>Gains</dt><dd className={`jeu num ${tint(gain)}`}>{signed(gain)}{invested > 0 && <span className="num"> {percent(gain / invested)}</span>}</dd></div>
+      </dl>
+      {holdings.length > 1 && <div aria-hidden="true" className="lots" style={{ margin: 0 }}>{holdings.map((h) => <span key={h.asset.id} className="lot" style={{ flexBasis: `${(h.value / value) * 100}%`, background: PILIERS[pillarOf(h.asset)]!.css }} />)}</div>}
+      <div className="lignes-portefeuille">
+        {holdings.map((h, i) => {
+          const share = value > 0 ? h.value / value : 0;
+          return (
+            <button key={h.asset.id} type="button" className="placement" onClick={() => game.fromBoard(String(i))}>
+              <PillarIcon pillar={pillarOf(h.asset)} size={34} />
+              <span className="coupe" title={h.asset.name}>{nick(h.asset.name)}</span>
+              <span className="num gras serre">{eur(h.value)}</span>
+              <span className="part"><i style={{ width: `${(share * 100).toFixed(1)}%`, background: PILIERS[pillarOf(h.asset)]!.css }} /></span>
+              <span className="num doux">{Math.round(share * 100)} %</span>
+              <span className={`num serre ${tint(h.gain)}`}>{percent(h.gainRatio)}</span>
             </button>
-          ))}
-          {idle.map((a) => (
-            <button key={a.id} type="button" className="quete" onClick={() => game.open(facts.movements.some((m) => m.assetId === a.id) ? { type: "asset", asset: a } : { type: "movement", assetId: a.id, kind: "buy" })}>
-              <PillarIcon pillar={pillarOf(a)} size={34} />
-              <span className="gras" style={{ flex: "1 1 auto", lineHeight: 1.25 }}>{a.name}</span>
-              <span className="doux" style={{ fontSize: 14 }}>{facts.movements.some((m) => m.assetId === a.id) ? "Vendu" : "Aucun achat"}</span>
-            </button>
-          ))}
-          {!facts.assets.length && <p className="petit" style={{ margin: "0 4px" }}>PEA, crypto, SCPI, appartement, livret : tout peut voler.</p>}
-        </div>
+          );
+        })}
       </div>
+      {idle.length > 0 && (
+        <section>
+          <h3 className="jeu t21" style={{ marginBottom: 12 }}>Vendus, ou pas encore achetés</h3>
+          <div className="lignes-portefeuille">
+            {idle.map((a) => (
+              <button key={a.id} type="button" className="placement" onClick={() => game.open(traded.has(a.id) ? { type: "asset", asset: a } : { type: "movement", assetId: a.id, kind: "buy" })}>
+                <PillarIcon pillar={pillarOf(a)} size={34} />
+                <span className="coupe" title={a.name}>{nick(a.name)}</span>
+                <span className="doux serre">{traded.has(a.id) ? "Vendu" : "Aucun achat"}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -115,9 +135,9 @@ export function WealthDetails() {
   return (
     <>
       <section className="panneau bloc">
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: "16px 28px", marginBottom: 22 }}>
-          <div><h3 className="jeu t28" style={{ marginBottom: 8 }}>La courbe</h3><p className="doux">{points ? text : "La courbe commence demain."}</p></div>
-          <Choices label="Période" options={PERIODS} value={period} onChange={(v) => game.set({ period: v })} />
+        <div className="tete-courbe">
+          <div><h3 className="jeu t28" style={{ marginBottom: 6 }}>La courbe</h3><p className="doux">{points ? text : "La courbe commence demain."}</p></div>
+          <Choices wide label="Période" options={PERIODS} value={period} onChange={(v) => game.set({ period: v })} />
         </div>
         {points && (
           <>
@@ -133,9 +153,9 @@ export function WealthDetails() {
             const asset = assets.get(m.assetId)!;
             return (
               <button key={m.id} type="button" className="rang touche" onClick={() => game.open({ type: "movement", assetId: asset.id, kind: m.type, movement: m })} aria-label={`Modifier : ${verb(m, asset)} ${asset.name}, ${eur(m.amount)}, ${shortDate(m.date)}`}>
-                <PillarIcon pillar={pillarOf(asset)} size={40} />
-                <span style={{ flex: "1 1 auto" }}><span className="gras" style={{ display: "block", fontSize: 18, lineHeight: 1.3 }}>{asset.name}</span><span className="doux" style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{verb(m, asset)} du {shortDate(m.date)}{m.quantity > 0 ? `, ${quantity(m.quantity)} ${m.quantity >= 2 ? "parts" : "part"}` : ""}</span></span>
-                <span className="jeu num jaune serre" style={{ fontSize: 22 }}>{m.type === "sell" ? "−" : "+"}{eur(m.amount)}</span>
+                <PillarIcon pillar={pillarOf(asset)} size={36} />
+                <span style={{ flex: "1 1 auto" }}><span className="coupe" style={{ fontSize: 17 }}>{nick(asset.name)}</span><span className="doux coupe" style={{ fontSize: 14, fontWeight: 400 }}>{verb(m, asset)}, {shortDate(m.date)}{m.quantity > 0 ? `, ${roughly(m.quantity)} ${m.quantity >= 2 ? "parts" : "part"}` : ""}</span></span>
+                <span className="jeu num jaune serre montant">{m.type === "sell" ? "−" : "+"}{eur(m.amount)}</span>
               </button>
             );
           })}

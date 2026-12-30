@@ -1,4 +1,4 @@
-import { ANALYSE, PILIERS, VOLCAN } from './scene.js';
+import { ANALYSE, PILIERS, SCENE, VOLCAN } from './scene.js';
 import { DEUX_PI, HASARD, bruitL, lisser } from './rendu.js';
 import { hauteur, Ile } from './ile.js';
 
@@ -129,6 +129,22 @@ Object.assign(Ile.prototype, {
     const ge = new T.SphereGeometry(0.62, 48, 16), p = ge.attributes.position, co = [], c1 = new T.Color(0xf6e6c0), c2 = new T.Color(0xc9502c), n = 12; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), m = 1 + 0.07 * Math.sin(a * n) + (bruitL(a * 24 + 90, 14) - 0.5) * 0.35; p.setXYZ(i, x * m, Math.max(0, y) * (0.9 + 0.25 * Math.sin(a * n + 1)), z * m); const q = Math.floor((a / DEUX_PI + 0.5) * n) % 2 ? c1 : c2; co.push(q.r, q.g, q.b); } ge.setAttribute('color', new T.Float32BufferAttribute(co, 3)); ge.computeVertexNormals();
     const t = P(ge, at.lisse(0xffffff, { vertexColors: true, roughness: 0.75, side: T.DoubleSide }), 0.14, 0.03, 0); t.scale.y = 0.32; const au = this.aura(g, [g]); this.cibler(k, 'gonfler', { dans: g, r: 0.8, h: 0.9, x: 0.05, y: 0.45, z: 0.1, etiq: 1.12, aura: au });
     this.vie(k, (s) => { const v = this.vu === 'gonfler' ? 0.62 + Math.sin(s * 5) * 0.05 : 0.32 + Math.sin(s * 1.3) * 0.05; t.scale.y += (v - t.scale.y) * 0.08; });
+  },
+  /* ── Patrimoine : le tableau de vol, comme sur un aérodrome. Une ligne par ballon : sa part, et s'il monte ou descend ── */
+  tableau(b, X, Z) {
+    const T = this.T, at = this.at, k = 1, g = new T.Group(), P = (geo, m, x, y, z, pa) => at.pose(geo, m, x, y, z, pa || g); g.position.set(X, b.hau(X, Z), Z); g.rotation.y = -0.22; g.userData.vivant = true; b.g.add(g);
+    [-0.6, 0.6].forEach((x) => { P(new T.CylinderGeometry(0.045, 0.06, 1.6, 9), this.ecorce, x, 0.72, -0.03); P(new T.CylinderGeometry(0.13, 0.16, 0.12, 10), this.mPierre, x, 0.04, -0.03); });
+    const c = this.toileTab = document.createElement('canvas'); c.width = 1024; c.height = 720; const tex = this.texTab = at.carte(c), face = at.lisse(0xffffff, { map: tex, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.24 });
+    P(new T.BoxGeometry(1.36, 0.956, 0.06), [this.bois, this.bois, this.bois, this.bois, face, this.bois], 0, 0.98, 0.02); [0.49, 1.47].forEach((y) => P(new T.BoxGeometry(1.48, 0.07, 0.11), this.laiton, 0, y, 0.02)); [-0.7, 0.7].forEach((x) => P(new T.BoxGeometry(0.07, 0.98, 0.1), this.bois, x, 0.98, 0.02)); [-0.42, 0.42].forEach((x) => { P(new T.CylinderGeometry(0.018, 0.018, 0.2, 7), this.fer, x, 1.55, 0.08).rotation.x = 0.7; P(new T.SphereGeometry(0.055, 12, 8), this.feu, x, 1.6, 0.17).castShadow = false; });
+    const au = this.aura(g, [g]); this.cibler(k, 'tableau', { dans: g, boite: [1.55, 1.65, 0.45], x: 0, y: 0.82, z: 0, etiq: 1.78, aura: au }); if (document.fonts) document.fonts.load('80px "Lilita One"').then(() => { if (!this.mort) this.peindreTableau(); }, () => {});
+  },
+  peindreTableau() {
+    if (!this.toileTab) return; const x = this.toileTab.getContext('2d'), L = 1024, H = 720, l = SCENE.ballons.slice(0, 6), max = Math.max(0.01, ...l.map((o) => o.taille)), police = (t) => { x.font = t + 'px "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif'; };
+    x.fillStyle = '#2b2015'; x.fillRect(0, 0, L, H); x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#f8dd8c'; police(96); x.fillText('Portefeuille', L / 2, 74); x.fillStyle = '#c8943a'; x.fillRect(50, 132, L - 100, 8);
+    if (!l.length) { x.fillStyle = '#d6c595'; police(64); x.fillText('Aucun ballon', L / 2, 420); }
+    l.forEach((o, i) => { const y = 192 + i * 92, c = '#' + PILIERS[o.p].teinte.toString(16).padStart(6, '0'), bas = o.gain < -0.0005; x.fillStyle = '#3f2f1d'; x.fillRect(60, y - 30, 600, 60); x.fillStyle = c; x.fillRect(60, y - 30, Math.max(16, 600 * o.taille / max), 60); x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(60, y - 30, Math.max(16, 600 * o.taille / max), 9);
+      x.fillStyle = bas ? '#ff7a5c' : '#a9d47e'; x.beginPath(); const d = bas ? 1 : -1; x.moveTo(720, y + 26 * d); x.lineTo(692, y - 20 * d); x.lineTo(748, y - 20 * d); x.closePath(); x.fill(); x.fillStyle = '#f5ead0'; x.textAlign = 'right'; police(62); x.fillText(Math.round(o.taille * 100) + ' %', 972, y + 4); });
+    this.texTab.needsUpdate = true; if (this.fixe) this.lancer();
   },
   /* ── Réglages : le coffre blindé, pour les sauvegardes et le compte ── */
   blinde(b, X, Z) {

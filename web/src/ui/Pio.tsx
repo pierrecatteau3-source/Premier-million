@@ -7,7 +7,6 @@ import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
 import { nothingYet, Quests } from "./islands/AnalysisIsland";
 import { homeSpeech, toDeposit } from "./islands/HomeIsland";
 import { Wardrobe } from "./islands/TheatreIsland";
-import { BalloonList } from "./islands/WealthIsland";
 import { Gauge } from "./parts/Gauge";
 import { PioFace } from "./parts/PioFace";
 import { Typed, useTyping } from "./parts/Typed";
@@ -95,11 +94,11 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
         items: (
           <>
             <Item gold name="Gonfler un nouveau ballon" onClick={see("gonfler")} />
+            {has && <Item name="Tout mon portefeuille" text="Tous tes placements d'un coup d'œil" onClick={see("tableau")} />}
             <Item name="Importer des placements" text="XTB, Trade Republic, BitPanda" onClick={() => game.open({ type: "import" })} />
             {facts.movements.length > 0 && <Item name="Le coffre" text="Ta courbe et tous tes mouvements" onClick={see("coffre")} />}
           </>
         ),
-        more: has ? <BalloonList /> : undefined,
       };
     case ANALYSE:
       return {
@@ -114,7 +113,7 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
         more: view.context.value > 0 ? <Quests /> : undefined,
       };
     case THEATRE:
-      return { speech: "Choisis ce que je te montre sur les socles. Touche un objet gagné, et je le garde.", items: <Item gold name="Mes objets" onClick={see("rideau")} />, more: <Wardrobe /> };
+      return { speech: "Un socle par endroit où m'habiller. Choisis un objet, puis dis-moi si je le mets.", items: <Item gold name="Mes objets" onClick={see("rideau")} />, more: <Wardrobe /> };
     case SETTINGS:
       return {
         speech: "Ici, tout se règle à la main. Le moulin, c'est ton épargne. Le télescope, ton objectif.",

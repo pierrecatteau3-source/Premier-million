@@ -3,7 +3,7 @@ import type { Asset, AssetKind, PerPillar, Pillar, Profile } from "@/domain/type
 import { PILLARS } from "@/domain/types";
 import type { PriceInfo } from "@/domain/valuation";
 import { fromIso, longDate, monthName } from "@/domain/dates";
-import { eur, price } from "@/domain/format";
+import { eur, price, quantity } from "@/domain/format";
 import type { MonthPlan } from "@/domain/quests";
 import { PILIERS } from "@/engine";
 
@@ -73,4 +73,19 @@ export function shortName(name: string): string {
   }
   return (short.length >= 3 ? short : name).slice(0, 60);
 }
+const LEGAL = /[ ,]+(SE|S\.?A\.?|SCA|Inc\.?|Corp\.?|Corporation|Incorporated|Company|Co\.?|PLC|N\.?V\.?|AG|Ltd\.?|Limited|Holdings?|Group|Class [A-C]|Société [A-Za-zé]+)$/i;
+/** Le nom qui tient sur une ligne : « LVMH Moët Hennessy - Louis Vuitton, Société Européenne » devient « LVMH Moët Hennessy ». */
+export function nick(name: string): string {
+  let short = shortName(name).replace(/ \([^)]*\)$/, "").split(/ [-–] /)[0]!.trim();
+  for (let last = ""; last !== short; ) {
+    last = short;
+    short = short.replace(LEGAL, "");
+  }
+  if (short.length < 2) short = name;
+  if (short.length <= 28) return short;
+  const cut = short.slice(0, 28);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 16)).trim()}…`;
+}
+/** Une quantité qu'on lit d'un coup d'œil : « 0,01235 », « 12,35 ». */
+export const roughly = (n: number): string => quantity(Number(n.toPrecision(4)));
 export const shortDate = (iso: string): string => fromIso(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });

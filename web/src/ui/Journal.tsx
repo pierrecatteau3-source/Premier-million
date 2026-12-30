@@ -60,7 +60,7 @@ export function Journal() {
   return (
     <div className="voile">
       <div className="livre" role="dialog" aria-modal="true" aria-label="Journal de décisions" tabIndex={-1} ref={book} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
-        <button type="button" className="fermer sombre jeu" onClick={close}>Fermer le livre</button>
+        <button type="button" className="croix fermer" aria-label="Fermer le livre" onClick={close}>×</button>
         <div className="page gauche">
           <h2 className="jeu t28">Ton journal</h2>
           <p style={{ margin: "5px 0 14px", color: "#6a4a28" }}>{notes.length ? plural(notes.length, "décision") : "Encore vide"}</p>

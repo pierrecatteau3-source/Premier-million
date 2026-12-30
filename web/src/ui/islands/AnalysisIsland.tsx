@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from "react";
 import { useApp } from "@/data/app";
 import { climb, monthsUntil, risk, weights } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
@@ -7,7 +8,7 @@ import { game, useGame, YEARS } from "../game";
 import { Gauge } from "../parts/Gauge";
 import { PillarIcon } from "../parts/PillarIcon";
 import { room } from "../room";
-import { arrival, duration, FOUND_TITLES, goalName, goalTitle, heaviest, onPillar, pillarName, QUEST_TITLES, whenReached } from "../words";
+import { arrival, duration, FOUND_TITLES, goalName, goalTitle, heaviest, onPillar, pillarName, QUEST_TITLES, whenReached, nick } from "../words";
 
 const points = (n: number): string => plural(n, "point");
 const level = (score: number): string => (score < 35 ? "faible" : score < 60 ? "moyen" : "élevé");
@@ -48,26 +49,54 @@ export function useVerdict(): string {
   return `L'île penche du côté ${["des actions", "de la crypto", "de l'immobilier", "du pilier Autre"][heaviest(sim.share.map((w, i) => w * 100 - profile.targets[i]!) as PerPillar)]}.`;
 }
 
-/** Le niveau de risque, ou les dégâts pendant la tempête. */
-export function RiskCard() {
-  const { ui, sim, profile, score, lostPart, share, empty } = useAnalysis();
-  if (empty) return null;
-  const filled = ui.storm ? Math.round(lostPart / 5) : Math.round(score.score / 10);
-  const main = heaviest(sim.share);
-  const text = ui.storm
-    ? profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté, eux, ne bougent pas.` : "De l'argent de côté encaisserait le choc. Si tu en as, note-le sur l'île Réglages."
-    : score.concentration > 12 ? `Niveau ${level(score.score)}. Le danger vient surtout de la concentration : ${share[main]} % de l'île tient sur ${onPillar[main]}.` : `Niveau ${level(score.score)}, et ton argent est bien réparti.`;
+/** Dix crans, du vert au rouge. */
+const Notches = ({ filled, green }: { filled: number; green: number }) => (
+  <span className="crans" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <span key={i} className="cran" style={{ background: i >= filled ? "#3a2b1a" : i < green ? "#9cc870" : i < 6 ? "#e0a040" : "#e0644c" }} />)}</span>
+);
+
+/** Les dégâts pendant la tempête. */
+export function StormCard() {
+  const { ui, profile, lostPart, empty } = useAnalysis();
+  if (empty || !ui.storm) return null;
   return (
-      <div className="panneau fiche">
-        <h2 className="jeu t21">{ui.storm ? "Dégâts" : "Risque"}</h2>
-        <p className={`jeu num t34 ${ui.storm ? "rouge" : "vert"}`} style={{ marginTop: 6 }}>{ui.storm ? `−${lostPart} %` : `${score.score} sur 100`}</p>
-        <div aria-hidden="true" style={{ display: "flex", gap: 4, margin: "12px 0 10px" }}>
-          {Array.from({ length: 10 }, (_, i) => <span key={i} className="cran" style={{ background: i >= filled ? "#3a2b1a" : ui.storm ? (i < 4 ? "#e0a040" : "#e0644c") : i < 4 ? "#9cc870" : i < 6 ? "#e0a040" : "#e0644c" }} />)}
-        </div>
-        <p className="petit">{text}</p>
-      </div>
+    <div className="panneau fiche">
+      <h2 className="jeu t21">Dégâts</h2>
+      <p className="jeu num t34 rouge" style={{ margin: "6px 0 12px" }}>−{lostPart} %</p>
+      <Notches filled={Math.round(lostPart / 5)} green={0} />
+      <p className="petit" style={{ marginTop: 10 }}>{profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté, eux, ne bougent pas.` : "De l'argent de côté encaisserait le choc. Si tu en as, note-le sur l'île Réglages."}</p>
+    </div>
   );
 }
+
+/** Le risque, en tête de la grande analyse. Touché, il s'ouvre et dit d'où il vient. */
+function RiskSummary({ pillars }: { pillars: PerPillar }) {
+  const [open, setOpen] = useState(false);
+  const real = weights(pillars);
+  const { score, volatility, concentration } = risk(real);
+  const share = real.map((w) => Math.round(w * 100));
+  const main = heaviest(real);
+  const [stocks, crypto, home] = pillars;
+  const parts = [
+    { name: "Des prix qui bougent", text: crypto > 0 ? "La crypto secoue plus que le reste." : stocks > 0 ? "Les actions montent et descendent." : "Ici, les prix bougent peu.", points: Math.round(volatility) },
+    { name: "Trop au même endroit", text: share.some((p) => p >= 100) ? "Tout est dans un seul pilier." : share.some((p) => p > 50) ? "Un pilier pèse plus de la moitié." : "Ton argent est réparti.", points: Math.round(concentration) },
+  ];
+  parts.push({ name: "De l'argent bloqué", text: home > 0 ? "L'immobilier met du temps à se vendre." : "Presque tout se revend en quelques jours.", points: Math.max(0, score - parts[0]!.points - parts[1]!.points) });
+  return (
+    <section className="panneau risque">
+      <button type="button" className="deplier" aria-expanded={open} aria-controls="detail-risque" onClick={() => setOpen(!open)}>
+        <span className="entete"><span className="jeu t21">Risque</span><span className="jeu num t28 serre" style={{ color: score < 35 ? "#b7dc8f" : score < 60 ? "#f3bd62" : "#ff9a80" }}>{score} sur 100</span></span>
+        <Notches filled={Math.round(score / 10)} green={4} />
+        <span className="petit">{concentration > 12 || share[main]! > 50 ? `Niveau ${level(score)}. ${share[main]} % de l'île tient sur ${onPillar[main]}.` : `Niveau ${level(score)}, et ton argent est bien réparti.`}</span>
+        <span className="suite">{open ? "Masquer le détail" : "Voir d'où il vient"}<Chevron /></span>
+      </button>
+      <div id="detail-risque" hidden={!open}>
+        <div aria-hidden="true" className="lots">{parts.map((r, i) => <span key={r.name} className="lot" style={{ flexBasis: `${(r.points / Math.max(1, score)) * 100}%`, background: COLORS[i] }} />)}</div>
+        {parts.map((r, i) => <div key={r.name} className="rang"><span aria-hidden="true" style={{ flex: "none", width: 14, height: 36, borderRadius: 5, background: COLORS[i] }} /><span style={{ flex: "1 1 auto" }}><span className="gras" style={{ display: "block", lineHeight: 1.3 }}>{r.name}</span><span className="doux" style={{ display: "block", fontSize: 14, lineHeight: 1.35 }}>{r.text}</span></span><span className="jeu num t21 jaune serre">{r.points}</span></div>)}
+      </div>
+    </section>
+  );
+}
+const Chevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>;
 
 /** Un quartier touché : son poids, sa cible, et ce qu'il contient. */
 export function PillarCard() {
@@ -85,7 +114,7 @@ export function PillarCard() {
         <div style={{ margin: "16px 0 12px" }}><Gauge part={sim.share[ui.pillar]!} color={PILIERS[ui.pillar]!.css} {...(plan.chosen ? { mark: profile.targets[ui.pillar]! / 100 } : {})} /></div>
         <p className="petit">{plan.chosen ? `${share[ui.pillar]} % de l'île, pour une cible à ${profile.targets[ui.pillar]} %. ${Math.abs(gap) < 1 ? "Pile dessus." : gap > 0 ? `${points(Math.round(gap))} de trop.` : `Il manque ${points(Math.round(-gap))}.`}` : `${share[ui.pillar]} % de l'île.`}</p>
         <div className="fil-de-lignes" style={{ marginTop: 14 }}>
-          {lines.slice(0, 5).map((h) => <div key={h.asset.id}><span>{h.asset.name}</span><span className="num gras serre">{eur(h.value * factor)}</span></div>)}
+          {lines.slice(0, 5).map((h) => <div key={h.asset.id}><span className="coupe">{nick(h.asset.name)}</span><span className="num gras serre">{eur(h.value * factor)}</span></div>)}
           {lines.length > 5 && <div><span className="doux">Et {lines.length - 5} de plus</span></div>}
           {extra > 0 && <div><span>Nouveaux versements</span><span className="num gras serre">{eur(extra)}</span></div>}
           {!lines.length && !extra && <p className="petit">Rien ici pour l'instant.</p>}
@@ -167,21 +196,14 @@ export function BackToReal() {
   );
 }
 
-/** La grande pancarte : les piliers, le plan du mois, le risque et la route. Toujours avec les vrais chiffres. */
+/** La grande pancarte : le risque, les piliers, le plan du mois et la route. Toujours avec les vrais chiffres. */
 export function AnalysisDetails() {
   const { app, profile, plan, context, empty } = useAnalysis();
   if (empty) return <p>{nothingYet}</p>;
   const real = weights(context.pillars);
-  const score = risk(real);
   const share = real.map((w) => Math.round(w * 100));
   const today = app.view.ledger.today;
   const saving = profile.monthlySaving;
-  const [stocks, crypto, home] = context.pillars;
-  const parts = [
-    { name: "Des prix qui bougent", text: crypto > 0 ? "La crypto secoue plus que le reste." : stocks > 0 ? "Les actions montent et descendent." : "Ici, les prix bougent peu.", points: Math.round(score.volatility) },
-    { name: "Trop au même endroit", text: share.some((p) => p >= 100) ? "Tout est dans un seul pilier." : share.some((p) => p > 50) ? "Un pilier pèse plus de la moitié." : "Ton argent est réparti.", points: Math.round(score.concentration) },
-  ];
-  parts.push({ name: "De l'argent bloqué", text: home > 0 ? "L'immobilier met du temps à se vendre." : "Presque tout se revend en quelques jours.", points: Math.max(0, score.score - parts[0]!.points - parts[1]!.points) });
   const plans = [0, 1, 2, 3].filter((i) => plan.monthly[i]! > 0).sort((a, b) => plan.monthly[b]! - plan.monthly[a]!);
   const planned = plans.reduce((s, i) => s + plan.monthly[i]!, 0);
   const way = climb(context.value, profile.goal);
@@ -189,75 +211,71 @@ export function AnalysisDetails() {
   const goalWhen = whenReached(toGoal, profile.birthYear, today).toLowerCase();
   return (
     <>
+      <RiskSummary pillars={context.pillars} />
       <section>
-        <h3 className="jeu t28" style={{ marginBottom: 8 }}>Tes quatre piliers</h3>
-        <p className="doux" style={{ marginBottom: plan.chosen ? 28 : 14 }}>{plan.chosen ? "Anneau plein, cible atteinte. Le trait clair autour, c'est ce qui dépasse." : "L'anneau montre la part de chaque pilier. Choisis ta répartition, et je te dirai ce qui manque."}</p>
-        {!plan.chosen && <p style={{ marginBottom: 28 }}><ChooseTargets /></p>}
+        <h3 className="jeu t28" style={{ marginBottom: 14 }}>Tes quatre piliers</h3>
         <div className="quatre">
           {PILIERS.map((p, i) => {
             const target = profile.targets[i]!;
             const full = !plan.chosen ? real[i]! : target > 0 ? (real[i]! * 100) / target : real[i]! > 0 ? 2 : 1;
             const gap = Math.round(share[i]! - target);
             return (
-              <article key={p.nom} className="panneau carte" style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-                <div style={{ position: "relative", width: 116, height: 116, display: "grid", placeItems: "center" }}>
-                  <svg viewBox="0 0 116 116" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
-                    <circle cx="58" cy="58" r="47" fill="none" stroke="#3a2b1a" strokeWidth="11" />
-                    <circle cx="58" cy="58" r="47" fill="none" stroke={`#${p.teinte.toString(16)}`} strokeWidth="11" strokeLinecap={full > 0.02 && full < 0.97 ? "round" : "butt"} strokeDasharray={`${(Math.min(1, full) * 295.3).toFixed(1)} 400`} />
-                    <circle cx="58" cy="58" r="55.5" fill="none" stroke="#fff3cf" strokeWidth="3" strokeDasharray={`${(Math.max(0, Math.min(1, full - 1)) * 348.7).toFixed(1)} 400`} />
+              <article key={p.nom} className="panneau pilier">
+                <span className="anneau">
+                  <svg viewBox="0 0 116 116" aria-hidden="true">
+                    <circle cx="58" cy="58" r="45" fill="none" stroke="#3a2b1a" strokeWidth="14" />
+                    <circle cx="58" cy="58" r="45" fill="none" stroke={`#${p.teinte.toString(16)}`} strokeWidth="14" strokeLinecap={full > 0.02 && full < 0.97 ? "round" : "butt"} strokeDasharray={`${(Math.min(1, full) * 282.7).toFixed(1)} 400`} />
+                    <circle cx="58" cy="58" r="55" fill="none" stroke="#fff3cf" strokeWidth="4" strokeDasharray={`${(Math.max(0, Math.min(1, full - 1)) * 345.6).toFixed(1)} 400`} />
                   </svg>
-                  <PillarIcon pillar={i} size={62} />
+                  <PillarIcon pillar={i} size={30} />
+                </span>
+                <div>
+                  <h4 className="gras">{p.nom}</h4>
+                  <p className="jeu num jaune serre">{eur(context.pillars[i]!)}</p>
+                  <p className="num doux">{plan.chosen ? `${share[i]} %, cible ${target} %` : context.pillars[i]! > 0 ? `${share[i]} % de l'île` : "Rien encore"}</p>
+                  {plan.chosen && <p className="num doux">{Math.abs(gap) < 1 ? "Cible atteinte" : gap > 0 ? `${points(gap)} de trop` : `Manque ${points(-gap)}`}</p>}
                 </div>
-                <h4 className="jeu t21" style={{ margin: "16px 0 0", fontWeight: 400 }}>{p.nom}</h4>
-                <div className="jeu num jaune serre" style={{ margin: "4px 0 14px", fontSize: 30, lineHeight: 1.15 }}>{eur(context.pillars[i]!)}</div>
-                {plan.chosen ? (
-                  <>
-                    <p className="gras" style={{ lineHeight: 1.35 }}>{Math.abs(gap) < 1 ? "Cible atteinte" : gap > 0 ? `${points(gap)} de trop` : `Il manque ${points(-gap)}`}</p>
-                    <p className="num doux" style={{ marginTop: 3, fontSize: 15 }}>{share[i]} % de l'île, cible {target} %</p>
-                  </>
-                ) : <p className="num gras" style={{ lineHeight: 1.35 }}>{context.pillars[i]! > 0 ? `${share[i]} % de l'île` : "Rien pour l'instant"}</p>}
               </article>
             );
           })}
         </div>
       </section>
-      <section className="deux">
-        <div className="panneau bloc">
-          <h3 className="jeu t28" style={{ marginBottom: 8 }}>{saving > 0 ? `Tes ${eur(saving)} ce mois-ci` : "Ton épargne du mois"}</h3>
-          <p className="doux" style={{ marginBottom: 24, minHeight: 48 }}>{!plan.chosen ? "Choisis ta répartition, et je te dirai où placer ton épargne." : saving <= 0 ? "Indique ce que tu mets de côté chaque mois, et je répartis." : plan.total > 0 ? `Sans rien vendre, l'île sera droite dans ${duration(plan.total / saving)}.` : "Tout est droit : on suit simplement tes cibles."}</p>
-          {!plan.chosen ? <ChooseTargets /> : saving > 0 ? (
-            <>
-              <div aria-hidden="true" style={{ display: "flex", gap: 4, marginBottom: 14 }}>{plans.map((i) => <span key={i} className="lot" style={{ flexBasis: `${(plan.monthly[i]! / planned) * 100}%`, background: PILIERS[i]!.css }} />)}</div>
-              <div>{plans.map((i) => <div key={i} className="rang"><PillarIcon pillar={i} size={40} /><span className="gras" style={{ flex: "1 1 auto", fontSize: 18 }}>{pillarName(i)}</span><span className="jeu num t26 jaune serre">{eur(plan.monthly[i]!)}</span></div>)}</div>
-            </>
-          ) : <button type="button" className="or lien" style={{ width: "auto" }} onClick={() => game.open({ type: "profile" })}>Régler mon épargne</button>}
-        </div>
-        <div className="panneau bloc">
-          <h3 className="jeu t28" style={{ marginBottom: 8 }}>D'où vient le risque</h3>
-          <p className="doux" style={{ marginBottom: 24, minHeight: 48 }}>{score.score} points sur 100, un niveau {level(score.score)}.</p>
-          <div aria-hidden="true" style={{ display: "flex", gap: 4, marginBottom: 14 }}>{parts.map((r, i) => <span key={r.name} className="lot" style={{ flexBasis: `${(r.points / Math.max(1, score.score)) * 100}%`, background: COLORS[i] }} />)}</div>
-          <div>{parts.map((r, i) => <div key={r.name} className="rang"><span aria-hidden="true" style={{ flex: "none", width: 18, height: 40, borderRadius: 6, background: COLORS[i], boxShadow: "inset 0 3px 0 rgba(255,255,255,.3)" }} /><span style={{ flex: "1 1 auto" }}><span className="gras" style={{ display: "block", fontSize: 18, lineHeight: 1.3 }}>{r.name}</span><span className="doux" style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{r.text}</span></span><span className="jeu num t26 jaune serre">{r.points}</span></div>)}</div>
-        </div>
+      <section className="panneau bloc">
+        <h3 className="jeu t28" style={{ marginBottom: 8 }}>{saving > 0 ? `Tes ${eur(saving)} ce mois-ci` : "Ton épargne du mois"}</h3>
+        <p className="doux" style={{ marginBottom: 20 }}>{!plan.chosen ? "Choisis ta répartition, et je te dirai où placer ton épargne." : saving <= 0 ? "Indique ce que tu mets de côté chaque mois, et je répartis." : plan.total > 0 ? `Sans rien vendre, l'île sera droite dans ${duration(plan.total / saving)}.` : "Tout est droit : on suit simplement tes cibles."}</p>
+        {!plan.chosen ? <ChooseTargets /> : saving > 0 ? (
+          <>
+            <div aria-hidden="true" className="lots">{plans.map((i) => <span key={i} className="lot" style={{ flexBasis: `${(plan.monthly[i]! / planned) * 100}%`, background: PILIERS[i]!.css }} />)}</div>
+            <div>{plans.map((i) => <div key={i} className="rang"><PillarIcon pillar={i} size={36} /><span className="gras" style={{ flex: "1 1 auto", fontSize: 17 }}>{pillarName(i)}</span><span className="jeu num t26 jaune serre">{eur(plan.monthly[i]!)}</span></div>)}</div>
+          </>
+        ) : <button type="button" className="or lien" style={{ width: "auto" }} onClick={choose}>Régler mon épargne</button>}
       </section>
       <section>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "6px 24px", marginBottom: 26 }}>
-          <h3 className="jeu t28">{context.value >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : saving <= 0 ? "La route vers ton objectif" : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h3>
-          {saving > 0 ? <p className="doux">Avec {eur(saving)} par mois, +5 % d'épargne chaque année et 8 % de rendement.</p> : <button type="button" className="sombre lien" style={{ width: "auto" }} onClick={choose}>Noter mon épargne du mois, pour avoir des dates</button>}
-        </div>
-        <div style={{ display: "flex", overflowX: "auto", scrollSnapType: "x proximity", paddingBottom: 10 }}>
+        <h3 className="jeu t28" style={{ marginBottom: 18 }}>{context.value >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : saving <= 0 ? "La route vers ton objectif" : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h3>
+        <ol className="chemin">
           {way.steps.map((step, n) => {
             const from = n ? way.steps[n - 1]! : 0;
             const done = context.value >= step;
+            const part = Math.max(0, Math.min(1, (context.value - from) / (step - from)));
             return (
-              <div key={step} className={`etape${done ? " passee" : ""}`}>
-                <span className="fait" style={{ width: `${Math.round(Math.max(0, Math.min(1, (context.value - from) / (step - from))) * 100)}%` }} />
-                <span className="borne" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={done ? "M5 13l4 4L19 7" : step === profile.goal ? "M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z" : "M6 21V4M6 5h11l-3 4 3 4H6"} /></svg></span>
-                <div style={{ textAlign: "right", padding: "12px 0 0 12px" }}><div className="jeu num serre" style={{ fontSize: 21 }}>{goalName(step)}</div><div className="num doux" style={{ fontSize: 15 }}>{arrival(step, context.value, profile, today)}</div></div>
-              </div>
+              <li key={step} className={`etape${done ? " passee" : step === way.next ? " encours" : ""}`} style={{ "--k": part.toFixed(3) } as CSSProperties}>
+                <span className="fait" />
+                <span className="borne" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={done ? "M5 13l4 4L19 7" : step === profile.goal ? "M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z" : "M6 21V4M6 5h11l-3 4 3 4H6"} /></svg></span>
+                <span className="jeu num serre">{goalName(step)}</span>
+                <span className="num doux">{step === way.next ? `${Math.round(part * 100)} % · ` : ""}{arrival(step, context.value, profile, today)}</span>
+              </li>
             );
           })}
-        </div>
+        </ol>
+        {saving <= 0 && <p style={{ marginTop: 18 }}><button type="button" className="sombre lien" style={{ width: "auto" }} onClick={choose}>Noter mon épargne du mois, pour avoir des dates</button></p>}
       </section>
+      <details className="aide">
+        <summary>Comment lire ces chiffres<Chevron /></summary>
+        <p>{plan.chosen ? "Les piliers : un anneau plein, c'est une cible atteinte. Le trait clair autour, c'est ce qui dépasse." : "Les piliers : l'anneau montre la part de chacun. Avec une répartition choisie, il se remplit jusqu'à ta cible."}</p>
+        <p>Le risque : plus tes prix bougent, plus ton argent est au même endroit ou difficile à revendre, plus il monte.</p>
+        <p>Les dates : elles supposent {saving > 0 ? `${eur(saving)} par mois, ` : ""}5 % d'épargne en plus chaque année et 8 % de rendement par an, sans garantie.</p>
+        <p>{profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté sont comptés à part. ` : ""}Ce ne sont pas des conseils d'investissement.</p>
+      </details>
     </>
   );
 }

@@ -2,22 +2,16 @@ import { useMemo, useState, type PointerEvent } from "react";
 import { longDate, shortMonth } from "@/domain/dates";
 import { eur } from "@/domain/format";
 import type { CurvePoint } from "@/domain/valuation";
+import { axis } from "./axis";
 
 type Props = { points: CurvePoint[]; label: string };
-
-/** Un haut d'échelle rond, juste au-dessus du plus haut point. */
-function ceiling(max: number): number {
-  if (max <= 0) return 100;
-  const power = 10 ** Math.floor(Math.log10(max));
-  return ([1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((k) => k * power >= max * 1.02) ?? 10) * power;
-}
 
 /** La valeur et ce qui a été versé. Le doigt ou la souris lit un jour. */
 export function Chart({ points, label }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const n = points.length - 1;
-  const top = useMemo(() => ceiling(Math.max(...points.map((p) => Math.max(p.value, p.invested)))), [points]);
-  const y = (v: number): number => 300 * (1 - Math.max(0, v) / top);
+  const [low, high] = useMemo(() => axis(Math.min(...points.map((p) => Math.min(p.value, p.invested))), Math.max(...points.map((p) => Math.max(p.value, p.invested)))), [points]);
+  const y = (v: number): number => 300 * (1 - (Math.max(low, v) - low) / (high - low));
   const line = (key: "value" | "invested"): string => points.map((p, i) => `${i ? "L" : "M"}${((i / n) * 1000).toFixed(1)} ${y(p[key]).toFixed(1)}`).join("");
   const values = line("value");
   const ticks = useMemo(() => {
@@ -41,7 +35,7 @@ export function Chart({ points, label }: Props) {
         <path d={line("invested")} fill="none" stroke="#a08a66" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         <path d={values} fill="none" stroke="#f2c75c" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      {[top, top / 2, 0].map((v, i) => <span key={i} className="grad num" style={{ top: `${i * 50}%` }}>{eur(v)}</span>)}
+      {[high, (low + high) / 2, low].map((v, i) => <span key={i} className="grad num" style={{ top: `${i * 50}%` }}>{eur(v)}</span>)}
       {ticks.map((t) => <span key={t.month} className="date" style={{ left: `${(t.i / n) * 100}%` }}>{shortMonth(t.month)}{long ? ` ${t.month.slice(0, 4)}` : ""}</span>)}
       {point && (
         <>

@@ -33,7 +33,7 @@ function Head() {
   const head =
     island === HOME ? homeHead(app)
     : island === WEALTH ? wealthHead(app)
-    : island === THEATRE ? { big: `${things} sur ${OBJETS.length}`, verdict: "Un succès gagné, un objet gagné.", legend: "Touche un socle, et Pio met l'objet. Tous tes objets sont derrière le rideau." }
+    : island === THEATRE ? { big: `${things} sur ${OBJETS.length}`, verdict: "Un succès gagné, un objet gagné.", legend: "Un socle par emplacement, de la tête au copain. Touche-en un pour habiller Pio." }
     : island === SETTINGS ? settingsHead(app)
     : island === VOLCAN ? { big: `${won} sur ${SUCCES.length}`, verdict: "Complète une catégorie, et un œuf arrive dans son nid.", legend: "Touche un nid pour voir ses succès. Et si tu oses, touche le volcan." }
     : { big: <Total value={game.simulate().left} />, verdict, legend: app.view.context.value > 0 ? (storm ? "Un scénario pour voir : actions −30 %, crypto −60 %, immobilier −5 %." : "Touche la grande pancarte, un quartier, ou le nuage noir si tu oses.") : "Chaque placement que tu ajoutes construit un bâtiment dans son quartier." };
@@ -53,9 +53,11 @@ export function GameScreen() {
   const s = useGame();
   const { offline } = useApp();
   const pose = s.waiting ? "route attente" : s.film ? "route film" : s.map ? "archi" : s.traveling ? "route" : "pose3";
+  /* Le chiffre de l'île change sous les yeux : il reste affiché, même sur un petit écran */
+  const figure = s.island === ANALYSE && (s.spot === "machine" || s.spot === "nuage" || s.trials.some(Boolean));
   return (
     <div className="app jeu-entier">
-      <main className={`${pose}${s.story ? " raconte" : ""}${s.spot ? " fiche-ouverte" : ""}`}>
+      <main className={`${pose}${s.story ? " raconte" : ""}${s.spot ? " fiche-ouverte" : ""}${figure ? " chiffre" : ""}`}>
         <section className="scene" aria-label={s.map ? "Ton archipel" : NAMES[s.island]}>
           <div className="ciel" style={{ background: SKY.day }} />
           <div className="ciel" style={{ background: SKY.storm, opacity: s.storm ? 1 : 0 }} />

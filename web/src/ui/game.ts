@@ -19,16 +19,16 @@ export type DialogState =
   | { type: "profile" | "import" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" };
 
 /** Les grands panneaux, ouverts par un objet de l'île. */
-export type Board = "friends" | "history" | "analysis" | "collection" | "data" | "trophies";
+export type Board = "friends" | "history" | "portfolio" | "analysis" | "collection" | "data" | "trophies";
 
 /** Les questions du tout début, dans l'ordre, puis l'arrivée d'une île. */
 export type IntroStep = "back" | "hello" | "mist" | "goal" | "saving" | "birth" | "owned" | "later";
 export type Story = { step: IntroStep } | { step: "island"; island: number };
 
 /** Les objets de chaque île, en plus de Pio et des repères numérotés. */
-export const PLACES: Record<number, string[]> = { 0: ["maison", "camp"], 1: ["coffre", "gonfler"], 2: ["pancarte", "machine"], 3: ["rideau"], 4: ["coffre"], 5: [] };
+export const PLACES: Record<number, string[]> = { 0: ["maison", "camp"], 1: ["coffre", "gonfler", "tableau"], 2: ["pancarte", "machine"], 3: ["rideau"], 4: ["coffre"], 5: [] };
 /** Ces objets ouvrent un grand panneau. */
-const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "2:pancarte": "analysis", "3:rideau": "collection", "4:coffre": "data" };
+const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "1:tableau": "portfolio", "2:pancarte": "analysis", "3:rideau": "collection", "4:coffre": "data" };
 
 export interface UiState {
   /** L'écran d'arrivée, avant la première image */
@@ -328,7 +328,7 @@ class Game extends Store<UiState> {
   targets(): string[] {
     const { island } = this.state;
     const { holdings } = app.state.view.context;
-    const count = [2, Math.min(holdings.length, AMARRES.length), PILIERS.length, this.shelf().length, 4, FAMILLES.length + 1][island]!;
+    const count = [2, Math.min(holdings.length, AMARRES.length), PILIERS.length, CORPS, 4, FAMILLES.length + 1][island]!;
     return [...Array.from({ length: count }, (_, i) => String(i)), ...PLACES[island]!, "pio"];
   }
 
@@ -347,11 +347,6 @@ class Game extends Store<UiState> {
       if (++this.eruptions >= 10) this.mark("volcan");
       return;
     }
-    if (s.island === THEATRE && i >= 0) {
-      const n = this.shelf()[i];
-      if (n === undefined) return;
-      this.wear(n);
-    }
     this.openSpot(spot);
     if (s.island === VOLCAN && i >= 0) this.hatch(i);
   }
@@ -364,6 +359,7 @@ class Game extends Store<UiState> {
       if (island === HOME) this.set({ flag: i });
       else if (island === WEALTH) this.set({ asset: i });
       else if (island === ANALYSE) this.choosePillar(i);
+      else if (island === THEATRE) this.openPlace(i);
       else if (island === SETTINGS) this.set({ setting: i });
       else if (island === VOLCAN) this.openFamily(i);
       if (island !== ANALYSE && island !== THEATRE && (island !== WEALTH || i < AMARRES.length)) this.engine?.viser2(i);
@@ -385,9 +381,8 @@ class Game extends Store<UiState> {
     /* La machine à voyager change toute l'île : on la garde en entier sous les yeux */
     if (island === ANALYSE && spot === "machine") return null;
     if (island === WEALTH && i >= AMARRES.length) return null;
-    /* L'objet a quitté son socle : il est sur Pio */
-    const worn = island === THEATRE && i >= 0 && this.state.place < CORPS && app.state.facts.progress.worn.includes(OBJETS[this.state.thing]!.id);
-    return worn ? "pio" : spot;
+    /* Un socle sert à habiller Pio : c'est lui qu'on regarde */
+    return island === THEATRE && i >= 0 ? "pio" : spot;
   }
 
   closeSpot(): void {
@@ -404,6 +399,11 @@ class Game extends Store<UiState> {
   closeBoard(): void {
     this.set({ board: null });
     if (this.state.spot && this.state.spot !== "pio") this.closeSpot();
+  }
+  /** D'un grand panneau à un objet de l'île. */
+  fromBoard(spot: string): void {
+    this.set({ board: null });
+    this.openSpot(spot);
   }
   closeBook(): void {
     this.set({ book: false });
@@ -552,11 +552,10 @@ class Game extends Store<UiState> {
   }
 
   /* ── Théâtre ── */
-  /** Les cinq objets sur leurs socles. */
-  shelf(s: Pick<UiState, "place" | "thing"> = this.state): number[] {
-    const list = PAR_LIEU[s.place]!;
-    const page = Math.floor(Math.max(0, list.findIndex((o) => o.n === s.thing)) / 5);
-    return list.slice(page * 5, page * 5 + 5).map((o) => o.n);
+  /** Un socle par emplacement de Pio : l'objet qu'il y porte, ou -1. */
+  shelf(trying = this.state.trying): number[] {
+    const { worn, unlocked } = app.state.facts.progress;
+    return Array.from({ length: CORPS }, (_, place) => (trying >= 0 && OBJETS[trying]!.lieu === place ? trying : (PAR_LIEU[place]!.find((o) => worn.includes(o.id) && o.id in unlocked)?.n ?? -1)));
   }
 
   show(n: number): void {
@@ -564,12 +563,13 @@ class Game extends Store<UiState> {
     const places = [...this.state.places] as UiState["places"];
     places[place < CORPS ? 0 : 1] = place;
     this.set({ place, places, thing: n });
-    if (this.engine) this.engine.choixI[THEATRE] = PAR_LIEU[place]!.findIndex((o) => o.n === n) % 5;
+    if (this.engine && place < CORPS) this.engine.choixI[THEATRE] = place;
   }
 
   toTheatre(n: number, e?: { detail: number }): void {
     this.show(n);
-    this.goTo(THEATRE, e, String(PAR_LIEU[OBJETS[n]!.lieu]!.findIndex((o) => o.n === n) % 5));
+    const place = OBJETS[n]!.lieu;
+    this.goTo(THEATRE, e, place < CORPS ? String(place) : "pio");
   }
 
   openPlace(place: number): void {
@@ -580,30 +580,24 @@ class Game extends Store<UiState> {
     this.set({ trying: -1 });
   }
 
-  /** Un socle touché : Pio met l'objet s'il est gagné. */
-  private wear(n: number): void {
-    const { unlocked, worn } = app.state.facts.progress;
-    const { id } = OBJETS[n]!;
-    if (id in unlocked && !worn.includes(id)) this.tryOn(n);
-    else {
-      this.show(n);
-      this.set({ trying: -1 });
-    }
+  /** Un objet choisi dans une liste : on le regarde, rien ne change sur Pio. */
+  pick(n: number): void {
+    this.show(n);
+    if (this.state.trying !== n) this.set({ trying: -1 });
   }
 
-  /** Un objet touché : choisi, et mis s'il est gagné. Touché encore : retiré. */
-  tryOn(n: number): void {
+  /** Met un objet gagné, ou le retire. */
+  wear(n: number): void {
     const { id, lieu } = OBJETS[n]!;
-    const { progress } = app.state.facts;
-    const { thing, trying } = this.state;
-    if (id in progress.unlocked) {
-      const on = thing !== n || !progress.worn.includes(id);
+    if (!(id in app.state.facts.progress.unlocked)) return;
+    app.commit((f) => {
+      const { worn } = f.progress;
+      const on = !worn.includes(id);
       /* Un seul objet par emplacement de Pio */
-      const others = progress.worn.filter((w) => w !== id && !(on && lieu < CORPS && OBJETS[PAR_ID[w]!]!.lieu === lieu));
-      app.commit((f) => ({ ...f, progress: { ...f.progress, worn: on ? [...others, id] : others } }));
-    }
-    this.show(n);
-    this.set({ trying: trying === n ? n : -1 });
+      const others = worn.filter((w) => w !== id && !(on && lieu < CORPS && OBJETS[PAR_ID[w]!]!.lieu === lieu));
+      return { ...f, progress: { ...f.progress, worn: on ? [...others, id] : others } };
+    });
+    this.pick(n);
   }
 
   /** Montrer un objet pas encore gagné : Pio le porte un moment, ou on va voir le décor sur son île. */

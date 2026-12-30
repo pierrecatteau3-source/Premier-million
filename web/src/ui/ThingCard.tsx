@@ -9,7 +9,7 @@ import { thingState, whereName } from "./things";
 /** D'où vient un objet, et ce qu'on peut en faire. */
 type Props = {
   n: number;
-  /** Dans la liste des objets, derrière le rideau */
+  /** Dans la liste « Mes objets », qui cache la scène */
   board?: boolean;
 };
 
@@ -32,10 +32,8 @@ export function ThingCard({ n, board = false }: Props) {
       {!t.secret && !t.owned && st.part > 0.005 && <div style={{ marginTop: 13 }}><Gauge part={st.part} /></div>}
       {!t.secret && !t.owned && st.text && <p className="num petit" style={{ marginTop: 8 }}>{st.text}</p>}
       <div className="gestes">
-        {t.owned && <button type="button" className={`lien ${t.worn ? "sombre" : "or"}`} aria-pressed={t.worn} onClick={() => game.tryOn(n)}>{t.worn ? "Retirer" : t.isDecor ? `Poser sur ${whereName(n)}` : "Mettre"}</button>}
-        {t.owned && t.worn && t.isDecor && !here && open && <button type="button" className="or lien" onClick={(e) => { game.closeBoard(); game.goTo(o.ile, e); }}>Aller voir</button>}
-        {!t.owned && !t.secret && open && <button type="button" className="sombre lien" aria-pressed={previewing} onClick={(e) => { if (!here) game.closeBoard(); game.preview(n, e); }}>{previewing ? "Arrêter l'aperçu" : t.isDecor && !here ? "Voir un aperçu sur l'île" : t.isDecor ? "Voir un aperçu" : "Essayer"}</button>}
-        {board && here && ((t.owned && t.worn) || previewing) && <button type="button" className="or lien" onClick={() => game.closeBoard()}>Voir sur scène</button>}
+        {t.owned && <button type="button" className={`lien ${t.worn ? "sombre" : "or"}`} aria-pressed={t.worn} onClick={() => game.wear(n)}>{t.worn ? "Retirer" : t.isDecor ? `Poser sur ${whereName(n)}` : "Mettre"}</button>}
+        {!t.owned && !t.secret && open && <button type="button" className="sombre lien" aria-pressed={previewing} onClick={(e) => { if (board) game.closeBoard(); game.preview(n, e); }}>{previewing ? "Arrêter l'aperçu" : t.isDecor && !here ? "Voir un aperçu sur l'île" : t.isDecor ? "Voir un aperçu" : "Essayer"}</button>}
       </div>
     </>
   );

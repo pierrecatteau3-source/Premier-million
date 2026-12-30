@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { ANALYSE, FAMILLES, VOLCAN } from "@/engine";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
-import { PillarCard, RiskCard, TimeTravel } from "./islands/AnalysisIsland";
+import { PillarCard, StormCard, TimeTravel } from "./islands/AnalysisIsland";
 import { FlagCard, HouseCard } from "./islands/HomeIsland";
 import { EngineCard, TelescopeCard, WindmillCard } from "./islands/SettingsIsland";
-import { ThingPanel } from "./islands/TheatreIsland";
+import { SlotPanel } from "./islands/TheatreIsland";
 import { NestPanel } from "./islands/VolcanoIsland";
 import { BalloonCard } from "./islands/WealthIsland";
 import { PioPanel } from "./Pio";
@@ -17,8 +17,8 @@ function cardOf(island: number, spot: string): ReactNode {
   switch (island) {
     case HOME: return numbered ? <FlagCard /> : spot === "maison" ? <HouseCard /> : null;
     case WEALTH: return numbered ? <BalloonCard /> : null;
-    case ANALYSE: return numbered ? <PillarCard /> : spot === "nuage" ? <RiskCard /> : null;
-    case THEATRE: return numbered ? <ThingPanel /> : null;
+    case ANALYSE: return numbered ? <PillarCard /> : spot === "nuage" ? <StormCard /> : null;
+    case THEATRE: return numbered ? <SlotPanel /> : null;
     case SETTINGS: return [<WindmillCard key="0" />, <TelescopeCard key="1" />, <EngineCard key="2" />][numbered ? Number(spot) : -1] ?? null;
     case VOLCAN: return numbered && Number(spot) < FAMILLES.length ? <NestPanel /> : null;
     default: return null;

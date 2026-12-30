@@ -3,10 +3,10 @@ import { useApp } from "@/data/app";
 import { climb } from "@/domain/analysis";
 import { eur, percent, plural } from "@/domain/format";
 import { isOpen, unlockHint } from "@/domain/unlocks";
-import { AMARRES, ANALYSE, CORPS, FAMILLES, ILES, OBJETS, PAR_FAMILLE, PILIERS, SUCCES, VOLCAN } from "@/engine";
+import { AMARRES, ANALYSE, FAMILLES, ILES, OBJETS, PAR_FAMILLE, PILIERS, SUCCES, VOLCAN } from "@/engine";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
-import { thingState } from "./things";
-import { arrival, goalName } from "./words";
+import { placeName } from "./things";
+import { arrival, goalName, nick } from "./words";
 
 type Marker = { spot: string; name: string; text: string; ready?: boolean };
 
@@ -51,9 +51,9 @@ export function Stage() {
         pio,
       ];
     }
-    if (s.island === WEALTH) return [...holdings.slice(0, AMARRES.length).map((h, i) => ({ spot: String(i), name: h.asset.name, text: eur(h.value) })), ...(facts.movements.length ? [thing("coffre", "Le coffre")] : []), thing("gonfler", "Ajouter"), pio];
+    if (s.island === WEALTH) return [...holdings.slice(0, AMARRES.length).map((h, i) => ({ spot: String(i), name: nick(h.asset.name), text: `${eur(h.value)}, ${percent(h.gainRatio)}` })), ...(facts.movements.length ? [thing("coffre", "Le coffre")] : []), thing("tableau", "Tout ton portefeuille"), thing("gonfler", "Ajouter"), pio];
     if (s.island === ANALYSE) return [thing("pancarte", "La grande analyse"), thing("machine", "Voyager dans le temps"), pio];
-    if (s.island === THEATRE) return [...game.shelf(s).map((n, i) => { const t = thingState(n, facts, s.trying); return { spot: String(i), name: t.short, text: t.state }; }), thing("rideau", "Tous tes objets"), pio];
+    if (s.island === THEATRE) return [...game.shelf(s.trying).map((n, i) => ({ spot: String(i), name: placeName(i, found), text: n >= 0 ? OBJETS[n]!.court : "Vide" })), thing("rideau", "Tous tes objets"), pio];
     if (s.island === SETTINGS)
       return [
         { spot: "0", name: "Épargne", text: `${eur(profile.monthlySaving)} par mois` },
@@ -86,7 +86,7 @@ export function Stage() {
     "Île en 3D : la montagne du million, avec un drapeau par étape et une couronne au sommet",
     `Île en 3D : ${holdings.length ? `une montgolfière par placement, ${Math.min(holdings.length, AMARRES.length)} en tout` : "un pré encore vide, prêt à recevoir des montgolfières"}`,
     "Île en 3D avec quatre quartiers : la ville des actions, la mine crypto, le village immobilier et la chambre forte",
-    `Île en 3D : Pio sur sa scène, entouré de cinq ${s.place >= CORPS ? "décors" : "objets"}`,
+    "Île en 3D : Pio sur sa scène, entouré d'un socle par emplacement, avec ce qu'il porte",
     "Île en 3D : un atelier avec un moulin, un télescope, une machine à engrenages et un grand livre ouvert",
     "Île en 3D : un volcan qui crache, des ptérodactyles et huit nids, un par catégorie de succès",
   ][s.island];
