@@ -1,6 +1,6 @@
 # Premier Million v2 : feuille de route
 
-Mise à jour le 29/12/2026. Branche locale `refonte-v2`, rien n'est poussé. Ce fichier remplace la carte
+Mise à jour le 30/12/2026. Branche locale `refonte-v2`, rien n'est poussé. Ce fichier remplace la carte
 de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
 
 ## 1. Où on en est
@@ -9,10 +9,11 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 |---|---|
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. Pas encore en ligne |
-| Tests | 171 tests automatiques, et un parcours complet dans Chrome, au format ordinateur et téléphone |
+| Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre (section 2 bis) |
+| Tests | 199 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
 | Diagnostic de l'ancienne app | Fait (annexes 8 et 9) |
 
-Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, et l'appli **sur un vrai iPhone**.
+Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, l'import XTB et Trade Republic **avec un vrai fichier**, et l'appli **sur un vrai iPhone**.
 
 ## 2. Ce que veut Pierre (décidé)
 
@@ -27,6 +28,40 @@ Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPa
 - Un seul appareil par personne pour le moment.
 - Appli web ajoutée à l'écran d'accueil de l'iPhone, sans passer par l'App Store.
 - Plusieurs groupes par personne, avec un code d'invitation. Entre amis seulement. Le classement vient après.
+
+## 2 bis. Le parcours (décidé et codé le 30/12/2026)
+
+**Le début** : Pio raconte. Bonjour, la carte dans la brume, puis trois questions (objectif, épargne du mois, année de
+naissance), puis « Tu as déjà des placements ? ». Si oui : fichier du courtier, saisie groupée à la main, BitPanda ou
+sauvegarde. On peut tout passer, et chaque réponse donnée est gardée. Le code est dans `src/ui/Story.tsx`.
+
+**Les îles sortent de la brume** une par une. Une île ouverte le reste, même si le marché baisse. Les seuils sont dans
+`src/domain/unlocks.ts`, l'état dans `progress.marks` (`ile:<n>` ouverte, `vu:<n>` visitée).
+
+| Île | S'ouvre |
+|---|---|
+| Accueil, Réglages | Tout de suite |
+| Patrimoine | Au premier placement |
+| Analyse | À 3 placements, ou à 3 000 € |
+| Théâtre | À 8 succès |
+| Volcan | À 15 succès. C'est une surprise : rien ne l'annonce, on voit seulement de la fumée. Le premier toucher lance un film de 9 s |
+
+**On touche l'île, pas des boutons.** Les panneaux de droite sont cachés. Un objet touchable brille sous le curseur. Le
+toucher rapproche la caméra et ouvre sa fiche, le toucher encore (ou Échap, ou le vide) referme. Toucher Pio ouvre le menu
+de l'île. Toucher le vide fait briller tout ce qui se touche.
+
+| Île | Objets |
+|---|---|
+| Accueil | Drapeaux, maison (série, objet à gagner), feu de camp (groupes) |
+| Patrimoine | Un ballon par placement, coffre (courbe et mouvements), ballon à plat (ajouter) |
+| Analyse | Grande pancarte (l'analyse complète), quatre quartiers, machine à voyager dans le temps, nuage noir (tempête) |
+| Théâtre | Socles (Pio met l'objet), rideau (toute la collection) |
+| Réglages | Moulin, télescope, machine à vapeur, livre (journal), coffre blindé (données et compte) |
+| Volcan | Un nid par catégorie, le volcan |
+
+**Import des courtiers** (`src/data/imports/`), lu sur l'appareil. XTB : Excel, feuille « Cash Operations », comptes en
+euros seulement. Trade Republic : CSV « Transaktionsexport ». Les deux formats viennent de descriptions publiques, sans
+vrai fichier sous la main. Refaire un import ne compte rien deux fois. Des ventes sans leurs achats sont signalées.
 
 ## 3. Comment ça marche (codé)
 
@@ -137,7 +172,7 @@ week-ends. Rien de calculé n'est enregistré : corriger un achat de 2023 corrig
 |---|---|---|
 | **1. Socle et données** | Appli installable, stockage local, calculs, sauvegarde et restauration | Les tests passent : achat ancien, vente, week-end, dollar, restauration sur un appareil vide |
 | **2. Prix** | Test de Yahoo depuis le relais, relais, crypto, devises, historique complet, mode hors connexion | Le total d'un portefeuille connu est juste à la date du jour et à trois dates passées |
-| **3. Saisie** | Dessin puis code : premier lancement, ajout, correction, vente, import BitPanda, autres plateformes | Pierre a réimporté tout son patrimoine sans aide |
+| **3. Saisie** | Premier lancement, ajout, correction, vente, imports BitPanda, XTB et Trade Republic : codés | Pierre a réimporté tout son patrimoine sans aide |
 | **4. Les îles** | Reprise de la maquette 3D avec les vraies données, îles vides au départ, test sur téléphone | Plus aucun chiffre fictif |
 | **5. Progression** | Règles réelles des 75 succès, points, objets, œufs, journal | Chaque succès a un test, et aucun n'est impossible à gagner |
 | **6. Comptes et groupes, puis classement** | Dessin puis code : compte, groupes par code, points, Pio de chaque ami | Deux appareils se voient dans le même groupe, sans aucun montant envoyé |

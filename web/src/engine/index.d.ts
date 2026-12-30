@@ -51,13 +51,17 @@ export interface Port {
   versCarte: () => void;
   trouve: () => boolean;
   secret: (id: string) => void;
-  choisir: (marker: number) => void;
+  /** Un objet de l'île vient d'être touché : « 0 », « maison », « pio »… */
+  toucher: (spot: string) => void;
+  /** Un toucher dans le vide */
+  vide: () => void;
+  finFilm: () => void;
   /** La première image est peinte. `plunge` : la caméra plonge vers l'île */
   pret: (plunge: boolean) => void;
 }
 
 export class Ile {
-  constructor(canvas: HTMLCanvasElement, view: HTMLElement, labels: Slot[], effects: "Doux" | "Normal" | "Max", onPillar: (i: number) => void, cloud: HTMLElement | null, port: Port);
+  constructor(canvas: HTMLCanvasElement, view: HTMLElement, labels: Slot[], effects: "Doux" | "Normal" | "Max", cloud: HTMLElement | null, port: Port);
   vitesse: number;
   /** L'élément choisi sur chaque île */
   choixI: number[];
@@ -70,6 +74,18 @@ export class Ile {
   aller(island: number): void;
   imager(quality: number): void;
   dezoomer(): void;
+  /** Rapproche la caméra d'un objet, et la fait suivre. null : revenir */
+  approcher(spot: string | null, tightness?: number): void;
+  /** Place prise par un panneau, en pixels */
+  caler(right: number, bottom: number): void;
+  montrerCible(spot: string): void;
+  /** Fait briller plusieurs objets l'un après l'autre */
+  visiter(spots: string[]): void;
+  /** Îles encore dans la brume, et volcan visible ou non */
+  voiler(closed: number[], volcano: boolean, instantly: boolean): void;
+  /** Le film du volcan. false s'il ne peut pas être joué */
+  filmer(): boolean;
+  couperFilm(): void;
   feuilleter(): void;
   eruption(strength: number): void;
   gerbe(): void;

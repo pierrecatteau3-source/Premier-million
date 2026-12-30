@@ -23,7 +23,7 @@ export function Journal() {
   const pages = Math.max(1, Math.ceil(notes.length / PER_PAGE));
   const note = notes.find((n) => n.id === chosen) ?? null;
   const old = !!note && isOldDecision(note.date, today);
-  const close = (): void => game.set({ book: false });
+  const close = (): void => game.closeBook();
 
   useEffect(() => {
     const back = document.activeElement;

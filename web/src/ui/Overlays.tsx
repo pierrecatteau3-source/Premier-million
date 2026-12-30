@@ -34,6 +34,7 @@ export function Party() {
 }
 
 export function Bubble() {
-  const { bubble } = useGame();
-  return bubble ? <div className="bulle or" role="status">{bubble}</div> : null;
+  const { bubble, story, party } = useGame();
+  /* Quand Pio raconte, sa bande prend déjà le bas de l'écran */
+  return bubble && !story ? <div className={`bulle or${party ? " haute" : ""}`} role="status">{bubble}</div> : null;
 }

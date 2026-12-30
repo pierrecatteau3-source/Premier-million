@@ -6,13 +6,18 @@ import { BitpandaForm, RestoreForm } from "./forms/DataForms";
 import { EstimateForm } from "./forms/EstimateForm";
 import { JoinGroupForm, NewGroupForm } from "./forms/GroupForms";
 import { MovementForm } from "./forms/MovementForm";
-import { ProfileForm, WelcomeForm } from "./forms/ProfileForm";
+import { FileForm } from "./forms/FileForm";
+import { HoldingsForm } from "./forms/HoldingsForm";
+import { ImportForm } from "./forms/ImportForm";
+import { ProfileForm } from "./forms/ProfileForm";
 import { game, useGame, type DialogState } from "./game";
 
 const close = (): void => game.closeDialog();
 const SIMPLE: Record<Exclude<DialogState["type"], "asset" | "movement" | "estimate">, () => ReactNode> = {
   profile: () => <ProfileForm onClose={close} />,
-  welcome: () => <WelcomeForm onClose={close} />,
+  import: () => <ImportForm onClose={close} />,
+  holdings: () => <HoldingsForm onClose={close} />,
+  file: () => <FileForm onClose={close} />,
   bitpanda: () => <BitpandaForm onClose={close} />,
   restore: () => <RestoreForm onClose={close} />,
   password: () => <PasswordForm onClose={close} />,

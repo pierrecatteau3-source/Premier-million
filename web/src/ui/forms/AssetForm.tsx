@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { SearchResult } from "@shared/api";
 import { formatInstrument, isIsin, parseInstrument } from "@shared/instruments";
-import { api } from "@/data/api";
 import { app, newId, useApp } from "@/data/app";
 import { price } from "@/domain/format";
 import { PILLARS, type Asset, type AssetKind, type Estimate, type Movement } from "@/domain/types";
@@ -11,35 +10,16 @@ import { Dialog } from "../parts/Dialog";
 import { Field } from "../parts/Field";
 import { KINDS, pillarName, shortName } from "../words";
 import { amountOf, dateFault, optional, positive } from "./amounts";
+import { SearchBox } from "./SearchBox";
 
-const KIND_NAMES = { fund: "Fonds", stock: "Action", crypto: "Crypto" } as const;
 const PILLAR_OPTIONS = PILLARS.map((value, i) => ({ value, name: pillarName(i) }));
-const MANUAL_KINDS = KINDS.filter((k) => !["stock", "crypto", "fund"].includes(k.value));
-
-/** Cherche un placement coté. On attend une pause dans la frappe avant de demander au serveur. */
-function useSearch(q: string): { results: SearchResult[] | null; error: string } {
-  const [state, setState] = useState<{ results: SearchResult[] | null; error: string }>({ results: null, error: "" });
-  useEffect(() => {
-    const text = q.trim();
-    if (text.length < 2) return setState({ results: null, error: "" });
-    let live = true;
-    const id = setTimeout(() => {
-      api.search(text).then((results) => live && setState({ results, error: "" }), (e: Error) => live && setState({ results: null, error: e.message }));
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(id);
-    };
-  }, [q]);
-  return state;
-}
+export const MANUAL_KINDS = KINDS.filter((k) => !["stock", "crypto", "fund"].includes(k.value));
 
 /** Ajouter un placement, avec son premier achat. */
 export function NewAssetForm({ onClose }: { onClose: () => void }) {
   const { facts, view } = useApp();
   const today = view.ledger.today;
   const [market, setMarket] = useState(true);
-  const [q, setQ] = useState("");
   const [picked, setPicked] = useState<SearchResult | null>(null);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<AssetKind>("home");
@@ -50,7 +30,6 @@ export function NewAssetForm({ onClose }: { onClose: () => void }) {
   const [fees, setFees] = useState("");
   const [worth, setWorth] = useState("");
   const [tried, setTried] = useState(false);
-  const { results, error } = useSearch(market && !picked ? q : "");
 
   const pick = (r: SearchResult): void => {
     const known = facts.assets.find((a) => a.instrument && parseInstrument(a.instrument)?.symbol === r.symbol && a.kind === r.kind);
@@ -89,22 +68,8 @@ export function NewAssetForm({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Ajouter un placement" onClose={onClose}>
       <Choices label="Genre de placement" wide options={[{ value: 1, name: "Bourse et crypto" }, { value: 0, name: "Tout le reste" }]} value={market ? 1 : 0} onChange={(v) => { setMarket(v === 1); setPicked(null); setTried(false); if (v === 0) chooseKind(kind); }} />
-      {market && !picked && (
-        <>
-          <Field label="Cherche-le" value={q} onChange={setQ} type="search" placeholder="MSCI World, Thales, Bitcoin…" autoFocus autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" help="Un nom, un symbole ou un code ISIN. Avec l'ISIN, tu tombes juste du premier coup." error={error || undefined} />
-          {results && (
-            <div className="trouves" aria-live="polite">
-              {results.map((r) => (
-                <button key={r.instrument} type="button" className="quete" onClick={() => pick(r)}>
-                  <span style={{ flex: "1 1 auto" }}><span className="gras" style={{ display: "block", lineHeight: 1.3 }}>{r.name}</span><span className="doux" style={{ display: "block", fontSize: 14 }}>{r.symbol}{r.place && r.place !== "Crypto" ? `, ${r.place}` : ""}</span></span>
-                  <span className="badge">{KIND_NAMES[r.kind]}</span>
-                </button>
-              ))}
-              {!results.length && <p className="petit">Rien à ce nom. Essaie avec le code ISIN, écrit sur la page du placement chez ton courtier.</p>}
-            </div>
-          )}
-        </>
-      )}
+      {market && !picked && <SearchBox onPick={pick} autoFocus />}
+      {market && !picked && <button type="button" className="encre2" onClick={() => game.open({ type: "import" })}>Tu en as déjà plusieurs ? Ajoute tout d'un coup.</button>}
       {(picked || !market) && (
         <form noValidate style={{ padding: 0 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
           {picked ? (
@@ -150,8 +115,9 @@ export function EditAssetForm({ asset, onClose }: { asset: Asset; onClose: () =>
   const remove = (): void => {
     if (!sure) return setSure(true);
     app.commit((f) => ({ ...f, assets: f.assets.filter((a) => a.id !== asset.id), movements: f.movements.filter((m) => m.assetId !== asset.id), estimates: f.estimates.filter((e) => e.assetId !== asset.id) }));
-    game.set({ asset: 0 });
     onClose();
+    game.closeSpot();
+    game.set({ asset: 0 });
     game.say(`${asset.name} a quitté l'île`);
   };
   return (

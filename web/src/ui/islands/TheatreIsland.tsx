@@ -25,18 +25,13 @@ function ThingButton({ o, named = false }: { o: Thing; named?: boolean }) {
   );
 }
 
-/** Théâtre : l'objet choisi, puis les emplacements. */
-export function TheatreIsland() {
+/** Un socle touché : l'objet qu'il porte. */
+export function ThingPanel() {
   const { facts } = useApp();
-  const { thing, place, places, trying } = useGame();
-  const owned = useOwned();
-  const found = "boussole" in facts.progress.marks;
+  const { thing, trying } = useGame();
   const o = OBJETS[thing]!;
   const t = thingState(thing, facts, trying);
-  const decor = place >= CORPS;
-  const list = PAR_LIEU[place]!;
   return (
-    <div className="cote">
       <div className="panneau fiche">
         <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
           <ThingImage n={thing} size={88} look={t.look} />
@@ -44,6 +39,18 @@ export function TheatreIsland() {
         </div>
         <ThingCard n={thing} />
       </div>
+  );
+}
+
+/** La malle de Pio : ce qu'il montre sur les socles. */
+export function Wardrobe() {
+  const { facts } = useApp();
+  const { place, places } = useGame();
+  const owned = useOwned();
+  const found = "boussole" in facts.progress.marks;
+  const decor = place >= CORPS;
+  const list = PAR_LIEU[place]!;
+  return (
       <div className="panneau" style={{ padding: "16px 16px 18px" }}>
         <Choices label="Objets à montrer" wide options={[{ value: 0, name: "Pour Pio" }, { value: 1, name: "Pour les îles" }]} value={decor ? 1 : 0} onChange={(v) => game.openPlace(places[v]!)} />
         <div role="group" aria-label="Emplacement" className={`lieux${decor ? " trois" : ""}`}>
@@ -52,11 +59,10 @@ export function TheatreIsland() {
         <div className="entete" style={{ marginTop: 16 }}><h2 className="jeu t21">{placeName(place, found)}</h2><span className="jeu num t21 jaune serre">{list.filter(owned).length} sur {list.length}</span></div>
         <div className="cases">{list.map((x) => <ThingButton key={x.n} o={x} />)}</div>
       </div>
-    </div>
   );
 }
 
-/** Sous l'île : toute la collection. */
+/** Derrière le rideau : toute la collection. */
 export function TheatreDetails() {
   const { facts } = useApp();
   const { thing } = useGame();
@@ -66,7 +72,6 @@ export function TheatreDetails() {
   const secret = thingState(thing, facts, -1).secret;
   return (
     <section>
-      <h2 className="jeu t34" style={{ marginBottom: 8 }}>La collection</h2>
       <p className="doux" style={{ marginBottom: 28 }}>{OBJETS.filter(owned).length} objets gagnés sur {OBJETS.length}. Touche un objet pour le mettre ou le poser.</p>
       <div className="murs">
         {RAYONS.map(([name, places]) => {

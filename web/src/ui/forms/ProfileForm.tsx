@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { app, useApp } from "@/data/app";
 import { DEFAULT_TARGETS, type PerPillar, type Profile } from "@/domain/types";
-import { Choices } from "../parts/Choices";
 import { Dialog } from "../parts/Dialog";
 import { Field } from "../parts/Field";
-import { goalName, pillarName } from "../words";
+import { pillarName } from "../words";
 import { amountOf, optional, positive, typed } from "./amounts";
 
 export const GOALS = [500_000, 1_000_000, 2_000_000];
-const GOAL_OPTIONS = GOALS.map((value) => ({ value, name: goalName(value) }));
 
 export const birthFault = (text: string, today: string): string => {
   if (!text.trim()) return "";
@@ -63,41 +61,6 @@ export function ProfileForm({ onClose }: { onClose: () => void }) {
           <span className={tried && faults.targets ? "faute" : "aide-champ"} role={tried && faults.targets ? "alert" : undefined}>{tried && faults.targets ? faults.targets : `Total : ${String(total).replace(".", ",")} %. Une répartition courante : ${DEFAULT_TARGETS.join(", ")}.`}</span>
         </fieldset>
         <button type="submit" className="or lien">Enregistrer</button>
-      </form>
-    </Dialog>
-  );
-}
-
-/** Le tout premier lancement : trois questions, et on peut les passer. */
-export function WelcomeForm({ onClose }: { onClose: () => void }) {
-  const { facts, me, view } = useApp();
-  const today = view.ledger.today;
-  const [saving, setSaving] = useState("");
-  const [birth, setBirth] = useState("");
-  const [goal, setGoal] = useState(facts.profile.goal);
-  const [tried, setTried] = useState(false);
-  const faults = { saving: optional(saving), birth: birthFault(birth, today) };
-  const leave = (): void => {
-    app.setMeta({ welcomed: true });
-    onClose();
-  };
-  const save = (): void => {
-    if (faults.saving || faults.birth) return setTried(true);
-    app.commit((f) => ({ ...f, profile: { ...f.profile, goal, monthlySaving: amountOf(saving), birthYear: amountOf(birth) } }));
-    leave();
-  };
-  return (
-    <Dialog title={`Bienvenue, ${me?.pseudo ?? "chef"}`} onClose={leave}>
-      <p style={{ marginTop: -6 }}>Cet archipel est à toi, et il est vide. Trois questions pour le dessiner, puis tu ajoutes ton premier placement.</p>
-      <form noValidate style={{ padding: 0 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <div className="champ"><span className="petit gras">Ton sommet</span><Choices label="Objectif" options={GOAL_OPTIONS} value={goal} onChange={setGoal} /></div>
-        <div className="paire">
-          <Field label="Tu places combien par mois ?" unit="€" inputMode="decimal" value={saving} onChange={setSaving} placeholder="300" error={(tried && faults.saving) || undefined} help="À peu près. Tu changeras quand tu veux." />
-          <Field label="Ton année de naissance" inputMode="numeric" value={birth} onChange={setBirth} placeholder="1995" error={(tried && faults.birth) || undefined} help="Pour te dire à quel âge tu arrives." />
-        </div>
-        <p className="petit">Tes montants restent sur cet appareil. Le serveur ne voit que ton pseudo, ton niveau et tes succès.</p>
-        <button type="submit" className="or lien">C'est parti</button>
-        <button type="button" className="sombre lien" onClick={leave}>Plus tard</button>
       </form>
     </Dialog>
   );

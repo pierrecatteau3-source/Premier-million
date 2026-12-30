@@ -1,6 +1,7 @@
 import { useApp } from "@/data/app";
 import { status } from "@/domain/achievements";
-import { calme, OBJETS, SUCCES, VOLCAN } from "@/engine";
+import { isOpen } from "@/domain/unlocks";
+import { OBJETS, SUCCES } from "@/engine";
 import { game, THEATRE, useGame } from "./game";
 import { Gauge } from "./parts/Gauge";
 import { thingState, whereName } from "./things";
@@ -16,7 +17,7 @@ export function ThingCard({ n, wide = false }: Props) {
   const t = thingState(n, facts, trying);
   const st = status(o.id, view.context);
   const here = o.ile === THEATRE;
-  const found = "boussole" in facts.progress.marks;
+  const open = isOpen(facts.progress.marks, o.ile);
   const previewing = trying === n;
   return (
     <>
@@ -28,9 +29,9 @@ export function ThingCard({ n, wide = false }: Props) {
       {!t.secret && !t.owned && st.text && <p className="num petit" style={{ marginTop: 8 }}>{st.text}</p>}
       <div className={`gestes${wide ? " large" : ""}`}>
         {t.owned && <button type="button" className={`lien ${t.worn ? "sombre" : "or"}`} aria-pressed={t.worn} onClick={() => game.tryOn(n)}>{t.worn ? "Retirer" : t.isDecor ? `Poser sur ${whereName(n)}` : "Mettre"}</button>}
-        {t.owned && t.worn && t.isDecor && !here && <button type="button" className="or lien" onClick={(e) => game.goTo(o.ile, e)}>Aller voir</button>}
-        {!t.owned && !t.secret && (o.ile !== VOLCAN || found) && <button type="button" className="sombre lien" aria-pressed={previewing} onClick={(e) => game.preview(n, e)}>{previewing ? "Arrêter l'aperçu" : t.isDecor && !here ? "Voir un aperçu sur l'île" : t.isDecor ? "Voir un aperçu" : "Essayer"}</button>}
-        {wide && here && ((t.owned && t.worn) || previewing) && <button type="button" className="or lien" onClick={() => window.scrollTo({ top: 0, behavior: calme() ? "auto" : "smooth" })}>Voir sur scène</button>}
+        {t.owned && t.worn && t.isDecor && !here && open && <button type="button" className="or lien" onClick={(e) => { game.closeBoard(); game.goTo(o.ile, e); }}>Aller voir</button>}
+        {!t.owned && !t.secret && open && <button type="button" className="sombre lien" aria-pressed={previewing} onClick={(e) => { if (!here) game.closeBoard(); game.preview(n, e); }}>{previewing ? "Arrêter l'aperçu" : t.isDecor && !here ? "Voir un aperçu sur l'île" : t.isDecor ? "Voir un aperçu" : "Essayer"}</button>}
+        {wide && here && ((t.owned && t.worn) || previewing) && <button type="button" className="or lien" onClick={() => game.closeBoard()}>Voir sur scène</button>}
       </div>
     </>
   );

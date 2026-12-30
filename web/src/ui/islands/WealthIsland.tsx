@@ -21,28 +21,24 @@ export function wealthHead(app: ReturnType<typeof useApp>): { big: string; verdi
   const { value, gain, invested, holdings } = app.view.context;
   return {
     big: eur(value),
-    verdict: holdings.length ? `${signed(gain)} de gains${invested > 0 ? `, soit ${percent(gain / invested)}` : ""}.` : "Aucun ballon ne vole encore.",
+    verdict: holdings.length && Math.abs(gain) < 0.5 ? "Ni gain ni perte, pour l'instant." : holdings.length ? `${signed(gain)} de gains${invested > 0 ? `, soit ${percent(gain / invested)}` : ""}.` : "Aucun ballon ne vole encore.",
     legend: holdings.length ? "Plus un ballon est gros, plus il pèse. Plus il vole haut, plus il a gagné." : "Chaque placement devient une montgolfière.",
   };
 }
 
-/** Patrimoine : un placement choisi, et la liste de tous. */
-export function WealthIsland() {
-  const { facts, view, loadingPrices } = useApp();
+/** Un ballon touché : ce qu'il vaut, et ce qu'on peut y noter. */
+export function BalloonCard() {
+  const { view, loadingPrices } = useApp();
   const s = useGame();
   const { holdings, value } = view.context;
   const today = view.ledger.today;
   const h = holdings[Math.min(s.asset, holdings.length - 1)];
-  const idle = facts.assets.filter((a) => !holdings.some((x) => x.asset.id === a.id));
   const act = (kind: Movement["type"], asset: Asset) => () => game.open({ type: "movement", assetId: asset.id, kind });
+  if (!h) return null;
   return (
-    <div className="cote">
-      {h && (
         <div className="panneau fiche">
-          <div className="entete" style={{ alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={pillarOf(h.asset)} /><h2 className="jeu t21">{h.asset.name}</h2></div>
-            <span className="jeu num t26 jaune serre">{eur(h.value)}</span>
-          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={pillarOf(h.asset)} /><h2 className="jeu t21">{h.asset.name}</h2></div>
+          <p className="jeu num t34 jaune" style={{ marginTop: 8 }}>{eur(h.value)}</p>
           <div className="fil-de-lignes">
             <div><span>Prix payé</span><span className="num gras serre">{eur(h.cost)}</span></div>
             <div><span>Gain</span><span className={`num gras serre ${tint(h.gain)}`}>{signed(h.gain)} ({percent(h.gainRatio)})</span></div>
@@ -60,12 +56,20 @@ export function WealthIsland() {
           </div>
           {h.asset.pricing === "manual" && <button type="button" className="sombre lien" style={{ marginTop: 9 }} onClick={() => game.open({ type: "asset", asset: h.asset })}>Modifier</button>}
         </div>
-      )}
+  );
+}
+
+/** Tous les placements, vendus compris. */
+export function BalloonList() {
+  const { facts, view } = useApp();
+  const { holdings } = view.context;
+  const idle = facts.assets.filter((a) => !holdings.some((x) => x.asset.id === a.id));
+  return (
       <div className="panneau defile" style={{ padding: "16px 16px 18px" }}>
         <h2 className="jeu t21" style={{ margin: "0 4px 11px" }}>{holdings.length > 1 ? `Tes ${holdings.length} ballons` : "Tes ballons"}</h2>
         <div className="colonne" style={{ gap: 8 }}>
           {holdings.map((x, i) => (
-            <button key={x.asset.id} type="button" className={`quete${x === h ? " faite" : ""}`} aria-pressed={x === h} onClick={() => game.touch(i)}>
+            <button key={x.asset.id} type="button" className="quete" onClick={() => game.openSpot(String(i))}>
               <PillarIcon pillar={pillarOf(x.asset)} size={34} />
               <span className="gras" style={{ flex: "1 1 auto", lineHeight: 1.25 }}>{x.asset.name}</span>
               <span style={{ textAlign: "right" }}><span className="num gras serre" style={{ display: "block", lineHeight: 1.25 }}>{eur(x.value)}</span><span className={`num ${tint(x.gain)}`} style={{ display: "block", fontSize: 14, lineHeight: 1.3 }}>{percent(x.gainRatio)}</span></span>
@@ -79,16 +83,14 @@ export function WealthIsland() {
             </button>
           ))}
           {!facts.assets.length && <p className="petit" style={{ margin: "0 4px" }}>PEA, crypto, SCPI, appartement, livret : tout peut voler.</p>}
-          <button type="button" className="or lien" style={{ marginTop: 6 }} onClick={() => game.open({ type: "asset" })}>Ajouter un placement</button>
         </div>
       </div>
-    </div>
   );
 }
 
 const verb = (m: Movement, a: Asset): string => (m.type === "income" ? "Revenu" : a.pricing === "manual" ? (m.type === "buy" ? "Versement" : "Retrait") : m.type === "buy" ? "Achat" : "Vente");
 
-/** Sous l'île : la courbe, puis les mouvements. */
+/** Le coffre : la courbe, puis les mouvements. */
 export function WealthDetails() {
   const { facts, view } = useApp();
   const { period } = useGame();
@@ -102,7 +104,7 @@ export function WealthDetails() {
     const from = p.months ? monthsBefore(today, p.months) : first;
     return ledger.curve(from < first ? first : from);
   }, [ledger, first, today, p.months]);
-  if (!facts.movements.length) return null;
+  if (!facts.movements.length) return <p>Le coffre est vide. Il se remplit avec tes achats et tes ventes.</p>;
   const [a, z] = [points?.[0], points?.at(-1)];
   const incomes = a && z ? ledger.incomeAt(z.date) - ledger.incomeAt(a.date) : 0;
   const gained = a && z ? z.value - z.invested - (a.value - a.invested) + incomes : 0;
@@ -114,7 +116,7 @@ export function WealthDetails() {
     <>
       <section className="panneau bloc">
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: "16px 28px", marginBottom: 22 }}>
-          <div><h2 className="jeu t28" style={{ marginBottom: 8 }}>Ton historique</h2><p className="doux">{points ? text : "La courbe commence demain."}</p></div>
+          <div><h3 className="jeu t28" style={{ marginBottom: 8 }}>La courbe</h3><p className="doux">{points ? text : "La courbe commence demain."}</p></div>
           <Choices label="Période" options={PERIODS} value={period} onChange={(v) => game.set({ period: v })} />
         </div>
         {points && (
@@ -125,7 +127,7 @@ export function WealthDetails() {
         )}
       </section>
       <section className="panneau bloc">
-        <h2 className="jeu t28" style={{ marginBottom: 16 }}>Derniers mouvements</h2>
+        <h3 className="jeu t28" style={{ marginBottom: 16 }}>Derniers mouvements</h3>
         <div>
           {(all ? moves : moves.slice(0, 6)).map((m) => {
             const asset = assets.get(m.assetId)!;

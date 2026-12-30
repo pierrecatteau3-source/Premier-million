@@ -3,7 +3,7 @@ import { app, useApp } from "@/data/app";
 import { giveFile, writeBackup, writeCsv } from "@/data/backup";
 import { publicProgress } from "@/data/progress";
 import { daysBetween, longDate, toIso } from "@/domain/dates";
-import { eur, plural } from "@/domain/format";
+import { eur } from "@/domain/format";
 import type { Profile } from "@/domain/types";
 import { monthsUntil } from "@/domain/analysis";
 import { isInstalled, isIos } from "../device";
@@ -33,47 +33,78 @@ export function settingsHead({ facts, view }: ReturnType<typeof useApp>): { big:
   };
 }
 
-/** Réglages : le profil en trois boutons, et la qualité de l'image. */
-export function SettingsIsland() {
+type Row = { name: string; value: string; less: string; more: string; down: false | (() => void); up: false | (() => void) };
+
+const change = (patch: Partial<Profile>): void => app.commit((f) => ({ ...f, profile: { ...f.profile, ...patch } }));
+
+/** Les trois réglages du profil, un cran à la fois. */
+function useRows(): Record<"saving" | "goal" | "age", Row> {
   const { facts, view } = useApp();
   const p = facts.profile;
   const now = yearOf(view.ledger.today);
-  const change = (patch: Partial<Profile>, setting: number): void => {
-    app.commit((f) => ({ ...f, profile: { ...f.profile, ...patch } }));
-    game.touch(setting);
-  };
   const lower = [...GOALS].reverse().find((g) => g < p.goal);
   const higher = GOALS.find((g) => g > p.goal);
   const age = p.birthYear ? now - p.birthYear : 0;
-  const rows = [
-    { name: "Épargne chaque mois", value: eur(p.monthlySaving), less: "Épargner 50 € de moins", more: "Épargner 50 € de plus", down: p.monthlySaving > 0 && (() => change({ monthlySaving: Math.max(0, p.monthlySaving - 50) }, 0)), up: p.monthlySaving < 1_000_000 && (() => change({ monthlySaving: p.monthlySaving + 50 }, 0)) },
-    { name: "Objectif", value: goalName(p.goal), less: "Objectif plus petit", more: "Objectif plus grand", down: !!lower && (() => change({ goal: lower }, 1)), up: !!higher && (() => change({ goal: higher }, 1)) },
-    { name: "Ton âge cette année", value: age ? `${age} ans` : "À remplir", less: "Un an de moins", more: "Un an de plus", down: (!age || age > 10) && (() => change({ birthYear: age ? p.birthYear + 1 : now - 30 }, 0)), up: age < 100 && (() => change({ birthYear: age ? p.birthYear - 1 : now - 30 }, 0)) },
-  ];
+  return {
+    saving: { name: "Épargne chaque mois", value: eur(p.monthlySaving), less: "Épargner 50 € de moins", more: "Épargner 50 € de plus", down: p.monthlySaving > 0 && (() => change({ monthlySaving: Math.max(0, p.monthlySaving - 50) })), up: p.monthlySaving < 1_000_000 && (() => change({ monthlySaving: p.monthlySaving + 50 })) },
+    goal: { name: "Objectif", value: goalName(p.goal), less: "Objectif plus petit", more: "Objectif plus grand", down: !!lower && (() => change({ goal: lower })), up: !!higher && (() => change({ goal: higher })) },
+    age: { name: "Ton âge cette année", value: age ? `${age} ans` : "À remplir", less: "Un an de moins", more: "Un an de plus", down: (!age || age > 10) && (() => change({ birthYear: age ? p.birthYear + 1 : now - 30 })), up: age < 100 && (() => change({ birthYear: age ? p.birthYear - 1 : now - 30 })) },
+  };
+}
+
+function Steps({ row }: { row: Row }) {
   return (
-    <div className="cote">
-      <div className="panneau fiche">
-        <h2 className="jeu t21">Ton profil</h2>
-        <div className="colonne" style={{ gap: 14, margin: "14px 0 18px" }}>
-          {rows.map((r) => (
-            <div key={r.name} className="entete" style={{ alignItems: "center" }}>
-              <span><span className="doux" style={{ display: "block", fontSize: 14, lineHeight: 1.3 }}>{r.name}</span><span className="jeu num serre" style={{ display: "block", fontSize: 21, lineHeight: 1.2 }}>{r.value}</span></span>
-              <span style={{ display: "flex", gap: 8 }}><button type="button" className="sombre pas jeu" disabled={!r.down} onClick={r.down || undefined} aria-label={r.less}>−</button><button type="button" className="sombre pas jeu" disabled={!r.up} onClick={r.up || undefined} aria-label={r.more}>+</button></span>
-            </div>
-          ))}
-        </div>
-        <button type="button" className="sombre lien" onClick={() => game.open({ type: "profile" })}>Tout régler</button>
-      </div>
-      <div className="panneau fiche">
-        <h2 className="jeu t21" style={{ marginBottom: 14 }}>Image</h2>
-        <Choices label="Qualité de l'image" options={IMAGES.map((m, i) => ({ value: i as 0 | 1 | 2, name: m.name }))} value={facts.progress.image} onChange={(i) => game.setImage(i)} />
-        <p className="petit" style={{ marginTop: 12 }}>{IMAGES[facts.progress.image].text}</p>
-      </div>
+    <div className="entete" style={{ alignItems: "center" }}>
+      <span><span className="doux" style={{ display: "block", fontSize: 14, lineHeight: 1.3 }}>{row.name}</span><span className="jeu num serre" style={{ display: "block", fontSize: 21, lineHeight: 1.2 }}>{row.value}</span></span>
+      <span style={{ display: "flex", gap: 8 }}><button type="button" className="sombre pas jeu" disabled={!row.down} onClick={row.down || undefined} aria-label={row.less}>−</button><button type="button" className="sombre pas jeu" disabled={!row.up} onClick={row.up || undefined} aria-label={row.more}>+</button></span>
     </div>
   );
 }
 
-/** Sous l'île : les données de l'appareil, le compte, et ce que le serveur sait. */
+const FullProfile = () => <button type="button" className="sombre lien" onClick={() => game.open({ type: "profile" })}>Tout régler</button>;
+
+/** Le moulin : l'épargne du mois le fait tourner. */
+export function WindmillCard() {
+  const { saving } = useRows();
+  return (
+    <div className="panneau fiche colonne" style={{ gap: 16 }}>
+      <h2 className="jeu t21">Le moulin</h2>
+      <p className="petit">Ton épargne le fait tourner. Plus tu verses, plus il va vite.</p>
+      <Steps row={saving} />
+      <FullProfile />
+    </div>
+  );
+}
+
+/** Le télescope : l'objectif, et l'âge d'arrivée. */
+export function TelescopeCard() {
+  const { goal, age } = useRows();
+  const head = settingsHead(useApp());
+  return (
+    <div className="panneau fiche colonne" style={{ gap: 16 }}>
+      <h2 className="jeu t21">Le télescope</h2>
+      <p className="petit">Il regarde ton sommet. {head.verdict}</p>
+      <Steps row={goal} />
+      <Steps row={age} />
+      <FullProfile />
+    </div>
+  );
+}
+
+/** La machine à engrenages : la qualité de l'image. */
+export function EngineCard() {
+  const { image } = useApp().facts.progress;
+  return (
+    <div className="panneau fiche">
+      <h2 className="jeu t21">L'image</h2>
+      <p className="petit" style={{ margin: "8px 0 14px" }}>Si l'île saccade ou si l'appareil chauffe, baisse d'un cran.</p>
+      <Choices label="Qualité de l'image" options={IMAGES.map((m, i) => ({ value: i as 0 | 1 | 2, name: m.name }))} value={image} onChange={(i) => game.setImage(i)} />
+      <p className="petit" style={{ marginTop: 12 }}>{IMAGES[image].text}</p>
+    </div>
+  );
+}
+
+/** Le coffre : les données de l'appareil, le compte, et ce que le serveur sait. */
 export function SettingsDetails() {
   const { facts, view, meta, me } = useApp();
   const today = view.ledger.today;
@@ -91,7 +122,7 @@ export function SettingsDetails() {
     <>
       <section className="deux">
         <div className="panneau bloc colonne" style={{ gap: 16 }}>
-          <h2 className="jeu t28">Tes données</h2>
+          <h3 className="jeu t28">Tes données</h3>
           <p className="doux">Ton portefeuille est gardé sur cet appareil, et nulle part ailleurs. Si tu le perds sans sauvegarde, personne ne peut te le rendre.</p>
           {fragile && <div className="alerte"><p>Dans Safari, tes données peuvent être effacées après quelques jours sans visite. Mets l'appli sur ton écran d'accueil.</p><button type="button" className="or choix" onClick={() => game.open({ type: "install" })}>Voir comment</button></div>}
           {late ? <div className="alerte"><p>{since === null ? "Tu n'as encore jamais fait de sauvegarde." : `Ta dernière sauvegarde date du ${longDate(meta.lastBackup!)}.`} Range le fichier hors de cet appareil, dans iCloud par exemple.</p></div> : meta.lastBackup && <p className="petit">Dernière sauvegarde le {longDate(meta.lastBackup)}.</p>}
@@ -99,12 +130,12 @@ export function SettingsDetails() {
           <div className="colonne" style={{ gap: 14, marginTop: "auto" }}>
             <button type="button" className={`${late ? "or" : "sombre"} lien`} disabled={busy} onClick={backup}>Faire une sauvegarde</button>
             <button type="button" className="sombre lien" onClick={() => game.open({ type: "restore" })}>Reprendre une sauvegarde</button>
-            <button type="button" className="sombre lien" onClick={() => game.open({ type: "bitpanda" })}>Importer depuis BitPanda</button>
+            <button type="button" className="sombre lien" onClick={() => game.open({ type: "import" })}>Importer des placements</button>
             <button type="button" className="sombre lien" disabled={busy || !facts.assets.length} onClick={table}>Exporter en fichier Excel</button>
           </div>
         </div>
         <div className="panneau bloc colonne" style={{ gap: 16 }}>
-          <h2 className="jeu t28">Ton compte</h2>
+          <h3 className="jeu t28">Ton compte</h3>
           <p className="doux">Tu es connecté en tant que <b style={{ color: "#f5ead0" }}>{me?.pseudo}</b>. Voilà ce que le serveur garde sur toi :</p>
           <div className="fil-de-lignes" style={{ marginTop: 0 }}>
             <div><span>Ton pseudo</span><span className="gras">{me?.pseudo}</span></div>
@@ -125,10 +156,6 @@ export function SettingsDetails() {
             <button type="button" className="sombre lien rouge" onClick={() => game.open({ type: "deleteAccount" })}>Supprimer mon compte</button>
           </div>
         </div>
-      </section>
-      <section className="panneau bloc" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "14px 28px" }}>
-        <div><h2 className="jeu t28" style={{ marginBottom: 8 }}>Ton journal</h2><p className="doux">{facts.decisions.length ? `${plural(facts.decisions.length, "décision notée", "décisions notées")}. Relis-les six mois après.` : "Note pourquoi tu achètes ou tu attends. Tu reliras ça dans six mois."}</p></div>
-        <button type="button" className="or choix" onClick={() => game.touch(3)}>Ouvrir le livre</button>
       </section>
     </>
   );

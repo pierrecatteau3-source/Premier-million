@@ -6,6 +6,7 @@ import { PILIERS } from "@/engine";
 import { game, useGame, YEARS } from "../game";
 import { Gauge } from "../parts/Gauge";
 import { PillarIcon } from "../parts/PillarIcon";
+import { room } from "../room";
 import { duration, FOUND_TITLES, goalName, goalTitle, heaviest, onPillar, pillarName, QUEST_TITLES, whenReached } from "../words";
 
 const points = (n: number): string => plural(n, "point");
@@ -38,42 +39,39 @@ export function useVerdict(): string {
   return `L'île penche du côté ${["des actions", "de la crypto", "de l'immobilier", "du pilier Autre"][heaviest(share as never)]}.`;
 }
 
-export function AnalysisIsland() {
-  const { ui, sim, profile, plan, context, score, lostPart, share, empty } = useAnalysis();
-  if (empty)
-    return (
-      <div className="cote">
-        <div className="panneau fiche">
-          <h2 className="jeu t21">Rien à analyser</h2>
-          <p className="petit" style={{ margin: "10px 0 14px" }}>Ajoute un placement : je te dirai s'il pèse trop, et ce qu'il manque autour.</p>
-          <button type="button" className="or lien" onClick={() => game.open({ type: "asset" })}>Ajouter un placement</button>
-        </div>
-      </div>
-    );
+/** Le niveau de risque, ou les dégâts pendant la tempête. */
+export function RiskCard() {
+  const { ui, sim, profile, score, lostPart, share, empty } = useAnalysis();
+  if (empty) return null;
   const filled = ui.storm ? Math.round(lostPart / 5) : Math.round(score.score / 10);
   const main = heaviest(sim.share);
   const text = ui.storm
     ? profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté, eux, ne bougent pas.` : "Et rien n'est de côté pour encaisser. Pense à un matelas, sur l'île Réglages."
     : score.concentration > 12 ? `Niveau ${level(score.score)}. Le danger vient surtout de la concentration : ${share[main]} % de l'île tient sur ${onPillar[main]}.` : `Niveau ${level(score.score)}, et ton argent est bien réparti.`;
+  return (
+      <div className="panneau fiche">
+        <h2 className="jeu t21">{ui.storm ? "Dégâts" : "Risque"}</h2>
+        <p className={`jeu num t34 ${ui.storm ? "rouge" : "vert"}`} style={{ marginTop: 6 }}>{ui.storm ? `−${lostPart} %` : `${score.score} sur 100`}</p>
+        <div aria-hidden="true" style={{ display: "flex", gap: 4, margin: "12px 0 10px" }}>
+          {Array.from({ length: 10 }, (_, i) => <span key={i} className="cran" style={{ background: i >= filled ? "#3a2b1a" : ui.storm ? (i < 4 ? "#e0a040" : "#e0644c") : i < 4 ? "#9cc870" : i < 6 ? "#e0a040" : "#e0644c" }} />)}
+        </div>
+        <p className="petit">{text}</p>
+      </div>
+  );
+}
+
+/** Un quartier touché : son poids, sa cible, et ce qu'il contient. */
+export function PillarCard() {
+  const { ui, sim, profile, plan, context, share } = useAnalysis();
   const gap = share[ui.pillar]! - profile.targets[ui.pillar]!;
   const lines = context.holdings.filter((h) => PILLARS.indexOf(h.asset.pillar) === ui.pillar);
   const inPillar = context.pillars[ui.pillar]!;
   const factor = inPillar > 0 ? sim.after[ui.pillar]! / (inPillar + (ui.trials[ui.pillar] ? plan.missing[ui.pillar]! : 0)) : 0;
   const extra = ui.trials[ui.pillar] ? plan.missing[ui.pillar]! * (inPillar > 0 ? factor : sim.after[ui.pillar]! / plan.missing[ui.pillar]!) : 0;
   return (
-    <div className="cote">
       <div className="panneau fiche">
-        <div className="entete"><h2 className="jeu t21">{ui.storm ? "Dégâts" : "Risque"}</h2><span className={`jeu num t26 ${ui.storm ? "rouge" : "vert"}`}>{ui.storm ? `−${lostPart} %` : `${score.score} / 100`}</span></div>
-        <div aria-hidden="true" style={{ display: "flex", gap: 4, margin: "12px 0 10px" }}>
-          {Array.from({ length: 10 }, (_, i) => <span key={i} className="cran" style={{ background: i >= filled ? "#3a2b1a" : ui.storm ? (i < 4 ? "#e0a040" : "#e0644c") : i < 4 ? "#9cc870" : i < 6 ? "#e0a040" : "#e0644c" }} />)}
-        </div>
-        <p className="petit">{text}</p>
-      </div>
-      <div className="panneau fiche">
-        <div className="entete" style={{ alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={ui.pillar} /><h2 className="jeu t21">{pillarName(ui.pillar)}</h2></div>
-          <span className="jeu num t26 jaune serre">{eur(sim.after[ui.pillar]!)}</span>
-        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={ui.pillar} /><h2 className="jeu t21">{pillarName(ui.pillar)}</h2></div>
+        <p className="jeu num t34 jaune" style={{ marginTop: 8 }}>{eur(sim.after[ui.pillar]!)}</p>
         <div style={{ margin: "16px 0 12px" }}><Gauge part={sim.share[ui.pillar]!} color={PILIERS[ui.pillar]!.css} mark={profile.targets[ui.pillar]! / 100} /></div>
         <p className="petit">{share[ui.pillar]} % de l'île, pour une cible à {profile.targets[ui.pillar]} %. {Math.abs(gap) < 1 ? "Pile dessus." : gap > 0 ? `${points(gap)} de trop.` : `Il manque ${points(-gap)}.`}</p>
         <div className="fil-de-lignes" style={{ marginTop: 14 }}>
@@ -83,6 +81,14 @@ export function AnalysisIsland() {
           {!lines.length && !extra && <p className="petit">Rien ici pour l'instant.</p>}
         </div>
       </div>
+  );
+}
+
+/** Les quêtes du mois : on les essaie sur l'île avant de verser. */
+export function Quests() {
+  const { ui, profile, plan, context } = useAnalysis();
+  return (
+    <>
       {plan.quests.length > 0 && (
         <div className="panneau journal defile" style={{ padding: "16px 16px 18px" }}>
           <h2 className="jeu t21" style={{ margin: "0 4px 4px" }}>Quêtes du mois</h2>
@@ -108,28 +114,33 @@ export function AnalysisIsland() {
           <button type="button" className="or lien" onClick={() => game.open({ type: "profile" })}>Régler mon épargne</button>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
+/** Ce que Pio dit en premier sur l'île Analyse, quand elle est vide. */
+export const nothingYet = "Quatre quartiers, et pas une maison. Ajoute un placement : je te dirai s'il pèse trop, et ce qu'il manque autour.";
+
+/** La machine à voyager dans le temps. */
 export function TimeTravel() {
   const { time } = useGame();
   return (
-    <div className="bas">
-      <div className="panneau" style={{ padding: "13px 16px 19px" }}>
-        <div className="gras" style={{ fontSize: 15, marginBottom: 9, color: "#fff0c2" }}>Voyager dans le temps</div>
+    <div className="bas machine" ref={room}>
+      <div className="panneau" style={{ padding: "16px 18px 20px" }}>
+        <h2 className="jeu t21" style={{ marginBottom: 12 }}>On part dans combien de temps ?</h2>
         <div role="group" aria-label="Voyager dans le temps" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {YEARS.map((y, i) => <button key={y} type="button" className={`jeu ${time === i ? "or" : "sombre"}`} aria-pressed={time === i} onClick={() => game.travel(i)} style={{ minHeight: 48, padding: "8px 17px", fontSize: 18 }}>{y ? plural(y, "an") : "Aujourd'hui"}</button>)}
         </div>
+        <button type="button" className="croix" aria-label="Fermer" onClick={() => game.closeSpot()}>×</button>
       </div>
     </div>
   );
 }
 
-/** Sous l'île : les piliers, le plan du mois, le risque et la route. */
+/** La grande pancarte : les piliers, le plan du mois, le risque et la route. */
 export function AnalysisDetails() {
   const { app, sim, profile, plan, context, score, share, ui, empty } = useAnalysis();
-  if (empty) return null;
+  if (empty) return <p>{nothingYet}</p>;
   const today = app.view.ledger.today;
   const saving = profile.monthlySaving;
   const parts = [
@@ -145,7 +156,7 @@ export function AnalysisDetails() {
   return (
     <>
       <section>
-        <h2 className="jeu t34" style={{ marginBottom: 8 }}>Tes quatre piliers</h2>
+        <h3 className="jeu t28" style={{ marginBottom: 8 }}>Tes quatre piliers</h3>
         <p className="doux" style={{ marginBottom: 28 }}>Anneau plein, cible atteinte. Le trait clair autour, c'est ce qui dépasse.</p>
         <div className="quatre">
           {PILIERS.map((p, i) => {
@@ -162,7 +173,7 @@ export function AnalysisDetails() {
                   </svg>
                   <PillarIcon pillar={i} size={62} />
                 </div>
-                <h3 className="jeu t21" style={{ marginTop: 16 }}>{p.nom}</h3>
+                <h4 className="jeu t21" style={{ margin: "16px 0 0", fontWeight: 400 }}>{p.nom}</h4>
                 <div className="jeu num jaune serre" style={{ margin: "4px 0 14px", fontSize: 30, lineHeight: 1.15 }}>{eur(sim.after[i]!)}</div>
                 <p className="gras" style={{ lineHeight: 1.35 }}>{Math.abs(gap) < 1 ? "Cible atteinte" : gap > 0 ? `${points(gap)} de trop` : `Il manque ${points(-gap)}`}</p>
                 <p className="num doux" style={{ marginTop: 3, fontSize: 15 }}>{share[i]} % de l'île, cible {target} %</p>
@@ -173,7 +184,7 @@ export function AnalysisDetails() {
       </section>
       <section className="deux">
         <div className="panneau bloc">
-          <h2 className="jeu t28" style={{ marginBottom: 8 }}>{saving > 0 ? `Tes ${eur(saving)} ce mois-ci` : "Ton épargne du mois"}</h2>
+          <h3 className="jeu t28" style={{ marginBottom: 8 }}>{saving > 0 ? `Tes ${eur(saving)} ce mois-ci` : "Ton épargne du mois"}</h3>
           <p className="doux" style={{ marginBottom: 24, minHeight: 48 }}>{saving <= 0 ? "Indique ce que tu mets de côté chaque mois, et je répartis." : plan.total > 0 ? `Sans rien vendre, l'île sera droite dans ${duration(plan.total / saving)}.` : "Tout est droit : on suit simplement tes cibles."}</p>
           {saving > 0 ? (
             <>
@@ -183,7 +194,7 @@ export function AnalysisDetails() {
           ) : <button type="button" className="or lien" style={{ width: "auto" }} onClick={() => game.open({ type: "profile" })}>Régler mon épargne</button>}
         </div>
         <div className="panneau bloc">
-          <h2 className="jeu t28" style={{ marginBottom: 8 }}>D'où vient le risque</h2>
+          <h3 className="jeu t28" style={{ marginBottom: 8 }}>D'où vient le risque</h3>
           <p className="doux" style={{ marginBottom: 24, minHeight: 48 }}>{ui.storm ? "Pendant la tempête : " : ""}{score.score} points sur 100, un niveau {level(score.score)}.</p>
           <div aria-hidden="true" style={{ display: "flex", gap: 4, marginBottom: 14 }}>{parts.map((r, i) => <span key={r.name} className="lot" style={{ flexBasis: `${(r.points / Math.max(1, score.score)) * 100}%`, background: COLORS[i] }} />)}</div>
           <div>{parts.map((r, i) => <div key={r.name} className="rang"><span aria-hidden="true" style={{ flex: "none", width: 18, height: 40, borderRadius: 6, background: COLORS[i], boxShadow: "inset 0 3px 0 rgba(255,255,255,.3)" }} /><span style={{ flex: "1 1 auto" }}><span className="gras" style={{ display: "block", fontSize: 18, lineHeight: 1.3 }}>{r.name}</span><span className="doux" style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}>{r.text}</span></span><span className="jeu num t26 jaune serre">{r.points}</span></div>)}</div>
@@ -191,7 +202,7 @@ export function AnalysisDetails() {
       </section>
       <section>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "6px 24px", marginBottom: 26 }}>
-          <h2 className="jeu t34">{context.value >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h2>
+          <h3 className="jeu t28">{context.value >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h3>
           <p className="doux">Avec {eur(saving)} par mois, +5 % d'épargne chaque année et 8 % de rendement.</p>
         </div>
         <div style={{ display: "flex", overflowX: "auto", scrollSnapType: "x proximity", paddingBottom: 10 }}>

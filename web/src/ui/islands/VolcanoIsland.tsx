@@ -2,8 +2,9 @@ import type { CSSProperties } from "react";
 import { useApp } from "@/data/app";
 import { status } from "@/domain/achievements";
 import { longDate } from "@/domain/dates";
+import { isOpen } from "@/domain/unlocks";
 import { FAMILLES, METAUX, OBJETS, PAR_FAMILLE, SECRETS, SUCCES, type Success } from "@/engine";
-import { game, useGame } from "../game";
+import { game, THEATRE, useGame } from "../game";
 import { Gauge } from "../parts/Gauge";
 import { Medal } from "../parts/Medal";
 import { ThingImage } from "../parts/ThingImage";
@@ -44,14 +45,15 @@ const useCounts = () => {
   return { unlocked, nests, done, nest };
 };
 
-/** Volcan : le succès choisi, puis sa catégorie. */
-export function VolcanoIsland() {
+/** Un nid touché : sa catégorie, puis le succès choisi. */
+export function NestPanel() {
   const { medal, family } = useGame();
   const q = SUCCES[medal]!;
   const s = useSuccess(q);
   const { nests, done, nest } = useCounts();
+  const open = isOpen(useApp().facts.progress.marks, THEATRE);
   return (
-    <div className="cote">
+    <>
       <div className="panneau fiche">
         <div style={{ display: "flex", alignItems: "center", gap: 15 }}>
           <span style={{ "--t": "84px", flex: "none" } as CSSProperties}><Medal n={q.n} won={s.won} hidden={s.hidden} /></span>
@@ -63,7 +65,7 @@ export function VolcanoIsland() {
         {!s.hidden && s.part > 0.005 && <div style={{ marginTop: 14 }}><Gauge part={s.part} /></div>}
         {s.note && <p className="num petit" style={{ marginTop: 9 }}>{s.note}</p>}
         <div className="prix"><ThingImage n={q.n} size={56} look={s.won ? "" : s.hidden ? "noire" : "terne"} /><div><p className="doux" style={{ fontSize: 14, lineHeight: 1.3 }}>{s.won ? "Objet gagné" : "Objet à gagner"}</p><p className="gras" style={{ marginTop: 1, lineHeight: 1.25 }}>{s.hidden ? "Objet mystère" : OBJETS[q.n]!.nom}</p></div></div>
-        {!s.hidden && <button type="button" className="sombre lien" style={{ marginTop: 14 }} onClick={(e) => game.toTheatre(q.n, e)}>Voir au théâtre</button>}
+        {!s.hidden && open && <button type="button" className="sombre lien" style={{ marginTop: 14 }} onClick={(e) => game.toTheatre(q.n, e)}>Voir au théâtre</button>}
       </div>
       <div className="panneau" style={{ padding: "18px 18px 20px" }}>
         <div className="entete"><h2 className="jeu t21">{FAMILLES[family]!.nom}</h2><span className="jeu num t21 jaune serre">{done(family)} sur {PAR_FAMILLE[family]!.length}</span></div>
@@ -71,7 +73,7 @@ export function VolcanoIsland() {
         {nests[family] === 1 && <button type="button" className="or lien" style={{ marginTop: 16 }} onClick={() => game.hatch(family)}>Faire éclore l'œuf</button>}
         <p className="petit" style={{ marginTop: 14 }}>{nest(family)}</p>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -87,7 +89,7 @@ function FamilyCard({ q }: { q: Success }) {
   );
 }
 
-/** Sous l'île : tous les succès, par catégorie. */
+/** Le mur des trophées : tous les succès, par catégorie. */
 export function VolcanoDetails() {
   const { medal } = useGame();
   const { unlocked, nests, done, nest } = useCounts();
@@ -95,7 +97,7 @@ export function VolcanoDetails() {
   return (
     <section>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "18px 40px", marginBottom: 28 }}>
-        <div><h2 className="jeu t34" style={{ marginBottom: 8 }}>Le mur des trophées</h2><p className="doux">Un succès gagné le reste, même si le marché baisse.</p></div>
+        <p className="doux">Un succès gagné le reste, même si le marché baisse.</p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 24px" }}>
           {METAUX.map((m, i) => { const list = SUCCES.filter((q) => q.m === i); return <span key={m} className="serre" style={{ display: "flex", alignItems: "center", gap: 9 }}><i className={`pastille m${i}`} aria-hidden="true" /><span><b className="gras">{m}</b> <span className="num doux">{list.filter((q) => q.id in unlocked).length} sur {list.length}</span></span></span>; })}
         </div>

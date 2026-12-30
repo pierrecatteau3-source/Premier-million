@@ -1,30 +1,29 @@
-import { useEffect, useState } from "react";
-import happy from "@/assets/pio-joie.webp";
-import talking from "@/assets/pio-parle.webp";
-import smile from "@/assets/pio-sourire.webp";
-import worried from "@/assets/pio-inquiet.webp";
+import { useState, type ReactNode } from "react";
 import { useApp } from "@/data/app";
 import { monthsUntil, project, STORM_DROP, sum } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
-import { calme } from "@/engine";
-import { game, useGame } from "./game";
+import { ANALYSE } from "@/engine";
+import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
+import { nothingYet, Quests } from "./islands/AnalysisIsland";
+import { homeSpeech, toDeposit } from "./islands/HomeIsland";
+import { Wardrobe } from "./islands/TheatreIsland";
+import { BalloonList } from "./islands/WealthIsland";
 import { Gauge } from "./parts/Gauge";
+import { PioFace } from "./parts/PioFace";
+import { Typed, useTyping } from "./parts/Typed";
 import { duration, goalTitle, onPillar, planSentence, whenReached } from "./words";
 
 type Topic = "island" | "month" | "risk" | "goal";
 
-/** Ce que Pio a à dire, avec les vrais chiffres. */
-function useSpeech(): Record<Topic, string> {
+/** Ce que Pio a à dire sur l'île Analyse, avec les vrais chiffres. */
+function useAdvice(): Record<Topic, string> {
   const { facts, view } = useApp();
   const { storm } = useGame();
   const { profile } = facts;
   const { context, plan } = view;
   const { value, pillars } = context;
   const sim = game.simulate();
-  if (!(value > 0)) {
-    const empty = "Salut chef ! Je n'ai encore rien à surveiller. Ajoute un placement, et je te dirai tout.";
-    return { island: empty, month: empty, risk: empty, goal: empty };
-  }
+  if (!(value > 0)) return { island: nothingYet, month: nothingYet, risk: nothingYet, goal: nothingYet };
   const over = pillars.map((v, i) => (v / value) * 100 - profile.targets[i]!);
   const worst = over.indexOf(Math.max(...over));
   const loss = pillars.reduce((s, v, i) => s + v * STORM_DROP[i]!, 0);
@@ -38,7 +37,7 @@ function useSpeech(): Record<Topic, string> {
         ? `Bravo chef ! Quatre piliers à leur cible, et ${context.riskScore} de risque sur 100. Je n'ai plus qu'à regarder passer les ballons.`
         : `Salut chef ! Ton île a ${context.riskScore} de risque sur 100. ${over[worst]! >= 5 ? `${Math.round((pillars[worst]! / value) * 100)} % du trésor repose sur ${onPillar[worst]}, alors que tu visais ${profile.targets[worst]} %. Si ce pilier tremble, tout tremble.` : "Tu n'es pas loin de tes cibles : deux ou trois versements bien placés, et elle est droite."}`,
     month: profile.monthlySaving <= 0
-      ? "Dis-moi combien tu mets de côté chaque mois, sur l'île Réglages, et je te prépare un plan."
+      ? "Dis-moi combien tu mets de côté chaque mois, au moulin de l'île Réglages, et je te prépare un plan."
       : `Sur tes ${eur(profile.monthlySaving)} de ce mois-ci : ${planSentence(plan)}. ${plan.total > 0 ? `À ce rythme, l'île est droite dans ${duration(plan.total / profile.monthlySaving)}, sans rien vendre.` : "L'île est droite, on suit tes cibles."}`,
     risk: `Une grosse tempête te coûterait ${eur(loss)}, soit ${Math.round((loss / value) * 100)} % de l'île. Touche le nuage noir au-dessus de l'île, tu vas voir.`,
     goal: value >= profile.goal
@@ -49,44 +48,122 @@ function useSpeech(): Record<Topic, string> {
   };
 }
 
-/** Pio, ton associé : son niveau, ses conseils, son humeur. */
-export function Pio() {
+/** Une ligne du menu : elle ouvre un objet de l'île, comme si on l'avait touché. */
+function Item({ name, text, onClick, gold = false }: { name: string; text?: string; onClick: (e: React.MouseEvent) => void; gold?: boolean }) {
+  return gold ? (
+    <button type="button" className="or lien" onClick={onClick}>{name}</button>
+  ) : (
+    <button type="button" className="quete" onClick={onClick}>
+      <span style={{ flex: "1 1 auto" }}><span className="jeu" style={{ display: "block", fontSize: 17, lineHeight: 1.2 }}>{name}</span>{text && <span className="num doux" style={{ display: "block", fontSize: 14, lineHeight: 1.35 }}>{text}</span>}</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c8943a" strokeWidth="3.500" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: "none" }}><path d="M9 5l7 7-7 7" /></svg>
+    </button>
+  );
+}
+
+const see = (spot: string) => () => game.openSpot(spot);
+const add = (): void => game.open({ type: "asset" });
+
+/** Ce que Pio dit ailleurs, et son menu : tout ce que l'île sait faire. */
+function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
+  const app = useApp();
+  const { island, storm } = useGame();
+  const { facts, view } = app;
+  const { holdings, streak } = view.context;
+  const has = facts.assets.length > 0;
+  switch (island) {
+    case HOME:
+      return {
+        speech: homeSpeech(app),
+        items: (
+          <>
+            <Item gold name={has ? "Ajouter un placement" : "Ajouter mon premier placement"} onClick={add} />
+            {has ? <Item name="Noter un versement" text="Un achat, une vente ou un revenu" onClick={toDeposit} /> : <Item name="J'en ai déjà plusieurs" text="Fichier, BitPanda ou saisie rapide" onClick={() => game.open({ type: "import" })} />}
+            <Item name="Le prochain drapeau" text="Où tu en es, et quand tu y arrives" onClick={see(facts.profile.goal > view.context.value ? "0" : "1")} />
+            <Item name="La maison" text={`${plural(streak.current, "mois", "mois")} de suite, et l'objet à gagner`} onClick={see("maison")} />
+            <Item name="Le feu de camp" text="Tes groupes d'amis" onClick={see("camp")} />
+          </>
+        ),
+      };
+    case WEALTH:
+      return {
+        speech: holdings.length ? "Touche un ballon : tu y notes tes achats, tes ventes et ce qu'il te rapporte." : "Le pré est vide. Gonfle un premier ballon, et je tiens la corde.",
+        items: (
+          <>
+            <Item gold name="Gonfler un nouveau ballon" onClick={see("gonfler")} />
+            <Item name="Importer des placements" text="XTB, Trade Republic, BitPanda" onClick={() => game.open({ type: "import" })} />
+            {facts.movements.length > 0 && <Item name="Le coffre" text="Ta courbe et tous tes mouvements" onClick={see("coffre")} />}
+          </>
+        ),
+        more: has ? <BalloonList /> : undefined,
+      };
+    case ANALYSE:
+      return {
+        speech: "",
+        items: (
+          <>
+            <Item gold name="La grande analyse" onClick={see("pancarte")} />
+            <Item name="La machine à voyager" text="Ton île dans 1, 5, 10 ou 20 ans" onClick={see("machine")} />
+            <Item name={storm ? "Calmer le ciel" : "Déclencher la tempête"} text="Actions, crypto et immobilier qui chutent" onClick={() => game.toggleStorm()} />
+          </>
+        ),
+        more: view.context.value > 0 ? <Quests /> : undefined,
+      };
+    case THEATRE:
+      return { speech: "Choisis ce que je te montre sur les socles. Touche un objet gagné, et je le garde.", items: <Item name="Derrière le rideau" text="Toute la collection" onClick={see("rideau")} />, more: <Wardrobe /> };
+    case SETTINGS:
+      return {
+        speech: "Ici, tout se règle à la main. Le moulin, c'est ton épargne. Le télescope, ton objectif.",
+        items: (
+          <>
+            <Item gold name="Tout régler d'un coup" onClick={() => game.open({ type: "profile" })} />
+            <Item name="Le moulin" text={`${eur(facts.profile.monthlySaving)} par mois`} onClick={see("0")} />
+            <Item name="Le télescope" text="Ton objectif et ton âge" onClick={see("1")} />
+            <Item name="La machine" text="La qualité de l'image" onClick={see("2")} />
+            <Item name="Le grand livre" text={plural(facts.decisions.length, "décision notée", "décisions notées")} onClick={see("3")} />
+            <Item name="Le coffre" text="Tes sauvegardes et ton compte" onClick={see("coffre")} />
+          </>
+        ),
+      };
+    default:
+      return { speech: "Un nid par famille de succès. Complète une famille, et un œuf arrive. Le volcan, lui, il n'aime pas trop qu'on le touche.", items: <Item gold name="Le mur des trophées" onClick={() => game.openBoard("trophies")} /> };
+  }
+}
+
+/** Pio touché : il parle, donne son niveau, et ouvre le menu de l'île. */
+export function PioPanel() {
   const { facts, view } = useApp();
-  const { storm, trials } = useGame();
+  const { storm, trials, island } = useGame();
   const [topic, setTopic] = useState<Topic>("island");
-  const [letters, setLetters] = useState(-1);
-  const text = useSpeech()[topic];
+  const advice = useAdvice();
+  const { speech, items, more } = useMenu();
+  const analysing = island === ANALYSE;
+  const text = analysing ? advice[topic] : speech;
+  const { count, speaking } = useTyping(text);
   const { level, have, need } = view.level;
-  const waiting = view.plan.quests.filter((i) => trials[i] && !view.plan.done[i]).length;
-  const speaking = letters >= 0 && letters < text.length;
-  useEffect(() => {
-    if (!speaking) return;
-    const id = setTimeout(() => setLetters(letters + 3), 38);
-    return () => clearTimeout(id);
-  }, [speaking, letters]);
-  const joyful = !storm && !speaking && game.simulate().balanced;
+  const waiting = analysing ? view.plan.quests.filter((i) => trials[i] && !view.plan.done[i]).length : 0;
+  const joyful = analysing && !storm && game.simulate().balanced;
   const topics: [Topic, string][] = [["island", "Mon île"], ["month", "Ce mois-ci"], ["risk", "Et si ça chute ?"], ["goal", `${goalTitle(facts.profile.goal)} ?`]];
   return (
-    <section className="panneau bloc" aria-label="Pio, ton associé" style={{ display: "flex", flexWrap: "wrap", gap: "28px 40px", alignItems: "center" }}>
-      <div style={{ flex: "0 1 232px" }}>
-        <div className="pose" role="img" aria-label="Pio, ton associé, en figurine 3D" style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", borderRadius: 24, overflow: "hidden", border: "3px solid #e0b450", boxShadow: "0 6px 0 #0a0705", background: "#7f4c1f" }}>
-          <img src={smile} alt="" />
-          <img src={talking} alt="" style={{ opacity: speaking && !storm && Math.floor(letters / 9) % 2 ? 1 : 0 }} />
-          <img src={worried} alt="" style={{ opacity: storm ? 1 : 0 }} />
-          <img src={happy} alt="" style={{ opacity: joyful ? 1 : 0 }} />
+    <>
+      <div className="panneau fiche colonne" style={{ gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <PioFace speaking={speaking} letters={count} mood={storm ? "worried" : joyful ? "happy" : "calm"} />
+          <div style={{ flex: "1 1 auto" }}>
+            <h2 className="jeu t21" style={{ marginBottom: 8 }}>Pio, niveau {level}</h2>
+            <Gauge part={have / need} {...(waiting ? { behind: (have + waiting * 60) / need } : {})} />
+            <p className="num petit" style={{ marginTop: 6, fontSize: 14 }}>{plural(have, "point")} sur {need}{waiting ? `, et ${waiting * 60} à venir` : ""}</p>
+          </div>
         </div>
+        <Typed text={text} count={count} />
+        {analysing && view.context.value > 0 && (
+          <div className="sujets">
+            {topics.map(([id, name]) => <button key={id} type="button" className={`puce${topic === id ? " prise" : ""}`} aria-pressed={topic === id} onClick={() => setTopic(id)}>{name}</button>)}
+          </div>
+        )}
+        <div className="colonne" style={{ gap: 9 }}>{items}</div>
+        {(island === HOME || analysing) && <p className="petit" style={{ fontSize: 13, color: "#b9a27f" }}>Des calculs, pas des conseils d'investissement.</p>}
       </div>
-      <div style={{ flex: "1 1 380px", display: "flex", flexDirection: "column", gap: 22 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 22px" }}>
-          <h2 className="jeu" style={{ fontSize: 30, lineHeight: 1 }}>Pio, niveau {level}</h2>
-          <div style={{ flex: "1 1 200px", maxWidth: 320 }}><Gauge part={have / need} {...(waiting ? { behind: (have + waiting * 60) / need } : {})} /></div>
-          <span className="num petit">{plural(have, "point")} sur {need}{waiting ? `, et ${waiting * 60} de plus à la fin ${waiting > 1 ? "des quêtes" : "de la quête"}` : ""}</span>
-        </div>
-        <p aria-live="polite" style={{ minHeight: 90, maxWidth: "62ch", fontSize: 20, lineHeight: 1.5, textWrap: "pretty" }}>{speaking ? text.slice(0, letters) : text}</p>
-        <div className="boutons">
-          {topics.map(([id, name]) => <button key={id} type="button" className={`choix ${topic === id ? "or" : "sombre"}`} aria-pressed={topic === id} onClick={() => { setTopic(id); setLetters(calme() ? -1 : 0); }}>{name}</button>)}
-        </div>
-      </div>
-    </section>
+      {more}
+    </>
   );
 }

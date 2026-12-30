@@ -2,6 +2,7 @@
 import './mondes.js';
 import './volcan.js';
 import './parure.js';
+import './touches.js';
 
 export { Ile } from './ile.js';
 export { calme, PILIERS, ILES, ANALYSE, VOLCAN, AMARRES, ICONES } from './scene.js';
