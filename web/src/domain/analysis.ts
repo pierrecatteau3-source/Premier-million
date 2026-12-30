@@ -1,4 +1,4 @@
-import type { PerPillar } from "./types";
+import type { PerPillar, Profile } from "./types";
 
 /** Hypothèses de l'ancienne appli, reprises telles quelles. Ce ne sont pas des prévisions. */
 export const YEARLY_RETURN = 0.08;
@@ -54,6 +54,9 @@ export function monthsUntil(target: number, value: number, monthlySaving: number
   }
   return m;
 }
+
+/** Le même calcul pour tout ce que tu possèdes. L'argent de côté compte, mais on ne lui suppose aucun rendement. */
+export const monthsTo = (target: number, wealth: number, { emergencyFund, monthlySaving }: Pick<Profile, "emergencyFund" | "monthlySaving">): number | null => monthsUntil(target - emergencyFund, wealth - emergencyFund, monthlySaving);
 
 /** À une cible près : l'écart toléré, en points. */
 export const TOLERANCE = 2;

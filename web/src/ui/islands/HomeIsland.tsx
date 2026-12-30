@@ -1,5 +1,5 @@
 import { useApp } from "@/data/app";
-import { climb, monthsUntil } from "@/domain/analysis";
+import { climb, monthsTo } from "@/domain/analysis";
 import { addMonths, monthName, monthOf } from "@/domain/dates";
 import { eur, num, signed } from "@/domain/format";
 import { isOpen } from "@/domain/unlocks";
@@ -10,14 +10,15 @@ import { duration, goalName, goalTitle, planSentence, whenReached } from "../wor
 
 /** Le titre de l'île Accueil. */
 export function homeHead(app: ReturnType<typeof useApp>): { big: string; verdict: string; legend: string } {
-  const { value, months } = app.view.context;
-  const way = climb(value, app.facts.profile.goal);
+  const { wealth, months } = app.view.context;
+  const fund = app.facts.profile.emergencyFund;
+  const way = climb(wealth, app.facts.profile.goal);
   const last = months.at(-1);
   const market = last ? last.gain : 0;
   return {
-    big: eur(value),
-    verdict: !app.facts.movements.length ? "Ton île attend sa première pierre." : way.next === null ? "Le sommet est atteint. Quelle vue !" : `Encore ${eur(way.next - value)} avant le drapeau ${way.next === app.facts.profile.goal ? "du sommet" : `des ${goalName(way.next)}`}.`,
-    legend: last ? `${signed(last.net + market)} en ${monthName(last.month)} : ${eur(Math.abs(last.net))} ${last.net < 0 ? "retirés" : "versés"}, ${eur(Math.abs(market))} de ${market < 0 ? "baisse" : "hausse"}.` : "Tout ce que tu notes ici reste sur ton appareil.",
+    big: eur(wealth),
+    verdict: !app.facts.movements.length ? "Ton île attend sa première pierre." : way.next === null ? "Le sommet est atteint. Quelle vue !" : `Encore ${eur(way.next - wealth)} avant le drapeau ${way.next === app.facts.profile.goal ? "du sommet" : `des ${goalName(way.next)}`}.`,
+    legend: (fund > 0 ? `Dont ${eur(fund)} de côté. ` : "") + (last ? `${signed(last.net + market)} en ${monthName(last.month)} : ${eur(Math.abs(last.net))} ${last.net < 0 ? "retirés" : "versés"}, ${eur(Math.abs(market))} de ${market < 0 ? "baisse" : "hausse"}.` : "Tout ce que tu notes ici reste sur ton appareil."),
   };
 }
 
@@ -25,22 +26,22 @@ export function homeHead(app: ReturnType<typeof useApp>): { big: string; verdict
 export function FlagCard() {
   const { facts, view } = useApp();
   const { flag } = useGame();
-  const { value } = view.context;
+  const { wealth } = view.context;
   const { profile } = facts;
-  const way = climb(value, profile.goal);
+  const way = climb(wealth, profile.goal);
   const next = way.next ?? profile.goal;
   const reach = (target: number): string => {
     if (profile.monthlySaving <= 0) return "Note ton épargne du mois sur l'île Réglages, et je te dirai quand.";
-    const m = monthsUntil(target, value, profile.monthlySaving);
+    const m = monthsTo(target, wealth, profile);
     return m === null ? "À ce rythme, tu n'y arrives pas encore." : `À ton rythme, tu y es ${whenReached(m, profile.birthYear, view.ledger.today).toLowerCase()}.`;
   };
-  const summit = { title: "Le sommet", name: goalName(profile.goal), part: value / profile.goal, text: value >= profile.goal ? "Atteint. Tu peux viser plus haut, au télescope de l'île Réglages." : `Tu as fait ${num((value / profile.goal) * 100, 1)} % du chemin. ${reach(profile.goal)}` };
+  const summit = { title: "Le sommet", name: goalName(profile.goal), part: wealth / profile.goal, text: wealth >= profile.goal ? "Atteint. Tu peux viser plus haut, au télescope de l'île Réglages." : `Tu as fait ${num((wealth / profile.goal) * 100, 1)} % du chemin. ${reach(profile.goal)}` };
   const step =
     flag === 2 && way.previous && way.previous !== profile.goal
       ? { title: "Drapeau planté", name: goalName(way.previous), part: 1, text: "Atteint. Ton succès reste gagné, même si le marché baisse." }
       : flag === 1 || next === profile.goal
         ? summit
-        : { title: "Prochain drapeau", name: goalName(next), part: value / next, text: `Encore ${eur(next - value)}. ${reach(next)}` };
+        : { title: "Prochain drapeau", name: goalName(next), part: wealth / next, text: `Encore ${eur(next - wealth)}. ${reach(next)}` };
   return (
     <div className="panneau fiche">
       <h2 className="jeu t21">{step.title}</h2>
@@ -96,10 +97,10 @@ export function HouseCard() {
 
 /** Ce que Pio dit sur l'île Accueil. */
 export function homeSpeech({ facts, view }: ReturnType<typeof useApp>): string {
-  const { value, streak } = view.context;
+  const { wealth, streak } = view.context;
   const month = monthName(view.ledger.today);
-  const way = climb(value, facts.profile.goal);
-  const months = way.next === null || facts.profile.monthlySaving <= 0 ? null : monthsUntil(way.next, value, facts.profile.monthlySaving);
+  const way = climb(wealth, facts.profile.goal);
+  const months = way.next === null || facts.profile.monthlySaving <= 0 ? null : monthsTo(way.next, wealth, facts.profile);
   if (!facts.assets.length) return "Salut chef ! L'île est toute neuve. Ajoute un premier placement, et je me mets au travail.";
   if (!facts.movements.length) return "Salut chef ! Il me manque ton premier achat pour commencer à bâtir.";
   if (streak.thisMonthDone) return `Salut chef ! ${month[0]!.toUpperCase()}${month.slice(1)} est rempli. ${way.next === null ? `${goalTitle(facts.profile.goal)} : c'est fait. On trinque ?` : months === null ? "Continue comme ça." : `Au rythme actuel, le prochain drapeau est à ${duration(months)}. J'ai déjà monté la tente.`}`;

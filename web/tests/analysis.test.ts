@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balance, climb, monthsUntil, project, risk, weights } from "@/domain/analysis";
+import { balance, climb, monthsTo, monthsUntil, project, risk, weights } from "@/domain/analysis";
 import { addDays, endOfMonth, isIsoDate, longDate, monthsBefore } from "@/domain/dates";
 import { eur, percent, readNumber, signed } from "@/domain/format";
 import { monthPlan } from "@/domain/quests";
@@ -34,6 +34,9 @@ describe("analyse", () => {
     expect(Math.round(project(0, 100, 1))).toBe(1245);
     expect(monthsUntil(1000, 1000, 0)).toBe(0);
     expect(monthsUntil(1e6, 0, 0)).toBeNull();
+    /* L'argent de côté rapproche du but, sans rapporter : 8 000 € de côté, il reste 2 000 € à placer */
+    expect(monthsTo(10_000, 8_000, { emergencyFund: 8_000, monthlySaving: 500 })).toBe(monthsUntil(2_000, 0, 500));
+    expect(monthsTo(10_000, 10_000, { emergencyFund: 10_000, monthlySaving: 0 })).toBe(0);
   });
   it("place les drapeaux", () => {
     expect(climb(0, 1e6)).toMatchObject({ previous: null, next: 1000, part: 0 });

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { useApp } from "@/data/app";
-import { climb, monthsUntil, risk, weights } from "@/domain/analysis";
+import { climb, monthsTo, risk, weights } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
 import { PILLARS, type PerPillar } from "@/domain/types";
 import { PILIERS } from "@/engine";
@@ -206,8 +206,8 @@ export function AnalysisDetails() {
   const saving = profile.monthlySaving;
   const plans = [0, 1, 2, 3].filter((i) => plan.monthly[i]! > 0).sort((a, b) => plan.monthly[b]! - plan.monthly[a]!);
   const planned = plans.reduce((s, i) => s + plan.monthly[i]!, 0);
-  const way = climb(context.value, profile.goal);
-  const toGoal = saving > 0 ? monthsUntil(profile.goal, context.value, saving) : null;
+  const way = climb(context.wealth, profile.goal);
+  const toGoal = saving > 0 ? monthsTo(profile.goal, context.wealth, profile) : null;
   const goalWhen = whenReached(toGoal, profile.birthYear, today).toLowerCase();
   return (
     <>
@@ -251,18 +251,18 @@ export function AnalysisDetails() {
         ) : <button type="button" className="or lien" style={{ width: "auto" }} onClick={choose}>Régler mon épargne</button>}
       </section>
       <section>
-        <h3 className="jeu t28" style={{ marginBottom: 18 }}>{context.value >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : saving <= 0 ? "La route vers ton objectif" : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h3>
+        <h3 className="jeu t28" style={{ marginBottom: 18 }}>{context.wealth >= profile.goal ? `${goalTitle(profile.goal)}, c'est fait` : saving <= 0 ? "La route vers ton objectif" : toGoal === null ? `${goalTitle(profile.goal)}, plus tard` : `${goalTitle(profile.goal)} ${goalWhen}`}</h3>
         <ol className="chemin">
           {way.steps.map((step, n) => {
             const from = n ? way.steps[n - 1]! : 0;
-            const done = context.value >= step;
-            const part = Math.max(0, Math.min(1, (context.value - from) / (step - from)));
+            const done = context.wealth >= step;
+            const part = Math.max(0, Math.min(1, (context.wealth - from) / (step - from)));
             return (
               <li key={step} className={`etape${done ? " passee" : step === way.next ? " encours" : ""}`} style={{ "--k": part.toFixed(3) } as CSSProperties}>
                 <span className="fait" />
                 <span className="borne" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={done ? "M5 13l4 4L19 7" : step === profile.goal ? "M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z" : "M6 21V4M6 5h11l-3 4 3 4H6"} /></svg></span>
                 <span className="jeu num serre">{goalName(step)}</span>
-                <span className="num doux">{step === way.next ? `${Math.round(part * 100)} % · ` : ""}{arrival(step, context.value, profile, today)}</span>
+                <span className="num doux">{step === way.next ? `${Math.round(part * 100)} % · ` : ""}{arrival(step, context.wealth, profile, today)}</span>
               </li>
             );
           })}
@@ -274,7 +274,7 @@ export function AnalysisDetails() {
         <p>{plan.chosen ? "Les piliers : un anneau plein, c'est une cible atteinte. Le trait clair autour, c'est ce qui dépasse." : "Les piliers : l'anneau montre la part de chacun. Avec une répartition choisie, il se remplit jusqu'à ta cible."}</p>
         <p>Le risque : plus tes prix bougent, plus ton argent est au même endroit ou difficile à revendre, plus il monte.</p>
         <p>Les dates : elles supposent {saving > 0 ? `${eur(saving)} par mois, ` : ""}5 % d'épargne en plus chaque année et 8 % de rendement par an, sans garantie.</p>
-        <p>{profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté sont comptés à part. ` : ""}Ce ne sont pas des conseils d'investissement.</p>
+        <p>{profile.emergencyFund > 0 ? `Tes ${eur(profile.emergencyFund)} de côté comptent sur la route, sans rendement, mais pas dans les piliers ni le risque. ` : ""}Ce ne sont pas des conseils d'investissement.</p>
       </details>
     </>
   );

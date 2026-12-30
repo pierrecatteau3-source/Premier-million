@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useApp } from "@/data/app";
-import { monthsUntil, project, STORM_DROP, sum } from "@/domain/analysis";
+import { monthsTo, project, STORM_DROP, sum } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
 import { ANALYSE } from "@/engine";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
@@ -20,7 +20,7 @@ function useAdvice(): Record<Topic, string> {
   const { storm } = useGame();
   const { profile } = facts;
   const { context, plan } = view;
-  const { value, pillars } = context;
+  const { value, wealth, pillars } = context;
   const sim = game.simulate();
   if (!(value > 0)) return { island: nothingYet, month: nothingYet, risk: nothingYet, goal: nothingYet };
   /* Le pilier qui dépasse le plus sa cible, ou simplement le plus lourd si tu n'as rien choisi */
@@ -28,7 +28,7 @@ function useAdvice(): Record<Topic, string> {
   const worst = over.indexOf(Math.max(...over));
   const heavy = `${Math.round((pillars[worst]! / value) * 100)} % du trésor repose sur ${onPillar[worst]}`;
   const loss = pillars.reduce((s, v, i) => s + v * STORM_DROP[i]!, 0);
-  const months = profile.monthlySaving > 0 ? monthsUntil(profile.goal, value, profile.monthlySaving) : null;
+  const months = profile.monthlySaving > 0 ? monthsTo(profile.goal, wealth, profile) : null;
   const when = whenReached(months, profile.birthYear, view.ledger.today).toLowerCase();
   const fund = profile.emergencyFund;
   return {
@@ -42,10 +42,10 @@ function useAdvice(): Record<Topic, string> {
       : !plan.chosen ? `Tu prévois ${eur(profile.monthlySaving)} par mois. Choisis la part que tu vises pour chaque pilier, et je te dirai où les mettre.`
       : `Sur tes ${eur(profile.monthlySaving)} de ce mois-ci : ${planSentence(plan)}. ${plan.total > 0 ? `À ce rythme, l'île est droite dans ${duration(plan.total / profile.monthlySaving)}, sans rien vendre.` : "L'île est droite, on suit tes cibles."}`,
     risk: `Une grosse tempête te coûterait ${eur(loss)}, soit ${Math.round((loss / value) * 100)} % de l'île. Touche le nuage noir au-dessus de l'île, tu vas voir.`,
-    goal: value >= profile.goal
+    goal: wealth >= profile.goal
       ? `${goalTitle(profile.goal)} ? C'est fait, chef. Le champagne est ouvert.`
       : profile.monthlySaving <= 0
-        ? `${goalTitle(profile.goal)} ? Il reste ${eur(profile.goal - value)}. Dis-moi combien tu mets de côté chaque mois, et je calcule quand on y arrive.`
+        ? `${goalTitle(profile.goal)} ? Il reste ${eur(profile.goal - wealth)}. Dis-moi combien tu mets de côté chaque mois, et je calcule quand on y arrive.`
       : months === null
         ? `${goalTitle(profile.goal)} ? Pas à ce rythme. Augmente un peu ton épargne du mois, et je refais le calcul.`
         : `${goalTitle(profile.goal)} ? ${when[0]!.toUpperCase()}${when.slice(1)}, si tu gardes le rythme. Dans 10 ans, l'île pèserait ${eur(Math.round(project(sum(pillars), profile.monthlySaving, 10) / 1000) * 1000)}. Je prépare le champagne, mais je le laisse au frais.`,
@@ -82,7 +82,7 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
           <>
             <Item gold name={has ? "Ajouter un placement" : "Ajouter mon premier placement"} onClick={add} />
             {has ? <Item name="Noter un versement" text="Un achat, une vente ou un revenu" onClick={toDeposit} /> : <Item name="J'en ai déjà plusieurs" text="Fichier, BitPanda ou saisie rapide" onClick={() => game.open({ type: "import" })} />}
-            <Item name="Le prochain drapeau" text="Où tu en es, et quand tu y arrives" onClick={see(facts.profile.goal > view.context.value ? "0" : "1")} />
+            <Item name="Le prochain drapeau" text="Où tu en es, et quand tu y arrives" onClick={see(facts.profile.goal > view.context.wealth ? "0" : "1")} />
             <Item name="La maison" text={`${plural(streak.current, "mois", "mois")} de suite, et l'objet à gagner`} onClick={see("maison")} />
             <Item name="Le feu de camp" text="Tes groupes d'amis" onClick={see("camp")} />
           </>

@@ -18,7 +18,10 @@ export interface Context {
   today: string;
   holdings: AssetState[];
   pillars: PerPillar;
+  /** Ce que valent les placements */
   value: number;
+  /** Les placements et l'argent de côté : le total de l'Accueil, des drapeaux et de la route */
+  wealth: number;
   gain: number;
   invested: number;
   months: MonthSummary[];
@@ -50,6 +53,7 @@ export function buildContext(facts: Facts, ledger: Ledger, wornSlots: number, de
     holdings: ledger.holdings(),
     pillars,
     value,
+    wealth: value + facts.profile.emergencyFund,
     gain: ledger.gainAt(ledger.today),
     invested: ledger.investedAt(ledger.today),
     months,
@@ -71,7 +75,7 @@ const reach = (value: (c: Context) => number, goal: number, say: (have: number, 
 };
 const euros = (have: number, goal: number): string => `${eur(have)} sur ${eur(goal)}`;
 const count = (have: number, goal: number): string => `${whole(have)} sur ${whole(goal)}`;
-const cap = (goal: number): Rule => reach((c) => c.value, goal, euros);
+const cap = (goal: number): Rule => reach((c) => c.wealth, goal, euros);
 const gains = (goal: number): Rule => reach((c) => c.gain, goal, euros);
 const inARow = (goal: number): Rule => reach((c) => streak(c.lived, monthOf(c.today)).best, goal, (h, g) => `${whole(h)} mois sur ${g}, depuis ton arrivée`);
 const mark = (id: string, text = ""): Rule => is((c) => id in c.facts.progress.marks, text);

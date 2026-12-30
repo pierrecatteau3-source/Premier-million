@@ -210,7 +210,7 @@ class Game extends Store<UiState> {
     const nests = this.nests();
     const owned = ownedFlags(facts);
     const worn = OBJETS.map((o) => facts.progress.worn.includes(o.id));
-    const way = climb(value, facts.profile.goal);
+    const way = climb(view.context.wealth, facts.profile.goal);
     const { marks } = facts.progress;
     const closed = [WEALTH, ANALYSE, THEATRE].filter((i) => !isOpen(marks, i));
     const smoke = isOpen(marks, VOLCAN);

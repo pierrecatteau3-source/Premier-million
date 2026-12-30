@@ -1,4 +1,4 @@
-import { monthsUntil } from "@/domain/analysis";
+import { monthsTo } from "@/domain/analysis";
 import type { Asset, AssetKind, PerPillar, Pillar, Profile } from "@/domain/types";
 import { PILLARS } from "@/domain/types";
 import type { PriceInfo } from "@/domain/valuation";
@@ -41,10 +41,10 @@ export function whenReached(months: number | null, birthYear: number, today: str
 }
 
 /** Quand une étape est atteinte. Sans épargne notée, pas de date inventée : seulement ce qu'il reste. */
-export function arrival(target: number, value: number, profile: Profile, today: string): string {
-  if (value >= target) return "Atteint";
-  if (profile.monthlySaving <= 0) return `Encore ${eur(target - value)}`;
-  return whenReached(monthsUntil(target, value, profile.monthlySaving), profile.birthYear, today);
+export function arrival(target: number, wealth: number, profile: Profile, today: string): string {
+  if (wealth >= target) return "Atteint";
+  if (profile.monthlySaving <= 0) return `Encore ${eur(target - wealth)}`;
+  return whenReached(monthsTo(target, wealth, profile), profile.birthYear, today);
 }
 
 export function priceLine(p: PriceInfo | null, today: string): string {

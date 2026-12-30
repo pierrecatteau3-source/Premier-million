@@ -59,7 +59,7 @@ export function ProfileForm({ onClose }: { onClose: () => void }) {
         </div>
         <Field label="Objectif" unit="€" inputMode="decimal" value={goal} onChange={setGoal} error={show("goal")} />
         <div className="paire">
-          <Field label="Argent de côté" unit="€" inputMode="decimal" value={fund} onChange={setFund} placeholder="0" error={show("fund")} help="Livret A, LDD… Ta réserve, comptée à part de l'île." />
+          <Field label="Argent de côté" unit="€" inputMode="decimal" value={fund} onChange={setFund} placeholder="0" error={show("fund")} help="Livret A, LDD… Ta réserve compte dans le total de l'Accueil, pas dans tes placements." />
           <Field label="Dépenses du mois" unit="€" inputMode="decimal" value={spend} onChange={setSpend} placeholder="0" error={show("spend")} />
         </div>
         <fieldset className="champ">

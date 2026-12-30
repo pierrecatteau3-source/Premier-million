@@ -20,7 +20,7 @@ export const IMAGES = [
 export function Stage() {
   const s = useGame();
   const { facts, view } = useApp();
-  const { value, holdings, invested, gain } = view.context;
+  const { wealth, holdings, invested, gain } = view.context;
   const { profile, progress, decisions } = facts;
   const today = view.ledger.today;
   useEffect(() => {
@@ -39,9 +39,9 @@ export function Stage() {
     const thing = (spot: string, name: string, text = ""): Marker => ({ spot, name, text });
     const pio = thing("pio", "Pio");
     if (s.island === HOME) {
-      const way = climb(value, profile.goal);
+      const way = climb(wealth, profile.goal);
       const next = way.next ?? profile.goal;
-      const when = (target: number): string => arrival(target, value, profile, today);
+      const when = (target: number): string => arrival(target, wealth, profile, today);
       return [
         ...(next === profile.goal ? [] : [{ spot: "0", name: goalName(next), text: when(next) }]),
         { spot: "1", name: goalName(profile.goal), text: when(profile.goal) },
@@ -74,7 +74,7 @@ export function Stage() {
 
   const things = OBJETS.filter((o) => o.id in progress.unlocked).length;
   const pennants = [
-    eur(value),
+    eur(wealth),
     holdings.length ? `${plural(holdings.length, "placement")}, ${percent(invested > 0 ? gain / invested : 0)}` : "Aucun placement",
     `Risque ${view.context.riskScore} sur 100`,
     `${things} objets sur ${OBJETS.length}`,
