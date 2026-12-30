@@ -9,11 +9,11 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 |---|---|
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. Pas encore en ligne |
-| Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre (section 2 bis) |
-| Tests | 199 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
+| Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre, puis retouché le même jour (section 2 bis) |
+| Tests | 204 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
 | Diagnostic de l'ancienne app | Fait (annexes 8 et 9) |
 
-Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, l'import XTB et Trade Republic **avec un vrai fichier**, et l'appli **sur un vrai iPhone**.
+Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé**, l'import Trade Republic **avec un vrai fichier** (celui de XTB est vérifié), et l'appli **sur un vrai iPhone**.
 
 ## 2. Ce que veut Pierre (décidé)
 
@@ -32,8 +32,9 @@ Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPa
 ## 2 bis. Le parcours (décidé et codé le 30/12/2026)
 
 **Le début** : Pio raconte. Bonjour, la carte dans la brume, puis trois questions (objectif, épargne du mois, année de
-naissance), puis « Tu as déjà des placements ? ». Si oui : fichier du courtier, saisie groupée à la main, BitPanda ou
-sauvegarde. On peut tout passer, et chaque réponse donnée est gardée. Le code est dans `src/ui/Story.tsx`.
+naissance), puis « Tu as déjà des placements ? ». Si oui : fichiers des courtiers
+(plusieurs d'un coup, XTB et Trade Republic mélangés), saisie groupée à la main, BitPanda ou sauvegarde. Après chaque
+import on revient à cette liste, qui montre ce qui est déjà là, jusqu'à « J'ai tout mis ». On peut tout passer, et chaque réponse donnée est gardée. Le code est dans `src/ui/Story.tsx`.
 
 **Les îles sortent de la brume** une par une. Une île ouverte le reste, même si le marché baisse. Les seuils sont dans
 `src/domain/unlocks.ts`, l'état dans `progress.marks` (`ile:<n>` ouverte, `vu:<n>` visitée).
@@ -60,8 +61,24 @@ de l'île. Toucher le vide fait briller tout ce qui se touche.
 | Volcan | Un nid par catégorie, le volcan |
 
 **Import des courtiers** (`src/data/imports/`), lu sur l'appareil. XTB : Excel, feuille « Cash Operations », comptes en
-euros seulement. Trade Republic : CSV « Transaktionsexport ». Les deux formats viennent de descriptions publiques, sans
-vrai fichier sous la main. Refaire un import ne compte rien deux fois. Des ventes sans leurs achats sont signalées.
+euros seulement. Trade Republic : CSV « Transaktionsexport ». Le format XTB est vérifié sur un vrai export, celui de
+Trade Republic vient d'une description publique. Refaire un import ne compte rien deux fois. Des ventes sans leurs achats sont signalées.
+
+**Les noms** ne s'affichent que pour l'objet sous le curseur (ou choisi au clavier) et disparaissent quand on le quitte.
+
+**La carte** : on clique sur une île pour l'ouvrir. La molette n'ouvre jamais une île, même avec Ctrl. Depuis une île,
+Ctrl + molette arrière ramène à la carte.
+
+**L'île Analyse ne montre que du réel.** Un pilier vide est un chantier, sans bâtiment ni montant. Sans répartition choisie
+par l'utilisateur, aucune cible n'est affichée. La tempête et la machine à voyager dans le temps affichent « Futur simulé »
+et « Revenir à mes vrais chiffres », et s'effacent en quittant l'île.
+
+**Les objets gagnés** : « Mes objets » au théâtre, une colonne par emplacement (tête, visage, cou, tenue, dos, main, pieds,
+copain), puis les décors des îles.
+
+**Le rythme des succès** : importer un historique ne donne presque rien, 2 ou 3 succès le premier jour. Les succès de
+régularité et les points par mois comptent à partir de l'arrivée dans l'appli. Les seuils sont dans
+`src/domain/achievements.ts`.
 
 ## 3. Comment ça marche (codé)
 

@@ -37,7 +37,7 @@ export function BitpandaForm({ onClose }: { onClose: () => void }) {
         <p className="petit">Les achats et les ventes de cryptos sont repris. Les dépôts, les retraits et les récompenses ne le sont pas. Tu peux relancer l'import quand tu veux, rien n'est compté deux fois.</p>
         {error && <p className="reponse" role="alert">{error}</p>}
         {done && <p className="reponse bien" role="status">{done}</p>}
-        <button type="submit" className="or lien" disabled={busy}>{busy ? "Lecture en cours…" : done ? "Relancer" : "Importer"}</button>
+        {done ? <button type="button" className="or lien" onClick={onClose}>C'est bon</button> : <button type="submit" className="or lien" disabled={busy}>{busy ? "Lecture en cours…" : "Importer"}</button>}
       </form>
     </Dialog>
   );
@@ -65,7 +65,7 @@ export function RestoreForm({ onClose }: { onClose: () => void }) {
       return { ...found.facts, progress: { ...a, unlocked: { ...b.unlocked, ...a.unlocked }, marks: { ...b.marks, ...a.marks }, quests: { ...b.quests, ...a.quests }, hatched: [...new Set([...a.hatched, ...b.hatched])] } };
     });
     app.setMeta({ welcomed: true });
-    onClose();
+    game.closeDialog(true);
     game.say("Ton archipel est de retour");
   };
   const mine = facts.assets.length;

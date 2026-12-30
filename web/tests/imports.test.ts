@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "@shared/api";
-import { addPlacements, dateOf, find, missingBuys, numberOf, placementsOf, readFile, type Found, type Line } from "@/data/imports";
+import { addPlacements, dateOf, find, mergeFiles, missingBuys, numberOf, placementsOf, readFile, type Found, type Line } from "@/data/imports";
 import { readCsv, readXlsx } from "@/data/imports/tables";
 import { tickerOf } from "@/data/imports/xtb";
 import { asset, facts } from "./helpers";
@@ -106,6 +106,13 @@ describe("XTB", () => {
 
   it("refuse un compte dans une autre monnaie", async () => {
     await expect(readFile(xtbFile([XTB_BUY], "PLN"))).rejects.toThrow("en PLN");
+  });
+});
+
+describe("Plusieurs fichiers d'un coup", () => {
+  it("se rangent par courtier, sans compter deux fois une opération", async () => {
+    const files = await Promise.all([trFile(TR_BUY), trFile(TR_BUY, { ...TR_BUY, transaction_id: "a2" }), xtbFile([XTB_BUY])].map(readFile));
+    expect(mergeFiles(files).map((f) => [f.source, f.lines.map((l) => l.id)])).toEqual([["traderepublic", ["a1", "a2"]], ["xtb", ["71"]]]);
   });
 });
 

@@ -67,7 +67,7 @@ function Scene() {
     goal: "On commence par le sommet, tout là-haut. C'est ton objectif. On vise combien ?",
     saving: "Bien vu. Et chaque mois, tu peux placer combien ? À peu près, tu changeras quand tu veux.",
     birth: "Ton année de naissance ? C'est juste pour te dire à quel âge tu plantes le drapeau. Tout ça reste sur ton appareil.",
-    owned: `${plan}Tu as déjà des placements quelque part ? Bourse, crypto, appartement, livret…`,
+    owned: `${plan}Tu as déjà des placements quelque part ? Bourse, crypto, appartement, livret : on met tout maintenant, d'un coup.`,
     later: "Alors on part de zéro, c'est le plus beau moment. Dès que tu as acheté quelque chose, touche-moi et on le note. La première île sortira de la brume.",
   };
   const island = story.step === "island" ? story.island : -1;

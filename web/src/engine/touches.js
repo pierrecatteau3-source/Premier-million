@@ -1,6 +1,6 @@
 import { ANALYSE, PILIERS, VOLCAN } from './scene.js';
 import { DEUX_PI, HASARD, bruitL, lisser } from './rendu.js';
-import { Ile } from './ile.js';
+import { hauteur, Ile } from './ile.js';
 
 /* ───────── Ce qu'on touche sur les îles, la brume qui les cache, et le film du volcan ─────────
    Une cible a un nom : « 0 », « 1 »… pour les repères d'une île, sinon « maison », « pancarte », « pio »… */
@@ -52,10 +52,9 @@ Object.assign(Ile.prototype, {
   },
   /* La cible montrée : sa silhouette brille, un anneau s'allume à ses pieds */
   montrerCible(nom) {
-    if (nom === this.vu) return; const a = this.auraVue; if (a) a.visible = false; this.vu = nom; const c = nom ? this.cible(this.actif, nom) : null; this.auraVue = c && c.aura; if (this.auraVue) this.auraVue.visible = true; this.cVue = c; if (this.lieu >= 0) this.vue.style.cursor = c ? 'pointer' : '';
-    const r = this.port.reperes(); for (let i = 0; i < r.length; i++) r[i].setAttribute('data-vise', nom && r[i].getAttribute('data-c') === nom ? '1' : '0'); if (this.fixe) this.lancer();
+    if (nom === this.vu) return; const a = this.auraVue; if (a) a.visible = false; this.vu = nom; const c = nom ? this.cible(this.actif, nom) : null; this.auraVue = c && c.aura; if (this.auraVue) this.auraVue.visible = true; this.cVue = c; if (this.lieu >= 0) this.vue.style.cursor = c ? 'pointer' : ''; if (this.fixe) this.lancer();
   },
-  /* Fait briller plusieurs cibles l'une après l'autre : voilà ce qui se touche */
+  /* Fait briller plusieurs cibles l'une après l'autre, sans leur nom : voilà ce qui se touche */
   visiter(noms) { this.visite = this.fixe ? null : { l: noms, t: 0 }; },
   /* La caméra s'approche d'une cible et la suit. Sans nom, elle revient */
   approcher(nom, serre) {
@@ -64,26 +63,21 @@ Object.assign(Ile.prototype, {
   },
   /* Place prise par un panneau, en pixels, à droite et en bas : l'île se décale pour rester visible */
   caler(droite, bas) { this.calX = droite / 2; this.calY = bas / 2; if (this.fixe) this.lancer(); },
-  /* Les noms ne se couvrent jamais, et laissent le titre lisible : le moins important se décale un peu, ou s'efface.
-     L'objet reste touchable, et son nom revient sous le curseur ou au clavier */
+  /* Le nom choisi au clavier, s'il y en a un */
+  clavier() { const f = document.activeElement; return f && this.vue.contains(f) && f.hasAttribute('data-c') && f.matches(':focus-visible') ? f.getAttribute('data-c') : ''; },
+  /* Un seul nom à la fois : celui de l'objet sous le curseur, ou choisi au clavier. Il s'efface dès qu'on s'en va, et quand la fiche de l'objet est ouverte */
   ranger() {
-    const L = this.noms, M = this.decale || (this.decale = new WeakMap()), calcul = this.fixe || this.tic % 12 === 0, foc = document.activeElement, k = this.fixe ? 1 : 0.16;
-    L.forEach((n) => { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; const m = n.w / 2 + 6; n.x = Math.max(m, Math.min(this.w - m, (n.x * 0.5 + 0.5) * this.w)); n.y = (-n.y * 0.5 + 0.5) * this.h - (n.sous ? 0 : n.h); if (!n.sous) n.y = Math.max(8, n.y); let e = M.get(n.el); if (!e) M.set(n.el, e = { d: 0, dv: 0, a: 1, av: 1, neuf: true }); n.e = e; if (n.c === this.vu || n.el === foc || n.el.classList.contains('choisi')) n.rang = -1; });
-    if (calcul) {
-      const pris = [], ti = this.vue.parentElement.querySelector('.titre'), libre = (n, d, g) => !pris.some((q) => n.x - n.w / 2 < q.x1 + g && n.x + n.w / 2 > q.x0 - g && n.y + d < q.y1 + g && n.y + d + n.h > q.y0 - g);
-      if (ti && this.serre > 0.8) { const o = this.vue.getBoundingClientRect(); [...ti.children].forEach((c) => { const r = c.getClientRects().length ? c.getBoundingClientRect() : null; if (r && r.height) { const g = document.createRange(); g.selectNodeContents(c); const t = g.getBoundingClientRect(); pris.push({ x0: t.left - o.left, x1: t.right - o.left, y0: t.top - o.top, y1: t.bottom - o.top }); } }); }
-      L.slice().sort((a, b) => a.rang - b.rang).forEach((n) => {
-        const e = n.e, max = n.h * 1.15; let d = libre(n, e.dv, -2) && e.av ? e.dv : null; if (d === null || libre(n, 0, 6)) { const l = [0]; pris.forEach((q) => l.push(q.y0 - 5 - n.h - n.y, q.y1 + 5 - n.y)); l.sort((a, b) => Math.abs(a) - Math.abs(b)); d = l.find((x) => Math.abs(x) <= max && libre(n, x, 3)); }
-        if (d === undefined && n.rang < 0) d = 0; e.av = d === undefined ? 0 : 1; if (d !== undefined) { e.dv = d; pris.push({ x0: n.x - n.w / 2, x1: n.x + n.w / 2, y0: n.y + d, y1: n.y + d + n.h }); } if (e.neuf) { e.neuf = false; e.d = e.dv; e.a = e.av; }
-      });
-    }
-    L.forEach((n) => { const e = n.e, s = n.el.style; e.d += (e.dv - e.d) * k; e.a += (e.av - e.a) * k; const o = n.o * e.a; s.transform = 'translate(' + n.x.toFixed(1) + 'px,' + (n.y + e.d).toFixed(1) + 'px) translate(-50%,0)'; s.opacity = o.toFixed(2); s.visibility = n.o < 0.05 ? 'hidden' : 'visible'; s.pointerEvents = o < 0.4 ? 'none' : ''; });
+    const M = this.voix || (this.voix = new WeakMap()), k = this.fixe ? 1 : 0.24;
+    this.noms.forEach((n) => {
+      const s = n.el.style, vise = n.c === this.vu && !this.visite && !n.el.classList.contains('choisi') ? n.o : 0, a0 = M.get(n.el) || 0, a = Math.abs(vise - a0) < 0.02 ? vise : a0 + (vise - a0) * k; M.set(n.el, a); s.opacity = a.toFixed(2); if (!a) return;
+      const m = n.el.offsetWidth / 2 + 8, h = n.el.offsetHeight, x = Math.max(m, Math.min(this.w - m, (n.x * 0.5 + 0.5) * this.w)), y = Math.max(8, Math.min(this.h - h - 8, (-n.y * 0.5 + 0.5) * this.h - (n.sous ? 0 : h))); s.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,0)';
+    });
   },
   /* À chaque image : la cible sous le curseur, la caméra qui suit, les lumières */
   veiller(dt) {
     const v = this.v3, f = this.fixe ? 1 : 1 - Math.exp(-dt * 7), dx = (this.calX - this.decX) * f, dy = ((this.calY || (this.large ? 0 : this.h * -0.085)) - this.decY) * f; if (Math.abs(dx) + Math.abs(dy) > 0.02) { this.decX += dx; this.decY += dy; this.cadre = -1; }
     const V = this.visite; if (V && !this.tr && this.lieu >= 0) { V.t += dt; const i = Math.floor(V.t / 0.4); this.montrerCible(V.l[i] || ''); if (i >= V.l.length) this.visite = null; }
-    else if (this.souris && this.lieu >= 0 && !this.tr && !this.film && this.tic % 3 === 0) this.montrerCible(this.sourisNom === null ? this.nomSous(this.souris.x, this.souris.y) : this.sourisNom);
+    else if (this.lieu >= 0 && !this.tr && !this.film && (this.fixe || this.tic % 3 === 0)) { const n = this.souris ? '' : this.clavier(); if (this.souris) this.montrerCible(this.nomSous(this.souris.x, this.souris.y)); else if (n || this.auClavier) this.montrerCible(n); this.auClavier = !!n; }
     if (this.suivie && !this.tr && this.lieu === this.actif) { this.suivie.zone.getWorldPosition(v); this.versV.set(v.x, v.y - (this.large ? 0.05 : 0.25), v.z); }
     if (this.mAura) this.mAura.uniforms.k.value = 0.85 + Math.sin(this.t * 4.2) * 0.25; const c = this.cVue, A = this.anneau, on = c && this.lieu >= 0 && !this.film ? 1 : 0; this.anneauK += (on - this.anneauK) * (this.fixe ? 1 : 1 - Math.exp(-dt * 12)); A.visible = this.anneauK > 0.02;
     if (c && c.zone.parent) { const u = c.zone.userData, h = (u.h || 1) * (c.zone.scale.y || 1), r = Math.min(1.5, u.r || 1.2); c.zone.getWorldPosition(v); A.position.set(v.x, v.y - h / 2 + 0.04, v.z); this.anneauR = r * 1.08; } A.scale.setScalar(this.anneauR * (0.8 + 0.2 * this.anneauK) * (1 + Math.sin(this.t * 4.2) * 0.02)); A.children.forEach((m, i) => { m.material.opacity = this.anneauK * [0.9, 0.42][i]; });
@@ -96,26 +90,35 @@ Object.assign(Ile.prototype, {
     this.pancarte(); this.machine(); this.semerBrume();
   },
 
-  /* ── Analyse : la grande pancarte au milieu du village, toujours tournée vers toi ── */
+  /* ── Analyse : la grande pancarte au milieu du village, plantée dans le sol. Elle montre la vraie répartition ── */
   pancarte() {
-    const T = this.T, at = this.at, g = new T.Group(), P = (geo, m, x, y, z) => at.pose(geo, m, x, y, z, g); g.position.set(0.2, 0.1, -0.42); g.scale.setScalar(1.5); g.userData.vivant = true; this.monde.add(g);
-    const tex = at.tex(512, 320, (x) => {
-      x.fillStyle = '#f3dfb0'; x.fillRect(0, 0, 512, 320); at.grain(x, 512, 320, 900, ['rgba(120,76,32,.07)', 'rgba(255,255,240,.12)'], 6, 60, 1.5); x.strokeStyle = '#7a4a20'; x.lineWidth = 12; x.strokeRect(6, 6, 500, 308);
-      x.fillStyle = '#4a2c12'; x.fillRect(52, 262, 408, 7); [96, 150, 122, 196].forEach((h, i) => { x.fillStyle = '#' + PILIERS[i].teinte.toString(16).padStart(6, '0'); x.fillRect(74 + i * 100, 262 - h, 66, h); x.fillStyle = 'rgba(255,255,255,.28)'; x.fillRect(74 + i * 100, 262 - h, 66, 9); x.strokeStyle = 'rgba(60,32,10,.6)'; x.lineWidth = 4; x.strokeRect(74 + i * 100, 262 - h, 66, h); });
-      x.strokeStyle = '#a8331f'; x.lineWidth = 11; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(62, 196); x.lineTo(186, 128); x.lineTo(290, 150); x.lineTo(438, 48); x.stroke(); x.beginPath(); x.moveTo(396, 42); x.lineTo(442, 44); x.lineTo(434, 90); x.stroke();
-    });
-    [-0.6, 0.6].forEach((x) => { P(new T.CylinderGeometry(0.05, 0.065, 1.5, 9), this.ecorce, x, 0.75, 0); P(new T.SphereGeometry(0.08, 12, 8), this.or3, x, 1.54, 0); });
-    const face = at.lisse(0xffffff, { map: tex, roughness: 0.8, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 }), pl = P(new T.BoxGeometry(1.42, 0.89, 0.07), [this.bois, this.bois, this.bois, this.bois, face, this.bois], 0, 0.98, 0.05); pl.rotation.x = -0.1; const to = P(new T.BoxGeometry(1.62, 0.07, 0.24), this.ecorce, 0, 1.48, 0.0); to.rotation.x = -0.1;
-    const au = this.aura(g, [g]); this.cibler(ANALYSE, 'pancarte', { dans: g, boite: [1.6, 1.55, 0.5], x: 0, y: 0.8, z: 0, etiq: 1.72, aura: au }); this.vie(ANALYSE, () => { g.rotation.y = -this.monde.rotation.y; });
+    const T = this.T, at = this.at, X = 0.86, Z = -0.28, E = 1.12, R = 0.32, g = new T.Group(), P = (geo, m, x, y, z, pa) => at.pose(geo, m, x, y, z, pa || g), y0 = hauteur(X, Z); g.position.set(X, y0, Z); g.rotation.y = R; g.scale.setScalar(E); g.userData.vivant = true; this.monde.add(g);
+    const sol = (x, z) => (hauteur(X + (x * Math.cos(R) + z * Math.sin(R)) * E, Z + (z * Math.cos(R) - x * Math.sin(R)) * E) - y0) / E;
+    [-0.66, 0.66].forEach((x, i) => { const s = sol(x, 0), h = 1.5 - s + 0.25; P(new T.CylinderGeometry(0.052, 0.07, h, 9), this.ecorce, x, 1.5 - h / 2, 0); for (let n = 0; n < 5; n++) { const a = n * 1.257 + i, r = 0.045 + HASARD(n * 7 + i * 31) * 0.035, bx = x + Math.cos(a) * 0.115, bz = Math.sin(a) * 0.115; P(this.boule(r, n + i * 5, 1), this.galet, bx, sol(bx, bz) + r * 0.35, bz).rotation.y = n; } });
+    const c = this.toilePan = document.createElement('canvas'); c.width = 1024; c.height = 640; const tex = this.texPan = at.carte(c), face = at.lisse(0xffffff, { map: tex, roughness: 0.85, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.1 });
+    P(new T.BoxGeometry(1.26, 0.79, 0.05), [this.bois, this.bois, this.bois, this.bois, face, face], 0, 0.95, 0); [0.53, 1.37].forEach((y) => P(new T.BoxGeometry(1.36, 0.075, 0.1), this.bois, 0, y, 0)); [-0.62, 0.62].forEach((x) => P(new T.BoxGeometry(0.07, 0.86, 0.09), this.bois, x, 0.95, 0));
+    [-1, 1].forEach((s) => { const m = P(new T.BoxGeometry(1.74, 0.045, 0.25), this.ecorce, 0, 1.515, s * 0.095); m.rotation.x = s * 0.62; }); P(new T.CylinderGeometry(0.034, 0.034, 1.78, 8), this.or3, 0, 1.6, 0).rotation.z = Math.PI / 2;
+    const au = this.aura(g, [g]); this.cibler(ANALYSE, 'pancarte', { dans: g, boite: [1.7, 1.62, 0.5], x: 0, y: 0.8, z: 0, etiq: 1.76, aura: au }); this.peindrePancarte(); if (document.fonts) document.fonts.load('80px "Lilita One"').then(() => { if (!this.mort) this.peindrePancarte(); }, () => {});
+  },
+  /* Les parts réelles des quatre piliers, de 0 à 1. La pancarte n'est repeinte que si elles changent */
+  afficher(parts) { const m = parts.map((p) => Math.round(p * 100)).join(); if (m === this.motPan) return; this.motPan = m; this.partsPan = parts.slice(); if (this.toilePan) this.peindrePancarte(); },
+  peindrePancarte() {
+    const x = this.toilePan.getContext('2d'), L = 1024, H = 640, p = this.partsPan || [0, 0, 0, 0], max = Math.max(0.01, ...p), police = (t) => { x.font = t + 'px "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif'; };
+    x.fillStyle = '#efd8a4'; x.fillRect(0, 0, L, H); for (let i = 0; i < 700; i++) { x.fillStyle = i % 3 ? 'rgba(120,76,32,.07)' : 'rgba(255,255,240,.14)'; x.fillRect(HASARD(i) * L, HASARD(i + 900) * H, 20 + HASARD(i + 1800) * 120, 2.5); } x.fillStyle = 'rgba(92,54,20,.32)'; [160, 320, 480].forEach((y) => x.fillRect(0, y, L, 3));
+    x.textBaseline = 'alphabetic'; x.fillStyle = '#4a2c12'; x.textAlign = 'center'; police(104); x.fillText('Analyse', L / 2, 124); x.fillStyle = '#4a2c12'; x.fillRect(70, 540, L - 140, 9);
+    PILIERS.forEach((q, i) => {
+      const cx = 170 + i * 228, h = p[i] > 0 ? Math.max(12, 300 * p[i] / max) : 0, l = 150; if (h) { x.fillStyle = '#' + q.teinte.toString(16).padStart(6, '0'); x.fillRect(cx - l / 2, 540 - h, l, h); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(cx - l / 2, 540 - h, l, Math.min(12, h)); x.strokeStyle = 'rgba(60,32,10,.65)'; x.lineWidth = 6; x.strokeRect(cx - l / 2, 540 - h, l, h); } else { x.strokeStyle = 'rgba(74,44,18,.45)'; x.lineWidth = 5; x.setLineDash([16, 12]); x.strokeRect(cx - l / 2, 480, l, 57); x.setLineDash([]); }
+      x.fillStyle = '#4a2c12'; police(62); x.fillText(Math.round(p[i] * 100) + ' %', cx, (h || 60) > 292 ? 540 - h + 74 : 540 - (h || 60) - 16); police(50); x.fillText(q.nom === 'Immobilier' ? 'Immo' : q.nom, cx, 606);
+    }); this.texPan.needsUpdate = true; if (this.fixe) this.lancer();
   },
   /* ── Analyse : la machine à voyager dans le temps, une grande horloge ouverte sur un tourbillon ── */
   machine() {
-    const T = this.T, at = this.at, g = new T.Group(), P = (geo, m, x, y, z, pa) => at.pose(geo, m, x, y, z, pa || g), X = 3.4, Z = 1.35; g.position.set(X, 0.08, Z); g.userData.vivant = true; this.monde.add(g);
-    P(new T.CylinderGeometry(0.62, 0.68, 0.12, 40), this.mPierre, 0, 0.05, 0); P(new T.CylinderGeometry(0.5, 0.54, 0.1, 40), this.laiton, 0, 0.15, 0); const c = new T.Group(); c.position.y = 0.82; g.add(c); P(new T.TorusGeometry(0.52, 0.075, 14, 56), this.laiton, 0, 0, 0, c); P(new T.TorusGeometry(0.42, 0.025, 10, 48), this.cuivre, 0, 0, 0.04, c);
+    const T = this.T, at = this.at, g = new T.Group(), P = (geo, m, x, y, z, pa) => at.pose(geo, m, x, y, z, pa || g), X = 3.4, Z = 1.35, sols = Array.from({ length: 17 }, (_, i) => i ? hauteur(X + Math.cos(i * 0.3927) * 0.68, Z + Math.sin(i * 0.3927) * 0.68) : hauteur(X, Z)), y0 = Math.max(...sols) - 0.03, bas = y0 - Math.min(...sols) + 0.12; g.position.set(X, y0, Z); g.rotation.y = 0.12; g.userData.vivant = true; this.monde.add(g);
+    P(new T.CylinderGeometry(0.62, 0.72, 0.11 + bas, 40), this.mPierre, 0, 0.11 - (0.11 + bas) / 2, 0); P(new T.CylinderGeometry(0.5, 0.54, 0.1, 40), this.laiton, 0, 0.15, 0); const c = new T.Group(); c.position.y = 0.82; g.add(c); P(new T.TorusGeometry(0.52, 0.075, 14, 56), this.laiton, 0, 0, 0, c); P(new T.TorusGeometry(0.42, 0.025, 10, 48), this.cuivre, 0, 0, 0.04, c);
     for (let i = 0; i < 12; i++) { const a = i / 12 * DEUX_PI, m = P(new T.BoxGeometry(0.03, i % 3 ? 0.06 : 0.11, 0.03), i % 3 ? this.creme : this.or3, Math.sin(a) * 0.52, Math.cos(a) * 0.52, 0.075, c); m.rotation.z = -a; } [-1, 1].forEach((s) => { P(new T.CylinderGeometry(0.05, 0.07, 0.7, 10), this.cuivre, s * 0.56, 0.48, 0); P(new T.SphereGeometry(0.075, 12, 8), this.feu, s * 0.56, 0.88, 0).castShadow = false; });
     const au = this.aura(g, [g]), tour = new T.Mesh(new T.CircleGeometry(0.44, 40), new T.ShaderMaterial({ uniforms: { uT: at.U.uT, v: { value: 0 } }, transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide, vertexShader: 'varying vec2 p; void main(){ p = position.xy / .44; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uT, v; varying vec2 p; void main(){ float r = length(p), a = atan(p.y, p.x), s = sin(a * 3. + r * 11. - uT * (2. + v * 7.)) * .5 + .5, c = sin(a * 5. - r * 17. + uT * (3. + v * 9.)) * .5 + .5; vec3 k = mix(vec3(.10, .22, .50), vec3(1.5, .95, .32), s * .55 + c * .25 + (1. - r) * .35); gl_FragColor = vec4(k * (.55 + v * .8), smoothstep(1., .86, r) * .92); }' })); tour.position.set(0, 0, 0.0); tour.userData.vivant = true; c.add(tour);
     const aig = [[0.3, 0.035, 0.5], [0.4, 0.024, 3.0]].map((q) => { const h = new T.Group(); h.position.z = 0.06; h.userData.vivant = true; c.add(h); P(new T.BoxGeometry(q[1], q[0], 0.02), this.or3, 0, q[0] / 2, 0, h).userData.vivant = true; return { h: h, v: q[2] }; }), lu = this.lueur(0xffc861, 1.9, c, 0, 0, 0.1);
-    this.cibler(ANALYSE, 'machine', { dans: g, r: 0.66, h: 1.5, x: 0, y: 0.75, z: 0, etiq: 1.62, aura: au }); let elan = 0; this.vie(ANALYSE, (t, dt) => { elan += ((this.futurVise > 0 ? 1 : 0) - elan) * (1 - Math.exp(-dt * 2)); tour.material.uniforms.v.value = elan; aig.forEach((o) => { o.h.rotation.z -= dt * o.v * (0.4 + elan * 9); }); lu.material.opacity = 0.22 + elan * 0.4 + Math.sin(t * 2.3) * 0.05; g.rotation.y = -this.monde.rotation.y * 0.7 - 0.35; });
+    this.cibler(ANALYSE, 'machine', { dans: g, r: 0.66, h: 1.5, x: 0, y: 0.75, z: 0, etiq: 1.62, aura: au }); let elan = 0; this.vie(ANALYSE, (t, dt) => { elan += ((this.futurVise > 0 ? 1 : 0) - elan) * (1 - Math.exp(-dt * 2)); tour.material.uniforms.v.value = elan; aig.forEach((o) => { o.h.rotation.z -= dt * o.v * (0.4 + elan * 9); }); lu.material.opacity = 0.22 + elan * 0.4 + Math.sin(t * 2.3) * 0.05; });
   },
   /* ── Patrimoine : un ballon encore à plat, pour le prochain placement ── */
   aGonfler(b, X, Z) {

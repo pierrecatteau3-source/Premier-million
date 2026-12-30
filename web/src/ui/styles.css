@@ -19,10 +19,12 @@ a{color:#f5d57a}a:hover{color:#fff0c2}
 :where(.app) .nuee{position:absolute;left:0;top:0;transform:translate(-400px,0);width:200px;height:110px;border-radius:50%;display:flex;justify-content:center;align-items:flex-end}
 .nuee span{padding:6px 14px;font-size:16px;white-space:nowrap;opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none}
 .nuee:hover span,.nuee:focus-visible span{opacity:1;transform:translateY(14px)}
-:where(.app) .etiq{position:absolute;left:0;top:0;transform:translate(-400px,0);display:flex;align-items:center;gap:9px;padding:5px 13px 5px 5px;border-radius:16px;background:#1b130c;border:2px solid #6b5029;color:#f5ead0;white-space:nowrap;box-shadow:0 4px 0 #0a0705;transition:background .15s,border-color .15s,color .15s;will-change:transform}
-.repere3{padding:6px 14px 7px}
-.etiq:hover,.etiq[data-vise="1"]{border-color:#fff0c2;background:#3d2b17}.etiq.choisi[data-vise="1"]{background:linear-gradient(#f8dd8c,#e0b450)}
-.etiq.choisi{background:linear-gradient(#f8dd8c,#e0b450);border-color:#fff0c2;color:#2a1a08;z-index:2}
+.essai{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:16px 0 0}.essai .gras{padding:2px 10px;border-radius:999px;background:rgba(20,13,7,.74);color:#ffe08a;font-size:14px;text-shadow:none}.essai button{pointer-events:auto;min-height:44px;padding:8px 16px;font-size:17px}
+/* Le nom d'un objet de l'île : une simple étiquette, sous le curseur seulement. On touche l'objet, jamais son nom */
+:where(.app) .etiq{position:absolute;left:0;top:0;transform:translate(-400px,0);display:flex;align-items:baseline;gap:8px;padding:3px 12px 4px;border-radius:999px;background:rgba(20,13,7,.74);color:#fff3d2;white-space:nowrap;opacity:0;pointer-events:none;will-change:transform,opacity}
+.etiq .jeu{font-size:16px;line-height:1.3}.etiq .num{font-size:14px;font-weight:600;line-height:1.3;color:#e2cb99}.etiq.pret .num{color:#ffe08a}.etiq:focus-visible{outline:2px solid #ffe08a;outline-offset:2px}
+/* Sans 3D, il n'y a rien d'autre à toucher : les noms deviennent des boutons */
+.plat .etiq{pointer-events:auto;padding:8px 14px;border-radius:14px;background:#1b130c;border:2px solid #6b5029}.plat .etiq:hover{background:#3d2b17}.plat .etiq.choisi{border-color:#ffe08a}
 .titre{position:absolute;left:36px;top:104px;width:min(370px,34%);pointer-events:none}
 .archipel{position:absolute;left:36px;top:26px;min-height:52px;padding:9px 18px 9px 14px;font-size:18px;display:flex;align-items:center;gap:11px;z-index:3}
 .app h1:focus,.fenetre h2:focus{outline:none}
@@ -90,13 +92,13 @@ a{color:#f5d57a}a:hover{color:#fff0c2}
 .cases{--v:50px;display:grid;grid-template-columns:repeat(5,1fr);gap:9px 6px;margin-top:12px}
 .lieux{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.trois{grid-template-columns:repeat(3,1fr)}
 :where(.app) .puce{min-height:38px;padding:6px 2px;border-radius:11px;font-size:15px;font-weight:600;text-align:center;color:#d6c595;background:#33261a}.puce:hover{color:#fff0c2}.puce.prise{background:#f0dfba;color:#2a1a08}
-.gestes{display:flex;flex-direction:column;gap:12px;margin-top:14px}.gestes:empty{display:none}.large{flex-direction:row;flex-wrap:wrap}.large .lien{width:auto;padding:9px 22px}
-.objets{--v:84px}.objets .case{gap:9px;padding:6px 2px;text-align:center}.objets .nom{line-height:1.25}.objets .a .nom{color:#f5ead0}
+.gestes{display:flex;flex-direction:column;gap:12px;margin-top:14px}.gestes:empty{display:none}
+/* Mes objets : une colonne par emplacement */
+.emplacements{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px;align-items:start}.emplacement{padding:16px 14px 14px}.emplacement .entete{padding:0 4px}.emplacement h4{margin:0}.emplacement ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+:where(.app) .rangee{display:flex;align-items:center;gap:11px;width:100%;padding:5px 8px 5px 5px;border-radius:13px;text-align:left}.rangee:hover,.ouvert{background:#3a2b1a}.ouvert{border-radius:13px}.rangee .nom{flex:1 1 auto;min-width:0;line-height:1.25;font-weight:600}.etat{flex:none;font-size:13px;font-weight:600;color:#a8916a}.etat.a{color:#ffe08a}.etat.mis{color:#b7dc8f}.detail{padding:4px 12px 14px}
 .prix{display:flex;align-items:center;gap:13px;margin-top:15px}
 .gain{position:fixed;left:50%;top:22px;z-index:8;width:min(420px,calc(100vw - 32px));margin-left:calc(min(420px,100vw - 32px)/-2);display:flex;align-items:center;gap:16px;padding:14px 20px 15px 16px;border-color:#e0b450;pointer-events:none;animation:tombe .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes tombe{from{transform:translateY(-140%)}to{transform:none}}
-.mini:not(.choisi){padding:3px 11px 4px;border-radius:12px}.mini:not(.choisi) .jeu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.mini.pret{background:#4a3516;border-color:#f8dd8c;color:#ffe9ae}
 .voile{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:30px 24px;background:rgba(12,7,3,.66);animation:voile .25s}
 @keyframes voile{from{opacity:0}to{opacity:1}}
 .livre{position:relative;width:min(1000px,100%);display:grid;grid-template-columns:1fr 1fr;padding:16px;border-radius:22px 22px 26px 26px;background:linear-gradient(#a03a2a,#6e2419);box-shadow:0 10px 0 #3c120b,0 30px 60px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,210,170,.35);color:#35200e;animation:ouvre .45s cubic-bezier(.2,1.25,.4,1)}
@@ -172,8 +174,8 @@ a{color:#f5d57a}a:hover{color:#fff0c2}
 .fiche-ouverte .titre,.pres .titre{opacity:0}
 }
 @media(max-width:760px){
-:where(.app) .etiq{padding:4px 9px 4px 4px;gap:6px;border-radius:13px}.etiq .ic{width:28px!important;height:28px!important}.etiq:not(.choisi):not(.repere3) .jeu{display:none!important}.fanion{padding:6px 12px 8px!important}.fanion .jeu{font-size:18px!important}.fanion .num{font-size:14px!important}.graphe{margin-left:46px;height:230px}
-.quatre{gap:14px}.carte{padding:20px 10px 18px}.mini:not(.choisi) .num{display:block!important}.mini:not(.choisi){padding:1px 6px 2px!important}.grille{--t:66px;grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.livre{grid-template-columns:1fr;padding:10px}.page{min-height:0;padding:24px 18px 18px}.gauche{order:2;border-radius:0 0 12px 12px;background:#f1dfb4}.droite{border-radius:12px 12px 0 0;background:#f6e8c5}.fermer{right:14px}.texte{font-size:19px}.etiq .jeu{font-size:15px!important}.etiq .num{font-size:13px!important}
+.fanion{padding:6px 12px 8px!important}.fanion .jeu{font-size:18px!important}.fanion .num{font-size:14px!important}.graphe{margin-left:46px;height:230px}
+.quatre{gap:14px}.carte{padding:20px 10px 18px}.grille{--t:66px;grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.livre{grid-template-columns:1fr;padding:10px}.page{min-height:0;padding:24px 18px 18px}.gauche{order:2;border-radius:0 0 12px 12px;background:#f1dfb4}.droite{border-radius:12px 12px 0 0;background:#f6e8c5}.fermer{right:14px}.texte{font-size:19px}
 }
 @media(prefers-reduced-motion:reduce){.app *,.app *::after{animation:none!important;transition:none!important}}
 
@@ -226,7 +228,6 @@ input[type="date"].saisie{min-width:0;color-scheme:dark}
 .gain{top:calc(22px + env(safe-area-inset-top))}
 @media(max-width:760px){.t34{font-size:28px}.t28{font-size:25px}.mois{gap:3px}}
 @media(prefers-reduced-motion:reduce){dialog.fenetre{animation:none}}
-.etiq-texte .jeu{display:block;font-size:17px;line-height:1.1}.etiq-texte .num{display:block;font-size:14px;font-weight:600;line-height:1.25}
 .fanion .jeu{display:block;font-size:24px;line-height:1.1}.fanion .num{display:block;font-size:15px;font-weight:600;line-height:1.3}
 .etiq[hidden],.nuee[hidden]{display:none}
 .titre h1{margin:0 0 12px;font-size:18px;font-weight:600;color:#e6cf9f}.titre .tresor{white-space:nowrap}.titre .verdict{margin:26px 0 0;font-size:26px;line-height:1.18;text-wrap:balance}.titre .legende-titre{margin:12px 0 0;max-width:312px;color:#e6cf9f;text-wrap:pretty}
@@ -242,7 +243,6 @@ body{color:#f5ead0;font-family:"Geist Variable",system-ui,-apple-system,"Segoe U
 /* ───────── Le parcours : toucher l'île, le récit de Pio, la brume, le film ───────── */
 .app main{flex:1 1 100%;min-width:0}
 .pose3 .vue{touch-action:none}
-.objet{padding:4px 11px 5px;border-radius:12px;background:rgba(27,19,12,.86);border-color:#4f3a1e;box-shadow:0 3px 0 #0a0705}.objet .jeu{font-size:15px!important;color:#e9d3a5}.objet.choisi .jeu{color:inherit}
 .cote>.croix{position:absolute;right:10px;top:10px;margin:0;z-index:1}.cote>.panneau:first-of-type h2{padding-right:40px}
 .machine .panneau{position:relative;max-width:620px}.machine .croix{position:absolute;right:8px;top:8px;margin:0}.machine h2{padding-right:44px}
 .premier{padding:14px 28px 15px;font-size:19px}
@@ -276,5 +276,5 @@ label.quete{cursor:pointer}.quete input[type="checkbox"]{flex:none;width:22px;he
 .bas{bottom:calc(18px + env(safe-area-inset-bottom));gap:10px;padding:0 12px}
 .recit{bottom:calc(12px + env(safe-area-inset-bottom));gap:14px;padding:16px 16px 20px;align-items:flex-start}.portrait.grand{width:74px;height:74px;border-radius:18px}.recit .dit{font-size:17px}
 }
-@media(max-width:760px){.fanion.brume{max-width:46vw;white-space:normal;padding:4px 10px 6px!important}.fanion.brume .jeu{font-size:16px!important}.fanion.brume .num{font-size:12px!important;line-height:1.25}.raconte .fanion.brume .num{display:none}.repere3 .num{font-size:12px!important}.objet .jeu{font-size:13px!important}.objet{padding:3px 9px 4px!important}.vaste .corps{gap:32px}.recit .boutons .lien{flex:1 1 auto}}
+@media(max-width:760px){.fanion.brume{max-width:46vw;white-space:normal;padding:4px 10px 6px!important}.fanion.brume .jeu{font-size:16px!important}.fanion.brume .num{font-size:12px!important;line-height:1.25}.raconte .fanion.brume .num{display:none}.vaste .corps{gap:32px}.recit .boutons .lien{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.scene::before,.scene::after{transition:none}}

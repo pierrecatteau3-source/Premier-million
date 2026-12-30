@@ -42,7 +42,7 @@ export function settle(facts: Facts, market: Market, meta: Meta, today: string, 
     progress = { ...progress, unlocked: { ...progress.unlocked, ...Object.fromEntries(won.map((id) => [id, today])) } };
     context = build();
   }
-  const earned = points(progress, METALS, context.months.filter((m) => m.net > 0).length);
+  const earned = points(progress, METALS, context.lived.filter((m) => m.net > 0).length);
   const total = Math.max(earned, meta.pointsFloor);
   return {
     facts: progress === facts.progress ? facts : { ...facts, progress },

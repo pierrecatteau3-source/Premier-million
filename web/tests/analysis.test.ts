@@ -45,7 +45,16 @@ describe("analyse", () => {
 describe("quêtes du mois", () => {
   const a = manual({ pillar: "stocks", kind: "fund" });
   const c = manual({ pillar: "crypto", kind: "crypto" });
-  const p = { profile: profile({ monthlySaving: 550 }) };
+  const p = { profile: profile({ monthlySaving: 550, targetsChosen: true }) };
+  it("n'existent pas tant que la répartition n'est pas choisie", () => {
+    const plan = monthPlan({ profile: profile({ monthlySaving: 550 }) }, ledger({ assets: [a], movements: [buy(a, "2026-11-01", 4500)] }));
+    expect(plan).toMatchObject({ chosen: false, quests: [], missing: [0, 0, 0, 0], monthly: [0, 0, 0, 0], balanced: false });
+  });
+  it("comptent ce qui manque sur l'île d'aujourd'hui", () => {
+    const all = { assets: [a, c], movements: [buy(a, "2026-11-01", 4500)] };
+    expect(monthPlan(p, ledger(all)).missing[1]).toBeCloseTo(1500, 6);
+    expect(monthPlan(p, ledger({ ...all, movements: [...all.movements, buy(c, "2026-12-05", 600)] })).missing[1]).toBeCloseTo(900, 6);
+  });
   it("se finissent quand le versement prévu est fait, et ne bougent pas pendant le mois", () => {
     const before = monthPlan(p, ledger({ assets: [a, c], movements: [buy(a, "2026-11-01", 4500)] }));
     expect(before.quests).toEqual([2, 1, 3]);

@@ -20,9 +20,10 @@ const yearOf = (iso: string): number => Number(iso.slice(0, 4));
 export function settingsHead({ facts, view }: ReturnType<typeof useApp>): { big: string; verdict: string; legend: string } {
   const { goal, monthlySaving, birthYear } = facts.profile;
   const { value } = view.context;
-  const months = monthsUntil(goal, value, monthlySaving);
+  const months = monthlySaving > 0 ? monthsUntil(goal, value, monthlySaving) : null;
   const name = goal === 1e6 ? "ton premier million" : goal === 2e6 ? "tes 2 millions" : `tes ${goalName(goal)}`;
   if (value >= goal) return { big: "Sommet", verdict: "Ton objectif est atteint.", legend: "Vise plus haut, ou profite de la vue." };
+  if (months === null && monthlySaving > 0) return { big: "Encore loin", verdict: "À ce rythme, le sommet est hors de vue.", legend: "Verse plus chaque mois, ou vise un peu moins haut." };
   if (months === null) return { big: "À régler", verdict: "Dis-moi combien tu places chaque mois.", legend: "Je te dirai alors quand tu arrives au sommet." };
   const now = yearOf(view.ledger.today);
   const year = now + Math.floor((Number(view.ledger.today.slice(5, 7)) - 1 + months) / 12);

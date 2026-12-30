@@ -2,8 +2,6 @@ import { SECRETS, SUCCES } from './succes.js';
 
 /* ───────── Les objets : un par succès. D'abord les emplacements, puis la liste, puis les formes ───────── */
 const LIEUX = [{ nom: 'Tête' }, { nom: 'Visage' }, { nom: 'Cou' }, { nom: 'Tenue' }, { nom: 'Dos' }, { nom: 'Main' }, { nom: 'Pieds' }, { nom: 'Copain' }, { nom: 'Accueil', ile: 0 }, { nom: 'Patrimoine', ile: 1 }, { nom: 'Analyse', ile: 2 }, { nom: 'Théâtre', ile: 3 }, { nom: 'Réglages', ile: 4 }, { nom: 'Volcan', ile: 5 }], CORPS = 8, RARE = ['Commun', 'Rare', 'Épique', 'Légendaire'];
-/* Les blocs de la collection, et ce qu'ils regroupent */
-const RAYONS = [['Tête', [0]], ['Main', [5]], ['Visage et cou', [1, 2]], ['Tenue et dos', [3, 4]], ['Pieds et copains', [6, 7]], ['Accueil et Patrimoine', [8, 9]], ['Analyse et Théâtre', [10, 11]], ['Réglages et Volcan', [12, 13]]];
 /* succès : [objet, nom court, emplacement, phrase] */
 const DOTS = {
   pas: ['Baskets rouges', 'Baskets', 6], chariot: ['Cerisiers en fleurs', 'Cerisiers', 8, 'Tous les arbres de l\'Accueil fleurissent.'], drapeau: ['Béret', 'Béret', 0], bitcoin: ['Canard', 'Canard', 7, 'Il fait coin. Pas trop.'], maison: ['Petite maison', 'Maison', 8], cochon: ['Cochon tirelire', 'Cochon', 7, 'Il suit Pio partout, le ventre plein.'], euro: ['Bouclier d\'argent', 'Bouclier', 5], carte: ['Nœud papillon', 'Nœud pap', 2], avion: ['Biplan', 'Biplan', 9, 'Il tourne au-dessus de tes ballons.'],
@@ -86,4 +84,4 @@ const MODELES = {
   lune: (A) => ({ copain: {}, parts: [[T0, A.s(0.17, 26, 20), 0x7a5232, [0, 0.21, 0], [0, 0, 0], [1, 1.2, 0.92]], [T0, A.s(0.135, 22, 16), 0xe8cfa0, [0, 0.175, 0.06], [0, 0, 0], [0.95, 1.12, 0.8]], [T0, A.s(0.155, 24, 18), 0x8a6040, [0, 0.4, 0.015], [0, 0, 0], [1.08, 0.86, 0.95]], [L0, A.k(0.024, 0.055, 8), 0xf0a83a, [0, 0.375, 0.17], [2.4, 0, 0]]].concat([-1, 1].flatMap((s) => [[T0, A.s(0.076, 22, 14), 0xf4e2bd, [s * 0.065, 0.41, 0.108], [0, s * 0.35, 0], [1, 1, 0.45]], [L0, A.s(0.046, 18, 12), 0xf6b82e, [s * 0.067, 0.412, 0.136], [0, s * 0.3, 0], [1, 1, 0.45]], [L0, A.s(0.029, 14, 10), 0x120b07, [s * 0.067, 0.412, 0.153], [0, s * 0.3, 0], [1, 1, 0.45]], [F0, A.s(0.008, 8, 6), 0xffffff, [s * 0.067 + 0.012, 0.426, 0.166]], [T0, A.k(0.036, 0.1, 8), 0x5a3a20, [s * 0.11, 0.52, 0.03], [0.1, 0, -s * 0.45]], [T0, A.s(0.11, 18, 14), 0x5a3a20, [s * 0.155, 0.22, -0.01], [-0.12, 0, s * 0.14], [0.32, 1.25, 0.85]], [L0, A.s(0.032, 12, 8), 0xf0a83a, [s * 0.06, 0.016, 0.075], [0, 0, 0], [1, 0.45, 1.3]]]), [[-0.05, 0.22], [0.0, 0.23], [0.05, 0.22], [-0.03, 0.17], [0.03, 0.17], [0, 0.12]].map((q) => [T0, A.s(0.013, 8, 6), 0x9a7040, [q[0], q[1], 0.168 - Math.abs(q[0]) * 0.3], [0, 0, 0], [1.1, 0.7, 0.4]])) }),
 };
 
-export { LIEUX, CORPS, RARE, RAYONS, DOTS, OBJETS, PAR_LIEU, T0, L0, M0, F0, V0, PI, OR, ACIER, BOIS, CUIR, LUNETTES, YEUX, BRETELLES, MODELES };
+export { LIEUX, CORPS, RARE, DOTS, OBJETS, PAR_LIEU, T0, L0, M0, F0, V0, PI, OR, ACIER, BOIS, CUIR, LUNETTES, YEUX, BRETELLES, MODELES };

@@ -1,11 +1,12 @@
 import { useApp } from "@/data/app";
-import { OBJETS, SUCCES, VOLCAN } from "@/engine";
+import { ANALYSE, OBJETS, SUCCES, VOLCAN } from "@/engine";
 import { Boards } from "./Boards";
 import { Dialogs } from "./Dialogs";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
-import { useVerdict } from "./islands/AnalysisIsland";
+import { BackToReal, useVerdict } from "./islands/AnalysisIsland";
 import { FirstStep, homeHead } from "./islands/HomeIsland";
 import { settingsHead } from "./islands/SettingsIsland";
+import { MyThings } from "./islands/TheatreIsland";
 import { wealthHead } from "./islands/WealthIsland";
 import { Journal } from "./Journal";
 import { Bubble, Party, Toast } from "./Overlays";
@@ -32,16 +33,17 @@ function Head() {
   const head =
     island === HOME ? homeHead(app)
     : island === WEALTH ? wealthHead(app)
-    : island === THEATRE ? { big: `${things} sur ${OBJETS.length}`, verdict: "Un succès gagné, un objet gagné.", legend: "Touche un socle, et Pio met l'objet." }
+    : island === THEATRE ? { big: `${things} sur ${OBJETS.length}`, verdict: "Un succès gagné, un objet gagné.", legend: "Touche un socle, et Pio met l'objet. Tous tes objets sont derrière le rideau." }
     : island === SETTINGS ? settingsHead(app)
     : island === VOLCAN ? { big: `${won} sur ${SUCCES.length}`, verdict: "Complète une catégorie, et un œuf arrive dans son nid.", legend: "Touche un nid pour voir ses succès. Et si tu oses, touche le volcan." }
-    : { big: <Total value={game.simulate().left} />, verdict, legend: app.view.context.value > 0 ? (storm ? "Touche encore le nuage noir pour calmer le ciel." : "Touche la grande pancarte, un quartier, ou le nuage noir si tu oses.") : "Chaque placement que tu ajoutes construit un bâtiment dans son quartier." };
+    : { big: <Total value={game.simulate().left} />, verdict, legend: app.view.context.value > 0 ? (storm ? "Un scénario pour voir : actions −30 %, crypto −60 %, immobilier −5 %." : "Touche la grande pancarte, un quartier, ou le nuage noir si tu oses.") : "Chaque placement que tu ajoutes construit un bâtiment dans son quartier." };
   return (
     <div className="titre">
       <h1 tabIndex={-1} ref={game.title as React.RefObject<HTMLHeadingElement>}>{NAMES[island]}</h1>
       <div className="tresor jeu num">{head.big}</div>
       <p className="verdict jeu">{head.verdict}</p>
       <p className="legende-titre">{head.legend}</p>
+      {island === ANALYSE && <BackToReal />}
     </div>
   );
 }
@@ -66,7 +68,7 @@ export function GameScreen() {
             <span className="jeu">Toutes les îles</span>
           </button>
           <Head />
-          {!s.map && !s.traveling && !s.story && s.island === HOME && !s.spot && <FirstStep />}
+          {!s.map && !s.traveling && !s.story && !s.spot && (s.island === HOME ? <FirstStep /> : s.island === THEATRE ? <MyThings /> : null)}
           {!s.story && <Panel />}
           <button type="button" className="entiere jeu sombre" onClick={() => game.wholeIsland()}>Voir l'île entière</button>
           <Story />

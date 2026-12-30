@@ -67,6 +67,8 @@ export interface Balance {
   balanced: boolean;
 }
 
+export const isBalanced = (values: PerPillar, targets: PerPillar): boolean => sum(values) > 0 && weights(values).every((w, i) => Math.abs(w * 100 - targets[i]!) <= TOLERANCE);
+
 /** Découpe une somme en montants ronds, à 5 € près, sans qu'il manque un euro au total. */
 function shareOut(amount: number, ratio: number[]): PerPillar {
   const exact = ratio.map((r) => (amount * r) / 5);
@@ -82,7 +84,6 @@ function shareOut(amount: number, ratio: number[]): PerPillar {
 }
 
 export function balance(values: PerPillar, targets: PerPillar, monthlySaving: number): Balance {
-  const total = sum(values);
   const full = Math.max(0, ...values.map((v, i) => (targets[i]! > 0 ? v / (targets[i]! / 100) : 0)));
   const missing = values.map((v, i) => Math.max(0, (full * targets[i]!) / 100 - v)) as PerPillar;
   const need = sum(missing);
@@ -92,7 +93,7 @@ export function balance(values: PerPillar, targets: PerPillar, monthlySaving: nu
     missing,
     total: need,
     monthly: shareOut(monthlySaving, ratio),
-    balanced: total > 0 && weights(values).every((w, i) => Math.abs(w * 100 - targets[i]!) <= TOLERANCE),
+    balanced: isBalanced(values, targets),
   };
 }
 

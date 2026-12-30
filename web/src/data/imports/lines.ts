@@ -104,6 +104,17 @@ export function sameAsset(assets: Asset[], instrument: string): Asset | undefine
 export const missingBuys = (lines: Line[], before: Movement[] = []): string | null =>
   firstOversold([...before, ...lines.map((l): Movement => ({ id: l.id, assetId: "", type: l.type, date: l.date, quantity: l.quantity, amount: l.amount, fees: l.fees }))], []);
 
+/** Plusieurs fichiers d'un même courtier n'en font qu'un. Une opération présente dans deux exports ne compte qu'une fois. */
+export function mergeFiles(files: Pick<Parsed, "source" | "lines">[]): { source: string; lines: Line[] }[] {
+  const all = new Map<string, Map<string, Line>>();
+  for (const { source, lines } of files) {
+    const known = all.get(source) ?? new Map<string, Line>();
+    for (const l of lines) if (!known.has(l.id)) known.set(l.id, l);
+    all.set(source, known);
+  }
+  return [...all].map(([source, lines]) => ({ source, lines: [...lines.values()] }));
+}
+
 /** Range les placements choisis. Une opération déjà connue n'est jamais comptée deux fois. */
 export function addPlacements(facts: Facts, source: string, chosen: { placement: Placement; found: Found }[], today: string, newId: () => string): { facts: Facts; added: number; known: number } {
   const seen = new Set(facts.movements.map((m) => m.externalId).filter(Boolean));

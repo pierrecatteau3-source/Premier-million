@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
+import { useState } from "react";
 import { useApp } from "@/data/app";
-import { CORPS, OBJETS, LIEUX, PAR_LIEU, RAYONS, type Thing } from "@/engine";
+import { CORPS, OBJETS, LIEUX, PAR_LIEU, type Thing } from "@/engine";
 import { game, useGame } from "../game";
 import { Choices } from "../parts/Choices";
 import { ThingImage } from "../parts/ThingImage";
@@ -12,7 +12,7 @@ const useOwned = (): ((o: Thing) => boolean) => {
   return (o) => o.id in unlocked;
 };
 
-function ThingButton({ o, named = false }: { o: Thing; named?: boolean }) {
+function ThingButton({ o }: { o: Thing }) {
   const { facts } = useApp();
   const { thing, trying } = useGame();
   const t = thingState(o.n, facts, trying);
@@ -20,7 +20,6 @@ function ThingButton({ o, named = false }: { o: Thing; named?: boolean }) {
   return (
     <button type="button" className={`case${on ? " vise" : ""}${t.owned && t.worn ? " mis" : ""}${t.owned ? " a" : ""}`} aria-pressed={on} aria-label={`${t.secret ? "Objet secret" : o.nom}, ${t.state.toLowerCase()}`} onClick={() => game.tryOn(o.n)}>
       <ThingImage n={o.n} look={t.look} />
-      {named && <span className="nom">{t.name}</span>}
     </button>
   );
 }
@@ -62,29 +61,63 @@ export function Wardrobe() {
   );
 }
 
-/** Derrière le rideau : toute la collection. */
-export function TheatreDetails() {
+/** Un objet dans sa colonne. Gagné, il se met ou se retire d'un geste. Choisi, il s'ouvre dessous. */
+function ThingRow({ o }: { o: Thing }) {
   const { facts } = useApp();
-  const { thing } = useGame();
-  const owned = useOwned();
-  const found = "boussole" in facts.progress.marks;
-  const o = OBJETS[thing]!;
-  const secret = thingState(thing, facts, -1).secret;
+  const { thing, trying } = useGame();
+  const t = thingState(o.n, facts, trying);
+  const on = thing === o.n;
   return (
-    <section>
-      <p className="doux" style={{ marginBottom: 28 }}>{OBJETS.filter(owned).length} objets gagnés sur {OBJETS.length}. Touche un objet pour le mettre ou le poser.</p>
-      <div className="murs">
-        {RAYONS.map(([name, places]) => {
-          const list = places.flatMap((p) => PAR_LIEU[p]!);
-          return (
-            <article key={name} className="panneau mur">
-              <div className="entete"><h3 className="jeu t26">{found ? name : name.replace("Volcan", "???")}</h3><span className="jeu num t26 jaune serre">{list.filter(owned).length} sur {list.length}</span></div>
-              <div className="grille objets" style={{ "--v": "84px" } as CSSProperties}>{list.map((x) => <ThingButton key={x.n} o={x} named />)}</div>
-              {places.includes(o.lieu) && <div className="cartel"><p className="gras" style={{ lineHeight: 1.35 }}>{secret ? "Objet secret" : o.nom} <span style={{ color: RARITY[o.rare] }}>({o.rare})</span></p><ThingCard n={thing} wide /></div>}
-            </article>
-          );
-        })}
-      </div>
-    </section>
+    <li className={on ? "ouvert" : ""}>
+      <button type="button" className="rangee" aria-pressed={on} onClick={() => game.tryOn(o.n)}>
+        <ThingImage n={o.n} size={46} look={t.look} />
+        <span className="nom">{t.secret ? "Objet secret" : o.nom}</span>
+        <span className={`etat${t.owned ? (t.worn ? " mis" : " a") : ""}`}>{t.state}</span>
+      </button>
+      {on && <div className="detail"><p className="gras" style={{ fontSize: 14, color: RARITY[o.rare] }}>{o.rare}</p><ThingCard n={o.n} board /></div>}
+    </li>
   );
+}
+
+/** Une colonne : tous les objets d'un même emplacement, les gagnés d'abord. */
+function Column({ place, all }: { place: number; all: boolean }) {
+  const found = "boussole" in useApp().facts.progress.marks;
+  const owned = useOwned();
+  const list = PAR_LIEU[place]!;
+  const won = list.filter(owned);
+  const shown = all ? [...won, ...list.filter((o) => !owned(o))] : won;
+  return (
+    <article className="panneau emplacement">
+      <div className="entete"><h4 className="jeu t21">{placeName(place, found)}</h4><span className="jeu num jaune serre" style={{ fontSize: 17 }}>{won.length} sur {list.length}</span></div>
+      {shown.length > 0 ? <ul>{shown.map((o) => <ThingRow key={o.n} o={o} />)}</ul> : <p className="petit" style={{ marginTop: 8 }}>Rien pour l'instant.</p>}
+    </article>
+  );
+}
+
+/** Derrière le rideau : tous les objets, une colonne par emplacement. */
+export function TheatreDetails() {
+  const owned = useOwned();
+  const [all, setAll] = useState(0);
+  const won = OBJETS.filter(owned).length;
+  const places = LIEUX.map((_, i) => i);
+  return (
+    <>
+      <section>
+        <p className="doux" style={{ marginBottom: 16 }}>{won ? `Tu as ${won} ${won > 1 ? "objets" : "objet"} sur ${OBJETS.length}. Touche un objet gagné pour le mettre ou le retirer.` : "Pas encore d'objet. Chaque succès en donne un."}</p>
+        <Choices label="Objets affichés" options={[{ value: 0, name: `Mes objets (${won})` }, { value: 1, name: `Toute la collection (${OBJETS.length})` }]} value={all} onChange={setAll} />
+      </section>
+      {[{ name: "Ce que porte Pio", list: places.filter((i) => i < CORPS) }, { name: "Les décors des îles", list: places.filter((i) => i >= CORPS) }].map((g) => (
+        <section key={g.name}>
+          <h3 className="jeu t28" style={{ marginBottom: 18 }}>{g.name}</h3>
+          <div className="emplacements">{g.list.map((i) => <Column key={i} place={i} all={all === 1} />)}</div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Le chemin le plus court vers ses objets, toujours visible au théâtre. */
+export function MyThings() {
+  const won = OBJETS.filter(useOwned()).length;
+  return <div className="bas"><button type="button" className="or lien premier" onClick={() => game.openSpot("rideau")}>Mes objets ({won})</button></div>;
 }

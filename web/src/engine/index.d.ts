@@ -34,7 +34,6 @@ export const AMARRES: [number, number][];
 export const OBJETS: Thing[];
 export const PAR_LIEU: Thing[][];
 export const LIEUX: { nom: string; ile?: number }[];
-export const RAYONS: [string, number[]][];
 /** Nombre d'emplacements sur Pio */
 export const CORPS: number;
 /** L'appareil demande moins de mouvements */
@@ -66,6 +65,8 @@ export class Ile {
   /** L'élément choisi sur chaque île */
   choixI: number[];
   regler(values: number[], total: number, storm: boolean, before: number[] | null, helmet: boolean, future: number): void;
+  /** Les parts réelles des quatre piliers, de 0 à 1, peintes sur la pancarte de l'île Analyse */
+  afficher(shares: number[]): void;
   montrer(steps: { passee: boolean; part: number }, balloons: { p: number; taille: number; gain: number }[]): void;
   habiller(worn: boolean[], owned: boolean[], shelf: number[], trying: number): void;
   eclore(nests: number[]): void;

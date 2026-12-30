@@ -1,7 +1,7 @@
 import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
-import { climb, project, STORM_DROP, sum } from "@/domain/analysis";
+import { climb, isBalanced, project, STORM_DROP, sum, weights } from "@/domain/analysis";
 import { plural } from "@/domain/format";
 import { isGated, isOpen, nextIsland, openKey, unlockHint, visitKey } from "@/domain/unlocks";
 import { PILLARS, type Asset, type Movement, type PerPillar } from "@/domain/types";
@@ -14,7 +14,9 @@ export type DialogState =
   | { type: "asset"; asset?: Asset }
   | { type: "movement"; assetId: string; kind: Movement["type"]; movement?: Movement }
   | { type: "estimate"; assetId: string }
-  | { type: "profile" | "import" | "holdings" | "file" | "bitpanda" | "restore" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" };
+  /** `back` : ouvert depuis « Ajoute ce que tu as déjà », on y revient en fermant */
+  | { type: "holdings" | "file" | "bitpanda" | "restore"; back?: boolean }
+  | { type: "profile" | "import" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" };
 
 /** Les grands panneaux, ouverts par un objet de l'île. */
 export type Board = "friends" | "history" | "analysis" | "collection" | "data" | "trophies";
@@ -73,6 +75,8 @@ export interface UiState {
 }
 
 export interface Simulation {
+  /** Un essai est en cours : quêtes, voyage dans le temps ou tempête. Sinon, ce sont les vrais chiffres */
+  trying: boolean;
   before: PerPillar;
   after: PerPillar;
   total: number;
@@ -81,6 +85,9 @@ export interface Simulation {
   years: number;
   balanced: boolean;
 }
+
+/** Rien d'essayé : l'île montre les vrais chiffres. */
+const REAL: Pick<UiState, "storm" | "time" | "trials"> = { storm: false, time: 0, trials: [false, false, false, false] };
 
 type Ref<T extends HTMLElement = HTMLElement> = { current: T | null };
 const ref = <T extends HTMLElement = HTMLElement>(): Ref<T> => ({ current: null });
@@ -117,14 +124,14 @@ class Game extends Store<UiState> {
 
   constructor() {
     super({
-      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: 1, pillar: 0, time: 0, storm: false, trials: [false, false, false, false],
+      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: 1, pillar: 0, ...REAL,
       thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, bubble: "", book: false, dialog: null,
     });
   }
 
   /* ── Vie de l'île ── */
   mount(): void {
-    this.set({ waiting: true, map: false, traveling: false, island: HOME, spot: "", board: null, story: null, film: false, storm: false, time: 0, trying: -1, book: false });
+    this.set({ waiting: true, map: false, traveling: false, island: HOME, spot: "", board: null, story: null, film: false, ...REAL, trying: -1, book: false });
     this.veiled = this.introDue = false;
     this.fresh = -1;
     this.calmUntil = 0;
@@ -212,7 +219,9 @@ class Game extends Store<UiState> {
     this.sent = message;
     this.engine.voiler(closed, smoke, !this.veiled);
     this.veiled = true;
-    PILIERS.forEach((p, i) => { p.cible = Math.max(1, facts.profile.targets[i]!); });
+    /* L'anneau d'un quartier se remplit jusqu'à sa cible. Sans répartition choisie, il montre sa part de l'île */
+    PILIERS.forEach((p, i) => { p.cible = view.plan.chosen ? Math.max(1, facts.profile.targets[i]!) : 100; });
+    this.engine.afficher(weights(view.context.pillars));
     /* Les bâtiments sont dessinés pour environ 45 000 € : on ramène chaque île à une taille voisine, plus petite au début, plus grande ensuite */
     const size = sim.total > 0 ? (45_557 * Math.max(0.55, Math.min(1.5, (sim.total / 45_557) ** 0.2))) / sim.total : 0;
     const scale = (values: PerPillar): number[] => values.map((v) => v * size);
@@ -249,7 +258,7 @@ class Game extends Store<UiState> {
     clearTimeout(this.timers.route);
     clearTimeout(this.timers.board);
     this.leave();
-    this.set({ map: true, spot: "", traveling: false, storm: false, trying: -1, book: false });
+    this.set({ map: true, spot: "", traveling: false, ...REAL, trying: -1, book: false });
     this.focus(this.sign, e);
     this.engine?.aller(-1);
   }
@@ -270,7 +279,7 @@ class Game extends Store<UiState> {
     if (!s.map) this.leave();
     const first = isGated(island) && !(visitKey(island) in app.state.facts.progress.marks);
     if (island === this.fresh) this.calmUntil = Date.now() + 25_000;
-    const next = { map: false, book: false, spot: "", island, storm: false, trying: s.trying >= 0 && OBJETS[s.trying]!.ile === island ? s.trying : -1, time: island === ANALYSE ? s.time : 0 };
+    const next = { map: false, book: false, spot: "", island, ...REAL, trying: s.trying >= 0 && OBJETS[s.trying]!.ile === island ? s.trying : -1 };
     if (island === VOLCAN && !this.foundVolcano) {
       /* Il ne se montre qu'une fois comme ça */
       this.engine?.montrerCible("");
@@ -335,7 +344,7 @@ class Game extends Store<UiState> {
     const i = /^\d+$/.test(spot) ? Number(spot) : -1;
     if (s.island === VOLCAN && i >= FAMILLES.length) {
       this.engine?.eruption(1.25);
-      if (++this.eruptions >= 5) this.mark("volcan");
+      if (++this.eruptions >= 10) this.mark("volcan");
       return;
     }
     if (s.island === THEATRE && i >= 0) {
@@ -363,6 +372,7 @@ class Game extends Store<UiState> {
     this.engine?.approcher(this.focusOf(island, spot, i));
     if (island === SETTINGS && i === 3) return this.openBook();
     const board = BOARDS[`${island}:${spot}`];
+    if (board === "analysis") this.backToReal();
     const open = board ? () => this.set({ board }) : island === WEALTH && spot === "gonfler" ? () => this.open({ type: "asset" }) : null;
     if (!open) return;
     /* On voit d'abord la caméra s'approcher */
@@ -388,6 +398,7 @@ class Game extends Store<UiState> {
   }
 
   openBoard(board: Board): void {
+    if (board === "analysis") this.backToReal();
     this.set({ board });
   }
   closeBoard(): void {
@@ -476,7 +487,7 @@ class Game extends Store<UiState> {
       this.introDue = false;
       return this.tell(Object.keys(app.state.facts.progress.unlocked).length ? "back" : "hello");
     }
-    const idle = !s.spot && !s.storm && s.trying < 0 && s.toast < 0 && !s.party;
+    const idle = !s.spot && !this.simulate().trying && s.trying < 0 && s.toast < 0 && !s.party;
     const next = nextIsland(app.state.view.context);
     if (next !== null && idle) {
       const wait = this.calmUntil - Date.now();
@@ -499,8 +510,13 @@ class Game extends Store<UiState> {
     const before = grown.map((v) => (base > 0 ? (v / base) * total : 0)) as PerPillar;
     const after = before.map((v, i) => (storm ? v * (1 - STORM_DROP[i]!) : v)) as PerPillar;
     const left = sum(after);
-    const { quests } = plan;
-    return { before, after, total, left, share: after.map((v) => (left > 0 ? v / left : 0)) as PerPillar, years, balanced: base > 0 && (quests.length ? quests.every((i) => trials[i]) : plan.balanced) };
+    return { trying: storm || years > 0 || trials.some(Boolean), before, after, total, left, share: weights(after), years, balanced: plan.chosen && isBalanced(after, app.state.facts.profile.targets) };
+  }
+
+  /** Fin des essais : l'île reprend ses vrais chiffres. */
+  backToReal(): void {
+    if (!this.simulate().trying) return;
+    this.set({ ...REAL, spot: this.state.spot === "nuage" ? "" : this.state.spot });
   }
 
   choosePillar(i: number): void {
@@ -514,8 +530,7 @@ class Game extends Store<UiState> {
     this.set({ trials, time: 0, storm: false });
     this.engine?.approcher(null);
     this.choosePillar(i);
-    const { quests } = app.state.view.plan;
-    if (trials[i] && quests.every((q) => trials[q])) {
+    if (trials[i] && this.simulate().balanced) {
       if (!calme()) this.engine?.gerbe();
       this.celebrateWith("Voilà l'île droite", "Reste à verser pour de vrai", 3200);
     }
@@ -528,11 +543,11 @@ class Game extends Store<UiState> {
     this.engine?.approcher(null);
     if (!storm) return;
     this.mark("orage");
-    if (++this.storms >= 3) this.mark("eclair");
+    if (++this.storms >= 10) this.mark("eclair");
   }
 
   travel(time: number): void {
-    if (YEARS[time] === 10) this.mark("fusee");
+    if (YEARS[time] === 20) this.mark("fusee");
     this.set({ time, storm: false });
   }
 
@@ -640,7 +655,10 @@ class Game extends Store<UiState> {
   open(dialog: DialogState): void {
     this.set({ dialog });
   }
-  closeDialog(): void {
+  /** `all` : ne pas revenir à la fenêtre d'avant. */
+  closeDialog(all = false): void {
+    const { dialog } = this.state;
+    if (!all && dialog && "back" in dialog && dialog.back) return this.open({ type: "import" });
     this.set({ dialog: null });
     if (this.state.spot === "gonfler") this.closeSpot();
   }

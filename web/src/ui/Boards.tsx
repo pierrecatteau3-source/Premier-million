@@ -13,16 +13,16 @@ import { Dialog } from "./parts/Dialog";
 const PROJECTIONS = "Les projections supposent 5 % d'épargne en plus chaque année et 8 % de rendement par an, sans garantie.";
 
 /** D'où sortent les chiffres, et ce qu'ils ne sont pas. */
-function Note({ storm = false }: { storm?: boolean }) {
+function Note() {
   const { emergencyFund } = useApp().facts.profile;
-  return <p style={{ fontSize: 14, color: "#b9a27f", maxWidth: "90ch" }}>{storm ? "La tempête est un scénario fictif : actions −30 %, crypto −60 %, immobilier −5 %. " : ""}{PROJECTIONS}{emergencyFund > 0 ? ` Tes ${eur(emergencyFund)} de côté sont comptés à part.` : ""} Ce ne sont pas des conseils d'investissement.</p>;
+  return <p style={{ fontSize: 14, color: "#b9a27f", maxWidth: "90ch" }}>{PROJECTIONS}{emergencyFund > 0 ? ` Tes ${eur(emergencyFund)} de côté sont comptés à part.` : ""} Ce ne sont pas des conseils d'investissement.</p>;
 }
 
 const BOARDS: Record<Board, { title: string; content: () => ReactNode }> = {
   friends: { title: "Autour du feu", content: () => <Groups /> },
   history: { title: "Ton historique", content: () => <WealthDetails /> },
-  analysis: { title: "La grande analyse", content: () => <><RiskCard /><AnalysisDetails /><Note storm /></> },
-  collection: { title: "La collection", content: () => <TheatreDetails /> },
+  analysis: { title: "La grande analyse", content: () => <><RiskCard /><AnalysisDetails /><Note /></> },
+  collection: { title: "Mes objets", content: () => <TheatreDetails /> },
   data: { title: "Le coffre", content: () => <SettingsDetails /> },
   trophies: { title: "Le mur des trophées", content: () => <VolcanoDetails /> },
 };

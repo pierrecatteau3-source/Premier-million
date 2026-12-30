@@ -24,24 +24,29 @@ function useAdvice(): Record<Topic, string> {
   const { value, pillars } = context;
   const sim = game.simulate();
   if (!(value > 0)) return { island: nothingYet, month: nothingYet, risk: nothingYet, goal: nothingYet };
-  const over = pillars.map((v, i) => (v / value) * 100 - profile.targets[i]!);
+  /* Le pilier qui dépasse le plus sa cible, ou simplement le plus lourd si tu n'as rien choisi */
+  const over = pillars.map((v, i) => (v / value) * 100 - (plan.chosen ? profile.targets[i]! : 0));
   const worst = over.indexOf(Math.max(...over));
+  const heavy = `${Math.round((pillars[worst]! / value) * 100)} % du trésor repose sur ${onPillar[worst]}`;
   const loss = pillars.reduce((s, v, i) => s + v * STORM_DROP[i]!, 0);
-  const months = monthsUntil(profile.goal, value, profile.monthlySaving);
+  const months = profile.monthlySaving > 0 ? monthsUntil(profile.goal, value, profile.monthlySaving) : null;
   const when = whenReached(months, profile.birthYear, view.ledger.today).toLowerCase();
   const fund = profile.emergencyFund;
   return {
     island: storm
-      ? `Ça secoue, chef ! La tempête emporte ${eur(sim.total - sim.left)} d'un coup. ${fund > 0 ? `Mais tes ${eur(fund)} de côté n'ont pas bougé. C'est pour ce genre de jour qu'on les garde.` : "Et tu n'as rien de côté. On devrait remplir un matelas avant la prochaine."}`
+      ? `Ça secoue, chef ! La tempête emporte ${eur(sim.total - sim.left)} d'un coup. ${fund > 0 ? `Mais tes ${eur(fund)} de côté n'ont pas bougé. C'est pour ce genre de jour qu'on les garde.` : "De l'argent de côté encaisserait le choc. Si tu en as, note-le sur l'île Réglages."}`
       : plan.balanced
         ? `Bravo chef ! Quatre piliers à leur cible, et ${context.riskScore} de risque sur 100. Je n'ai plus qu'à regarder passer les ballons.`
-        : `Salut chef ! Ton île a ${context.riskScore} de risque sur 100. ${over[worst]! >= 5 ? `${Math.round((pillars[worst]! / value) * 100)} % du trésor repose sur ${onPillar[worst]}, alors que tu visais ${profile.targets[worst]} %. Si ce pilier tremble, tout tremble.` : "Tu n'es pas loin de tes cibles : deux ou trois versements bien placés, et elle est droite."}`,
+        : `Salut chef ! Ton île a ${context.riskScore} de risque sur 100. ${!plan.chosen ? `${heavy}. Dis-moi la répartition que tu vises, et je te dirai quoi renforcer.` : over[worst]! >= 5 ? `${heavy}, alors que tu visais ${profile.targets[worst]} %. Si ce pilier tremble, tout tremble.` : "Tu n'es pas loin de tes cibles : deux ou trois versements bien placés, et elle est droite."}`,
     month: profile.monthlySaving <= 0
       ? "Dis-moi combien tu mets de côté chaque mois, au moulin de l'île Réglages, et je te prépare un plan."
+      : !plan.chosen ? `Tu prévois ${eur(profile.monthlySaving)} par mois. Choisis la part que tu vises pour chaque pilier, et je te dirai où les mettre.`
       : `Sur tes ${eur(profile.monthlySaving)} de ce mois-ci : ${planSentence(plan)}. ${plan.total > 0 ? `À ce rythme, l'île est droite dans ${duration(plan.total / profile.monthlySaving)}, sans rien vendre.` : "L'île est droite, on suit tes cibles."}`,
     risk: `Une grosse tempête te coûterait ${eur(loss)}, soit ${Math.round((loss / value) * 100)} % de l'île. Touche le nuage noir au-dessus de l'île, tu vas voir.`,
     goal: value >= profile.goal
       ? `${goalTitle(profile.goal)} ? C'est fait, chef. Le champagne est ouvert.`
+      : profile.monthlySaving <= 0
+        ? `${goalTitle(profile.goal)} ? Il reste ${eur(profile.goal - value)}. Dis-moi combien tu mets de côté chaque mois, et je calcule quand on y arrive.`
       : months === null
         ? `${goalTitle(profile.goal)} ? Pas à ce rythme. Augmente un peu ton épargne du mois, et je refais le calcul.`
         : `${goalTitle(profile.goal)} ? ${when[0]!.toUpperCase()}${when.slice(1)}, si tu gardes le rythme. Dans 10 ans, l'île pèserait ${eur(Math.round(project(sum(pillars), profile.monthlySaving, 10) / 1000) * 1000)}. Je prépare le champagne, mais je le laisse au frais.`,
@@ -109,7 +114,7 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
         more: view.context.value > 0 ? <Quests /> : undefined,
       };
     case THEATRE:
-      return { speech: "Choisis ce que je te montre sur les socles. Touche un objet gagné, et je le garde.", items: <Item name="Derrière le rideau" text="Toute la collection" onClick={see("rideau")} />, more: <Wardrobe /> };
+      return { speech: "Choisis ce que je te montre sur les socles. Touche un objet gagné, et je le garde.", items: <Item gold name="Mes objets" onClick={see("rideau")} />, more: <Wardrobe /> };
     case SETTINGS:
       return {
         speech: "Ici, tout se règle à la main. Le moulin, c'est ton épargne. Le télescope, ton objectif.",

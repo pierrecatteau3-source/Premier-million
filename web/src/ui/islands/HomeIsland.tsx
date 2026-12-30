@@ -30,8 +30,9 @@ export function FlagCard() {
   const way = climb(value, profile.goal);
   const next = way.next ?? profile.goal;
   const reach = (target: number): string => {
+    if (profile.monthlySaving <= 0) return "Note ton épargne du mois sur l'île Réglages, et je te dirai quand.";
     const m = monthsUntil(target, value, profile.monthlySaving);
-    return m === null ? "À ce rythme, tu n'y arrives pas encore : règle ton épargne du mois." : `À ton rythme, tu y es ${whenReached(m, profile.birthYear, view.ledger.today).toLowerCase()}.`;
+    return m === null ? "À ce rythme, tu n'y arrives pas encore." : `À ton rythme, tu y es ${whenReached(m, profile.birthYear, view.ledger.today).toLowerCase()}.`;
   };
   const summit = { title: "Le sommet", name: goalName(profile.goal), part: value / profile.goal, text: value >= profile.goal ? "Atteint. Tu peux viser plus haut, au télescope de l'île Réglages." : `Tu as fait ${num((value / profile.goal) * 100, 1)} % du chemin. ${reach(profile.goal)}` };
   const step =
@@ -98,11 +99,12 @@ export function homeSpeech({ facts, view }: ReturnType<typeof useApp>): string {
   const { value, streak } = view.context;
   const month = monthName(view.ledger.today);
   const way = climb(value, facts.profile.goal);
-  const months = way.next === null ? null : monthsUntil(way.next, value, facts.profile.monthlySaving);
+  const months = way.next === null || facts.profile.monthlySaving <= 0 ? null : monthsUntil(way.next, value, facts.profile.monthlySaving);
   if (!facts.assets.length) return "Salut chef ! L'île est toute neuve. Ajoute un premier placement, et je me mets au travail.";
   if (!facts.movements.length) return "Salut chef ! Il me manque ton premier achat pour commencer à bâtir.";
   if (streak.thisMonthDone) return `Salut chef ! ${month[0]!.toUpperCase()}${month.slice(1)} est rempli. ${way.next === null ? `${goalTitle(facts.profile.goal)} : c'est fait. On trinque ?` : months === null ? "Continue comme ça." : `Au rythme actuel, le prochain drapeau est à ${duration(months)}. J'ai déjà monté la tente.`}`;
-  return facts.profile.monthlySaving > 0 ? `Salut chef ! Rien de versé en ${month}. Mon idée : ${planSentence(view.plan)}.` : `Salut chef ! Rien de versé en ${month}. Dis-moi combien tu mets de côté chaque mois, et je te fais un plan.`;
+  if (facts.profile.monthlySaving > 0) return `Salut chef ! Rien de versé en ${month}. ${view.plan.chosen ? `Mon idée : ${planSentence(view.plan)}.` : `Tu avais prévu ${eur(facts.profile.monthlySaving)}.`}`;
+  return `Salut chef ! Rien de versé en ${month}. Dis-moi combien tu mets de côté chaque mois, et je te fais un plan.`;
 }
 
 /** Tant qu'il n'y a rien, le seul bouton qui compte est toujours là. */
