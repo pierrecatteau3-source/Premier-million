@@ -73,7 +73,7 @@ export function Evolution({ ledger, title, color = GOLD, asset }: { ledger: Ledg
             {quoted?.marks.some((m) => m.type === "buy") && <span><i className="marque-ordre" />Achat</span>}
             {quoted?.marks.some((m) => m.type === "sell") && <span><i className="marque-ordre vente" />Vente</span>}
           </div>
-          <div style={{ opacity: hourly && loadingRecent ? 0.5 : 1 }}>
+          <div className="trace" style={{ opacity: hourly && loadingRecent ? 0.5 : 1 }}>
             <Chart points={shown.points} hourly={hourly} label={`${headline.text} : ${headline.big}, ${headline.side}`} names={names} format={format} gains={!quoted} marks={quoted?.marks ?? NO_MARKS} color={color} />
           </div>
           <dl className="reperes">

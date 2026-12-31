@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useId, useMemo, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { longDate } from "@/domain/dates";
 import type { Point } from "@/domain/evolution";
 import { signed } from "@/domain/format";
@@ -19,6 +19,9 @@ type Props = {
 };
 
 export const GOLD = "#f2c75c";
+
+/** La place d'un montant, en largeurs de chiffre. Les espaces et la virgule en prennent la moitié. */
+const widthOf = (label: string): number => [...label].reduce((sum, c) => sum + (/[\s,]/.test(c) ? 0.5 : 1), 0);
 
 /** Une courbe et son repère. Entre les deux, vert quand tu gagnes, rouge quand tu perds. Le doigt, la souris ou les flèches lisent un point. */
 export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD }: Props) {
@@ -53,7 +56,7 @@ export function Chart({ points, hourly, label, names, format, gains = false, mar
   const left = point ? x(point.at) / 10 : 0;
   const when = (p: Point): string => (hourly ? dayAndHour(p.at) : longDate(p.date));
   return (
-    <div className="graphe" tabIndex={0} role="slider" aria-label={label} aria-valuemin={0} aria-valuemax={n} aria-valuenow={at ?? n} aria-valuetext={`${when(point ?? points[n]!)} : ${format((point ?? points[n]!).value)}`} onPointerMove={read} onPointerDown={read} onPointerLeave={() => setAt(null)} onKeyDown={move} onBlur={() => setAt(null)}>
+    <div className="graphe" style={{ "--col": `${Math.max(...drawn.grads.map((g) => widthOf(g.label)))}ch` } as CSSProperties} tabIndex={0} role="slider" aria-label={label} aria-valuemin={0} aria-valuemax={n} aria-valuenow={at ?? n} aria-valuetext={`${when(point ?? points[n]!)} : ${format((point ?? points[n]!).value)}`} onPointerMove={read} onPointerDown={read} onPointerLeave={() => setAt(null)} onKeyDown={move} onBlur={() => setAt(null)}>
       <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <clipPath id={`${id}-haut`}><path d={`${drawn.base}L1000 -20L0 -20Z`} /></clipPath>
