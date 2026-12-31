@@ -15,8 +15,6 @@ export const YEARS = [0, 1, 5, 10, 20];
 /** Les grands panneaux, ouverts par un objet de l'île. */
 export type Board = "friends" | "history" | "portfolio" | "analysis" | "collection" | "trophies";
 
-/** Les objets de chaque île, en plus de Pio et des repères numérotés. */
-export const PLACES: Record<number, string[]> = { 0: ["maison", "camp"], 1: ["coffre", "gonfler", "tableau"], 2: ["pancarte", "machine"], 3: ["rideau"], 4: ["coffre"], 5: [] };
 /** Ces objets ouvrent un grand panneau. */
 const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "1:tableau": "portfolio", "2:pancarte": "analysis", "3:rideau": "collection" };
 /** Ceux-là mènent à un autre écran. */
@@ -305,7 +303,6 @@ class Game extends Store<UiState> {
     const arrived = (): void => {
       this.set({ traveling: false });
       if (then) this.openSpot(then);
-      else if (first && this.state.story < 0) this.engine?.visiter(this.targets());
       if (first) this.mark(visitKey(island));
     };
     if (quick) arrived();
@@ -337,14 +334,6 @@ class Game extends Store<UiState> {
   }
 
   /* ── Toucher l'île ── */
-  /** Tout ce qui se touche sur l'île affichée. */
-  targets(): string[] {
-    const { island } = this.state;
-    const { holdings } = app.state.view.context;
-    const count = [2, Math.min(holdings.length, AMARRES.length), PILIERS.length, CORPS, 4, FAMILLES.length + 1][island]!;
-    return [...Array.from({ length: count }, (_, i) => String(i)), ...PLACES[island]!, "pio"];
-  }
-
   /** Un objet touché : la caméra s'approche et sa fiche s'ouvre. Touché encore : on revient. */
   touch(spot: string): void {
     const s = this.state;
@@ -423,13 +412,12 @@ class Game extends Store<UiState> {
     if (this.state.spot === "3") this.closeSpot();
   }
 
-  /** Un toucher dans le vide : la fiche se ferme. S'il n'y en a pas, tout ce qui se touche brille un instant. */
+  /** Un toucher dans le vide : la fiche se ferme, la caméra revient. */
   private touchNothing(): void {
     const { story, spot, traveling, film, map } = this.state;
     if (story >= 0 || traveling || film || map) return;
     if (spot) return this.closeSpot();
     this.engine?.approcher(null);
-    this.engine?.visiter(this.targets());
   }
 
   private escape = (e: KeyboardEvent): void => {

@@ -49,7 +49,7 @@ import on revient à cette liste, qui montre ce qui est déjà là, jusqu'à « 
 
 **On touche l'île, pas des boutons.** Les panneaux de droite sont cachés. Un objet touchable brille sous le curseur. Le
 toucher rapproche la caméra et ouvre sa fiche, le toucher encore (ou Échap, ou le vide) referme. Toucher Pio ouvre le menu
-de l'île. Toucher le vide fait briller tout ce qui se touche.
+de l'île. Rien ne clignote tout seul : les objets ne brillent plus à tour de rôle, ni à l'arrivée ni dans le vide (31/12/2026).
 
 | Île | Objets |
 |---|---|

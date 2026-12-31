@@ -54,8 +54,6 @@ Object.assign(Ile.prototype, {
   montrerCible(nom) {
     if (nom === this.vu) return; const a = this.auraVue; if (a) a.visible = false; this.vu = nom; const c = nom ? this.cible(this.actif, nom) : null; this.auraVue = c && c.aura; if (this.auraVue) this.auraVue.visible = true; this.cVue = c; if (this.lieu >= 0) this.vue.style.cursor = c ? 'pointer' : ''; if (this.fixe) this.lancer();
   },
-  /* Fait briller plusieurs cibles l'une après l'autre, sans leur nom : voilà ce qui se touche */
-  visiter(noms) { this.visite = this.fixe ? null : { l: noms, t: 0 }; },
   /* La caméra s'approche d'une cible et la suit. Sans nom, elle revient */
   approcher(nom, serre) {
     const c = nom ? this.cible(this.actif, nom) : null; if (!c) { this.suivie = null; this.dezoomer(); return; }
@@ -69,15 +67,14 @@ Object.assign(Ile.prototype, {
   ranger() {
     const M = this.voix || (this.voix = new WeakMap()), k = this.fixe ? 1 : 0.24;
     this.noms.forEach((n) => {
-      const s = n.el.style, vise = n.c === this.vu && !this.visite && !n.el.classList.contains('choisi') ? n.o : 0, a0 = M.get(n.el) || 0, a = Math.abs(vise - a0) < 0.02 ? vise : a0 + (vise - a0) * k; M.set(n.el, a); s.opacity = a.toFixed(2); if (!a) return;
+      const s = n.el.style, vise = n.c === this.vu && !n.el.classList.contains('choisi') ? n.o : 0, a0 = M.get(n.el) || 0, a = Math.abs(vise - a0) < 0.02 ? vise : a0 + (vise - a0) * k; M.set(n.el, a); s.opacity = a.toFixed(2); if (!a) return;
       const m = n.el.offsetWidth / 2 + 8, h = n.el.offsetHeight, x = Math.max(m, Math.min(this.w - m, (n.x * 0.5 + 0.5) * this.w)), y = Math.max(8, Math.min(this.h - h - 8, (-n.y * 0.5 + 0.5) * this.h - (n.sous ? 0 : h))); s.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,0)';
     });
   },
   /* À chaque image : la cible sous le curseur, la caméra qui suit, les lumières */
   veiller(dt) {
     const v = this.v3, f = this.fixe ? 1 : 1 - Math.exp(-dt * 7), dx = (this.calX - this.decX) * f, dy = ((this.calY || (this.large ? 0 : this.h * -0.085)) - this.decY) * f; if (Math.abs(dx) + Math.abs(dy) > 0.02) { this.decX += dx; this.decY += dy; this.cadre = -1; }
-    const V = this.visite; if (V && !this.tr && this.lieu >= 0) { V.t += dt; const i = Math.floor(V.t / 0.4); this.montrerCible(V.l[i] || ''); if (i >= V.l.length) this.visite = null; }
-    else if (this.lieu >= 0 && !this.tr && !this.film && (this.fixe || this.tic % 3 === 0)) { const n = this.souris ? '' : this.clavier(); if (this.souris) this.montrerCible(this.nomSous(this.souris.x, this.souris.y)); else if (n || this.auClavier) this.montrerCible(n); this.auClavier = !!n; }
+    if (this.lieu >= 0 && !this.tr && !this.film && (this.fixe || this.tic % 3 === 0)) { const n = this.souris ? '' : this.clavier(); if (this.souris) this.montrerCible(this.nomSous(this.souris.x, this.souris.y)); else if (n || this.auClavier) this.montrerCible(n); this.auClavier = !!n; }
     if (this.suivie && !this.tr && this.lieu === this.actif) { this.suivie.zone.getWorldPosition(v); this.versV.set(v.x, v.y - (this.large ? 0.05 : 0.25), v.z); }
     if (this.mAura) this.mAura.uniforms.k.value = 0.85 + Math.sin(this.t * 4.2) * 0.25; const c = this.cVue, A = this.anneau, on = c && this.lieu >= 0 && !this.film ? 1 : 0; this.anneauK += (on - this.anneauK) * (this.fixe ? 1 : 1 - Math.exp(-dt * 12)); A.visible = this.anneauK > 0.02;
     if (c && c.zone.parent) { const u = c.zone.userData, h = (u.h || 1) * (c.zone.scale.y || 1), r = Math.min(1.5, u.r || 1.2); c.zone.getWorldPosition(v); A.position.set(v.x, v.y - h / 2 + 0.04, v.z); this.anneauR = r * 1.08; } A.scale.setScalar(this.anneauR * (0.8 + 0.2 * this.anneauK) * (1 + Math.sin(this.t * 4.2) * 0.02)); A.children.forEach((m, i) => { m.material.opacity = this.anneauK * [0.9, 0.42][i]; });

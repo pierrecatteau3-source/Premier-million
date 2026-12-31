@@ -39,8 +39,6 @@ export class Ile {
   /** Place prise par un panneau, en pixels */
   caler(right: number, bottom: number): void;
   montrerCible(spot: string): void;
-  /** Fait briller plusieurs objets l'un après l'autre */
-  visiter(spots: string[]): void;
   /** Îles encore dans la brume, et volcan visible ou non */
   voiler(closed: number[], volcano: boolean, instantly: boolean): void;
   /** Le film du volcan. false s'il ne peut pas être joué */
