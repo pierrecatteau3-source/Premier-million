@@ -1,6 +1,6 @@
 # Premier Million v2 : feuille de route
 
-Mise à jour le 30/12/2026. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
+Mise à jour le 31/12/2026. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
 de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
 
 ## 1. Où on en est
@@ -9,11 +9,11 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 |---|---|
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. **En ligne depuis le 30/12/2026**, un push sur `refonte-v2` déploie |
-| Parcours de l'utilisateur | **Refait le 30/12/2026** après l'essai de Pierre, puis retouché le même jour (section 2 bis) |
-| Tests | 207 tests automatiques, et les parcours complets dans Chrome : ordinateur, téléphone, tablette, mouvements réduits, sans 3D |
+| Parcours de l'utilisateur | **Refait le 31/12/2026** : compte, placements, Analyse (section 2 ter). Les îles restent derrière un bouton (section 2 bis) |
+| Tests | 249 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
 | Ancienne app | Diagnostic fait (annexes 8 et 9), code retiré de `refonte-v2` le 30/12/2026. Elle tourne encore sur Railway depuis `main` |
 
-Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPanda **avec une vraie clé** (à refaire en import de fichier avant le 31/01/2027, date où BitPanda ferme l'accès direct depuis un navigateur), l'import Trade Republic **avec un vrai fichier** (celui de XTB est vérifié), et l'appli **sur un vrai iPhone**.
+Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import Bitpanda et celui de Trade Republic **avec un vrai fichier** (celui de XTB est vérifié ; la clé Bitpanda ne dépanne que jusqu'au 31/01/2027), et l'appli **sur un vrai iPhone**.
 
 ## 2. Ce que veut Pierre (décidé)
 
@@ -31,10 +31,10 @@ Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import BitPa
 
 ## 2 bis. Le parcours (décidé et codé le 30/12/2026)
 
-**Le début** : Pio raconte. Bonjour, la carte dans la brume, puis trois questions (objectif, épargne du mois, année de
+**Le début**, remplacé le 31/12/2026 par la section 2 ter : Pio racontait. Bonjour, la carte dans la brume, puis trois questions (objectif, épargne du mois, année de
 naissance), puis « Tu as déjà des placements ? ». Si oui : fichiers des courtiers
 (plusieurs d'un coup, XTB et Trade Republic mélangés), saisie groupée à la main, BitPanda ou sauvegarde. Après chaque
-import on revient à cette liste, qui montre ce qui est déjà là, jusqu'à « J'ai tout mis ». On peut tout passer, et chaque réponse donnée est gardée. Le code est dans `src/ui/Story.tsx`.
+import on revient à cette liste, qui montre ce qui est déjà là, jusqu'à « J'ai tout mis ». `src/ui/Story.tsx` ne raconte plus que l'arrivée des îles.
 
 **Les îles sortent de la brume** une par une. Une île ouverte le reste, même si le marché baisse. Les seuils sont dans
 `src/domain/unlocks.ts`, l'état dans `progress.marks` (`ile:<n>` ouverte, `vu:<n>` visitée).
@@ -79,6 +79,40 @@ copain), puis les décors des îles.
 **Le rythme des succès** : importer un historique ne donne presque rien, 2 ou 3 succès le premier jour. Les succès de
 régularité et les points par mois comptent à partir de l'arrivée dans l'appli. Les seuils sont dans
 `src/domain/achievements.ts`.
+
+## 2 ter. L'outil d'analyse (décidé et codé le 31/12/2026)
+
+Pierre veut d'abord un outil d'analyse, avec un début très simple. La maquette v6 est validée. Les îles restent, derrière
+un bouton. Cette section l'emporte sur la 2 bis quand elles se contredisent.
+
+**Navigation** (`src/ui/nav.ts`, `src/ui/Shell.tsx`) : l'appli s'ouvre sur **Analyse**. Une barre porte Analyse, Ajouter,
+Réglages et Mes îles. Le titre jaune donne le nom de la partie qu'on lit en défilant, et quatre logos de période
+apparaissent dans la barre quand les boutons sont passés dessous. Le moteur 3D n'est chargé qu'en ouvrant les îles.
+
+**Pas de profils.** Une appli, une personne. Aucun tri par courtier non plus.
+
+**Le début, en deux écrans** : créer son compte, puis « Où sont tes placements ? ». Cet écran d'import est aussi la page
+« Ajouter ». Chaque fichier choisi est rangé tout de suite, et la croix retire exactement ce qu'il a apporté.
+
+**Périodes** : 1 jour, 1 mois, 1 an, tout. Plus de 7 jours.
+
+**Noté à la main** (`src/domain/noted.ts`) : une valeur suffit. Prix et date d'achat sont facultatifs.
+
+| Ce qui manque | Ce que fait l'appli |
+|---|---|
+| Le prix d'achat | `costUnknown` : la plus-value s'affiche « — ». L'achat compte pour la valeur du départ, le total ne gagne rien d'inventé |
+| La date d'achat | `dateUnknown` : l'achat est placé un an et un jour plus tôt, ou au tout premier achat du compte. Pour un bien sans cours, valeur plate depuis, donc aucun gain inventé. Pour une crypto, une action ou l'or, la courbe suit le vrai cours : le gain sur 1 an suppose qu'on l'avait déjà. Hors du calcul « par an » |
+| Rien | Entre le prix d'achat et la valeur d'aujourd'hui, la courbe monte en ligne droite |
+
+**L'or suit son cours** : instrument `metal:XAU`, quantité en grammes, prix Yahoo `GC=F` (dollars l'once) divisé par
+31,1035. Comparé à Xetra-Gold (un gramme, en euros) sur cinq jours : moins de 0,6 % d'écart.
+
+**Bitpanda** : lecture de l'export CSV, cryptos seulement. L'accès par clé ferme le 31/01/2027 ; il n'est proposé que si
+le fichier n'est pas reconnu. Un achat déjà pris par clé n'est pas compté deux fois.
+
+**Courtier demandé** : le serveur garde le nom du courtier et combien de fois il a été demandé, jamais qui l'a demandé.
+
+**Réglages** : trois onglets, Connexions, Mes infos, Données.
 
 ## 3. Comment ça marche (codé)
 

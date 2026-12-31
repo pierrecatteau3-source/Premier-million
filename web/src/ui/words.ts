@@ -1,11 +1,11 @@
 import { monthsTo } from "@/domain/analysis";
-import type { Asset, AssetKind, PerPillar, Pillar, Profile } from "@/domain/types";
+import type { Asset, AssetKind, Movement, PerPillar, Pillar, Profile } from "@/domain/types";
 import { PILLARS } from "@/domain/types";
 import type { PriceInfo } from "@/domain/valuation";
 import { fromIso, longDate, monthName } from "@/domain/dates";
 import { eur, price, quantity } from "@/domain/format";
 import type { MonthPlan } from "@/domain/quests";
-import { PILIERS } from "@/engine";
+import { PILIERS } from "@/engine/catalogue";
 
 export const pillarOf = (a: Asset): number => PILLARS.indexOf(a.pillar);
 export const pillarName = (i: number): string => PILIERS[i]!.nom;
@@ -28,6 +28,7 @@ export const onPillar = ["les actions", "la crypto", "l'immobilier", "le pilier 
 export const QUEST_TITLES = ["Renforce les actions", "Renforce la crypto", "Complète l'immobilier", "Garnis le pilier Autre"];
 export const FOUND_TITLES = ["Fonde le pilier Actions", "Fonde le pilier Crypto", "Fonde le pilier Immobilier", "Fonde le pilier Autre"];
 
+export const GOALS = [500_000, 1_000_000, 2_000_000];
 export const goalName = (goal: number): string => (goal === 500_000 ? "500 000 €" : goal === 1e6 ? "1 million" : goal === 2e6 ? "2 millions" : eur(goal));
 export const goalTitle = (goal: number): string => (goal === 1e6 ? "Le million" : goal === 2e6 ? "Les 2 millions" : `Les ${goalName(goal)}`);
 
@@ -96,3 +97,4 @@ export const dayAndHour = (at: number): string => {
   return `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}, ${hour(d)}`;
 };
 export const shortDate = (iso: string): string => fromIso(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+export const verb = (m: Movement, a: Asset): string => (m.type === "income" ? "Revenu" : a.pricing === "manual" ? (m.type === "buy" ? "Versement" : "Retrait") : m.type === "buy" ? "Achat" : "Vente");

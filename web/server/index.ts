@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { account } from "./account";
+import { brokers } from "./brokers";
 import { UserError, type AppEnv } from "./env";
 import { groups } from "./groups";
 import { prices } from "./prices";
@@ -16,6 +17,7 @@ app.use(async (c, next) => {
 });
 
 app.route("/", account);
+app.route("/brokers", brokers);
 app.route("/groups", groups);
 app.route("/prices", prices);
 

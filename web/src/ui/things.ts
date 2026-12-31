@@ -1,5 +1,5 @@
 import type { Facts } from "@/domain/types";
-import { CORPS, LIEUX, OBJETS, SECRETS, SUCCES, VOLCAN } from "@/engine";
+import { CORPS, LIEUX, OBJETS, SECRETS, SUCCES, VOLCAN } from "@/engine/catalogue";
 
 export interface ThingState {
   owned: boolean;

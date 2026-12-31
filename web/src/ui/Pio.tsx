@@ -2,12 +2,13 @@ import { useState, type ReactNode } from "react";
 import { useApp } from "@/data/app";
 import { monthsTo, project, STORM_DROP, sum } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
-import { ANALYSE } from "@/engine";
+import { ANALYSE } from "@/engine/catalogue";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
 import { nothingYet, Quests } from "./islands/AnalysisIsland";
 import { homeSpeech, toDeposit } from "./islands/HomeIsland";
 import { Wardrobe } from "./islands/TheatreIsland";
 import { Gauge } from "./parts/Gauge";
+import { nav } from "./nav";
 import { PioFace } from "./parts/PioFace";
 import { Typed, useTyping } from "./parts/Typed";
 import { duration, goalTitle, onPillar, planSentence, whenReached } from "./words";
@@ -65,7 +66,7 @@ function Item({ name, text, onClick, gold = false }: { name: string; text?: stri
 }
 
 const see = (spot: string) => () => game.openSpot(spot);
-const add = (): void => game.open({ type: "asset" });
+const add = (): void => nav.go("add");
 
 /** Ce que Pio dit ailleurs, et son menu : tout ce que l'île sait faire. */
 function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
@@ -80,8 +81,8 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
         speech: homeSpeech(app),
         items: (
           <>
-            <Item gold name={has ? "Ajouter un placement" : "Ajouter mon premier placement"} onClick={add} />
-            {has ? <Item name="Noter un versement" text="Un achat, une vente ou un revenu" onClick={toDeposit} /> : <Item name="J'en ai déjà plusieurs" text="Fichier, BitPanda ou saisie rapide" onClick={() => game.open({ type: "import" })} />}
+            <Item gold name={has ? "Ajouter un placement" : "Ajouter mes placements"} onClick={add} />
+            {has && <Item name="Noter un versement" text="Un achat, une vente ou un revenu" onClick={toDeposit} />}
             <Item name="Le prochain drapeau" text="Où tu en es, et quand tu y arrives" onClick={see(facts.profile.goal > view.context.wealth ? "0" : "1")} />
             <Item name="La maison" text={`${plural(streak.current, "mois", "mois")} de suite, et l'objet à gagner`} onClick={see("maison")} />
             <Item name="Le feu de camp" text="Tes groupes d'amis" onClick={see("camp")} />
@@ -95,7 +96,6 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
           <>
             <Item gold name="Gonfler un nouveau ballon" onClick={see("gonfler")} />
             {has && <Item name="Tout mon portefeuille" text="Tous tes placements d'un coup d'œil" onClick={see("tableau")} />}
-            <Item name="Importer des placements" text="XTB, Trade Republic, BitPanda" onClick={() => game.open({ type: "import" })} />
             {facts.movements.length > 0 && <Item name="Le coffre" text="Ta courbe et tous tes mouvements" onClick={see("coffre")} />}
           </>
         ),
@@ -119,7 +119,7 @@ function useMenu(): { speech: string; items: ReactNode; more?: ReactNode } {
         speech: "Ici, tout se règle à la main. Le moulin, c'est ton épargne. Le télescope, ton objectif.",
         items: (
           <>
-            <Item gold name="Tout régler d'un coup" onClick={() => game.open({ type: "profile" })} />
+            <Item gold name="Tout régler d'un coup" onClick={() => nav.go("settings", { tab: "infos" })} />
             <Item name="Le moulin" text={`${eur(facts.profile.monthlySaving)} par mois`} onClick={see("0")} />
             <Item name="Le télescope" text="Ton objectif et ton âge" onClick={see("1")} />
             <Item name="La machine" text="La qualité de l'image" onClick={see("2")} />

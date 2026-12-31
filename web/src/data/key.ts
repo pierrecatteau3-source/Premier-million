@@ -9,4 +9,4 @@ export async function deriveKey(pseudo: string, password: string): Promise<strin
   return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export const MIN_PASSWORD = 8;
+export const MIN_PASSWORD = 10;

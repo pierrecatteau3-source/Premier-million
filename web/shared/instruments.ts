@@ -1,6 +1,6 @@
-/** Un instrument coté, écrit « equity:CW8.PA:LU1681043599 » ou « crypto:BTC ». L'ISIN sert aux sources de secours. */
+/** Un instrument coté, écrit « equity:CW8.PA:LU1681043599 », « crypto:BTC » ou « metal:XAU » (l'or, au gramme). L'ISIN sert aux sources de secours. */
 export interface Instrument {
-  kind: "equity" | "crypto";
+  kind: "equity" | "crypto" | "metal";
   symbol: string;
   isin?: string;
 }
@@ -14,6 +14,7 @@ export function parseInstrument(id: string): Instrument | null {
   const [kind, symbol, isin, ...rest] = id.split(":");
   if (rest.length || !symbol || !SYMBOL.test(symbol)) return null;
   if (kind === "crypto") return isin === undefined ? { kind, symbol } : null;
+  if (kind === "metal") return isin === undefined && symbol === "XAU" ? { kind, symbol } : null;
   if (kind !== "equity" || (isin !== undefined && !ISIN.test(isin))) return null;
   return isin ? { kind, symbol, isin } : { kind, symbol };
 }

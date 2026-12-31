@@ -1,4 +1,4 @@
-import { DESSINS, SUCCES } from "@/engine";
+import { DESSINS, SUCCES } from "@/engine/catalogue";
 
 /** `hidden` : un secret pas encore trouvé. `won` : en métal, sinon en bois sombre. */
 type Props = { n: number; won: boolean; hidden?: boolean };

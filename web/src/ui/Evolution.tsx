@@ -1,21 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { app, useApp } from "@/data/app";
-import { evolution, priceEvolution, recentNeeds, type Period, type Point } from "@/domain/evolution";
+import { evolution, priceEvolution, recentNeeds, type Point } from "@/domain/evolution";
 import { eur, percent, price, signed } from "@/domain/format";
 import type { Asset } from "@/domain/types";
 import type { Ledger } from "@/domain/valuation";
 import { Chart, GOLD } from "./Chart";
-import { game, useGame } from "./game";
+import { nav, useNav } from "./nav";
 import { Choices } from "./parts/Choices";
+import { periodOf, PERIODS } from "./periods";
 import { dayAndHour, shortDate } from "./words";
 
-const PERIODS: { value: Period; name: string; text: string }[] = [
-  { value: "day", name: "1 j", text: "sur 24 heures" },
-  { value: "week", name: "7 j", text: "sur 7 jours" },
-  { value: "month", name: "1 mois", text: "sur 1 mois" },
-  { value: "year", name: "1 an", text: "sur 1 an" },
-  { value: "all", name: "Tout", text: "depuis le début" },
-];
 const READINGS = [{ value: "value" as const, name: "Ma valeur" }, { value: "price" as const, name: "Le cours" }];
 const NO_MARKS: never[] = [];
 
@@ -27,7 +21,7 @@ function Fact({ name, children, note }: { name: string; children: ReactNode; not
 
 /** La courbe d'un compte sur une période : ce qu'elle a rapporté, sans confondre un versement avec un gain. */
 export function Evolution({ ledger, title, color = GOLD, asset }: { ledger: Ledger; title?: string; color?: string; asset?: Asset }) {
-  const { period } = useGame();
+  const { period } = useNav();
   const { loadingRecent } = useApp();
   const [reading, setReading] = useState<"value" | "price">("value");
   const priced = asset?.pricing === "market" && reading === "price";
@@ -41,7 +35,7 @@ export function Evolution({ ledger, title, color = GOLD, asset }: { ledger: Ledg
     if (hourly) void app.updateRecent(recentNeeds(ledger));
   }, [hourly, ledger]);
 
-  const { text } = PERIODS.find((p) => p.value === period)!;
+  const { text } = periodOf(period);
   const when = (p: Point): string => (hourly ? dayAndHour(p.at) : shortDate(p.date));
   const headline = quoted
     ? { big: percent(quoted.ratio), side: `de ${price(quoted.points[0]!.value)} à ${price(quoted.points.at(-1)!.value)}`, sign: quoted.ratio, text: `Le cours ${text}` }
@@ -61,7 +55,7 @@ export function Evolution({ ledger, title, color = GOLD, asset }: { ledger: Ledg
           ) : <p className="doux">La courbe commence à ton premier achat.</p>}
         </div>
         <div className="reglages-courbe">
-          <Choices wide label="Période" options={PERIODS} value={period} onChange={(v) => game.set({ period: v })} />
+          <Choices wide label="Période" options={PERIODS} value={period} onChange={(v) => nav.set({ period: v })} />
           {asset?.pricing === "market" && <Choices wide label="Ce que montre la courbe" options={READINGS} value={reading} onChange={setReading} />}
         </div>
       </div>

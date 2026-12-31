@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { getPlatformProxy } from "wrangler";
 import { app } from "../server/index";
@@ -10,7 +10,8 @@ export async function startServer(signupCode = "PREMIER-CODE") {
   /* La vraie base D1, en mémoire */
   const proxy = await getPlatformProxy<{ DB: D1Database }>({ configPath: "tests/wrangler.jsonc", persist: false });
   const { DB } = proxy.env;
-  const sql = readFileSync("server/migrations/0001_comptes_groupes_prix.sql", "utf8").replace(/^--.*$/gm, "");
+  const folder = "server/migrations";
+  const sql = readdirSync(folder).sort().map((file) => readFileSync(`${folder}/${file}`, "utf8")).join("\n").replace(/^--.*$/gm, "");
   await DB.batch(sql.split(";").map((s) => s.trim()).filter(Boolean).map((s) => DB.prepare(s)));
   const env = { DB, SIGNUP_CODE: signupCode };
 

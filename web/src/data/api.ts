@@ -1,4 +1,4 @@
-import type { AdminUser, ApiError, Group, Me, PriceHistory, PriceQuote, PriceRecent, PublicProgress, RateHistory, SearchResult } from "@shared/api";
+import type { AdminUser, ApiError, BrokerRequest, Group, Me, PriceHistory, PriceQuote, PriceRecent, PublicProgress, RateHistory, SearchResult } from "@shared/api";
 
 /** Une réponse du serveur qui n'est pas un succès. status 0 : pas de réseau. */
 export class ServerError extends Error {
@@ -35,6 +35,9 @@ export const api = {
 
   users: () => call<AdminUser[]>("GET", "/admin/users"),
   resetCode: (userId: string) => call<{ code: string }>("POST", "/admin/reset", { userId }),
+
+  askBroker: (name: string) => call<void>("POST", "/brokers", { name }),
+  brokers: () => call<BrokerRequest[]>("GET", "/brokers"),
 
   groups: () => call<Group[]>("GET", "/groups"),
   createGroup: (name: string) => call<{ id: string }>("POST", "/groups", { name }),

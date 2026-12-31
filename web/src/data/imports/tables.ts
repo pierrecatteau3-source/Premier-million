@@ -9,7 +9,8 @@ export const MAX_FILE = 20_000_000;
 /** Un CSV, quel que soit son séparateur. Les guillemets peuvent contenir le séparateur et des retours à la ligne. */
 export function readCsv(text: string): string[][] {
   const body = text.replace(/^\uFEFF/, "");
-  const head = body.slice(0, body.search(/\r|\n|$/));
+  /* Les colonnes peuvent venir après quelques lignes de présentation */
+  const head = body.split(/\r?\n/, 12).find((line) => /[,;\t]/.test(line)) ?? "";
   const separator = [",", ";", "\t"].map((s): [string, number] => [s, head.split(s).length]).sort((a, b) => b[1] - a[1])[0]![0];
   const rows: string[][] = [];
   let row: string[] = [];

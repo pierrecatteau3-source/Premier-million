@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { AdminUser } from "@shared/api";
+import type { AdminUser, BrokerRequest } from "@shared/api";
 import { showCode } from "@shared/codes";
 import { api } from "@/data/api";
 import { app, useApp } from "@/data/app";
 import { MIN_PASSWORD } from "@/data/key";
-import { game } from "../game";
+import { nav } from "../nav";
 import { InstallGuide } from "../InstallGuide";
 import { Dialog } from "../parts/Dialog";
 import { Field } from "../parts/Field";
@@ -22,7 +22,7 @@ export function PasswordForm({ onClose }: Props) {
     void run(async () => {
       await app.changePassword(old, next);
       onClose();
-      game.say("Mot de passe changé");
+      nav.say("Mot de passe changé");
     });
   };
   return (
@@ -56,13 +56,18 @@ export function DeleteAccountForm({ onClose }: Props) {
   );
 }
 
-/** Pour l'administrateur : un code quand un ami a oublié son mot de passe. */
+/** Pour l'administrateur : un code quand un ami a oublié son mot de passe, et les courtiers demandés. */
 export function AdminForm({ onClose }: Props) {
   const { me } = useApp();
   const [users, setUsers] = useState<AdminUser[] | null>(null);
+  const [brokers, setBrokers] = useState<BrokerRequest[]>([]);
   const [given, setGiven] = useState<{ pseudo: string; code: string } | null>(null);
   const { busy, error, run } = useAction();
-  useEffect(() => void run(async () => setUsers(await api.users())), []);
+  useEffect(() => void run(async () => {
+    const [everyone, wanted] = await Promise.all([api.users(), api.brokers()]);
+    setUsers(everyone);
+    setBrokers(wanted);
+  }), []);
   return (
     <Dialog title="Les comptes" onClose={onClose}>
       <p className="petit" style={{ marginTop: -8 }}>Un ami a oublié son mot de passe ? Donne-lui un code. Il marche une fois, pendant 24 heures. Son mot de passe actuel reste valable tant qu'il ne l'a pas utilisé.</p>
@@ -77,6 +82,7 @@ export function AdminForm({ onClose }: Props) {
         ))}
         {!users && !error && <p className="petit">Un instant…</p>}
       </div>
+      {brokers.length > 0 && <p className="petit">Courtiers demandés : {brokers.map((b) => (b.count > 1 ? `${b.name} (${b.count})` : b.name)).join(", ")}.</p>}
     </Dialog>
   );
 }

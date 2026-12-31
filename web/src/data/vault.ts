@@ -1,3 +1,4 @@
+import type { IsoDate } from "@shared/api";
 import Dexie, { type Table } from "dexie";
 import { todayIso } from "@/domain/dates";
 import { DEFAULT_TARGETS, emptyProgress, type Asset, type Decision, type Estimate, type Facts, type Market, type Movement, type Profile, type Progress, type Quote, type Rates, type Series } from "@/domain/types";
@@ -14,8 +15,13 @@ export interface Meta {
   welcomed: boolean;
   /** Dernière avancée envoyée au serveur */
   sent: string;
+  /** Dernier fichier lu, par courtier */
+  imported: Record<string, IsoDate>;
+  opensOn: "analyse" | "islands";
+  /** L'épargne du mois devinée dans les fichiers a été confirmée ou corrigée */
+  savingChecked: boolean;
 }
-export const emptyMeta = (): Meta => ({ pointsFloor: 0, lastBackup: null, welcomed: false, sent: "" });
+export const emptyMeta = (): Meta => ({ pointsFloor: 0, lastBackup: null, welcomed: false, sent: "", imported: {}, opensOn: "analyse", savingChecked: false });
 
 type Setting = { key: "profile"; value: Profile } | { key: "progress"; value: Progress } | { key: "meta"; value: Meta };
 

@@ -3,7 +3,7 @@ import { useApp } from "@/data/app";
 import { status } from "@/domain/achievements";
 import { longDate } from "@/domain/dates";
 import { isOpen } from "@/domain/unlocks";
-import { FAMILLES, METAUX, OBJETS, PAR_FAMILLE, SECRETS, SUCCES, type Success } from "@/engine";
+import { FAMILLES, METAUX, OBJETS, PAR_FAMILLE, SECRETS, SUCCES, type Success } from "@/engine/catalogue";
 import { game, THEATRE, useGame } from "../game";
 import { Gauge } from "../parts/Gauge";
 import { Medal } from "../parts/Medal";

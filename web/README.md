@@ -1,6 +1,6 @@
 # Premier Million, l'appli
 
-Ton patrimoine en îles volantes. Les montants restent sur l'appareil de chacun. Le serveur donne les cours et tient les
+Suivre et analyser son patrimoine, avec des îles volantes pour le plaisir. Les montants restent sur l'appareil de chacun. Le serveur donne les cours et tient les
 comptes et les groupes, sans jamais voir un montant.
 
 ## Lancer sur ce PC
@@ -51,6 +51,6 @@ Pour déployer depuis ce PC : `npx cf auth login`, puis `npm run deploy`.
 | `src/domain` | Les calculs : valeur, courbe, risque, quêtes, succès. Sans écran ni réseau |
 | `src/data` | Le coffre local, les cours, la sauvegarde, l'avancée envoyée au serveur |
 | `src/engine` | Les îles en 3D |
-| `src/ui` | Les écrans |
+| `src/ui` | Les écrans : `analyse`, `add` (import et saisie), `settings`, `tool` (barres et style communs), `islands` (le jeu) |
 | `server` | Comptes, groupes et prix |
 | `shared` | Ce que l'appli et le serveur se disent |

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cleanCode } from "@shared/codes";
 import { api } from "@/data/api";
 import { keepInvitation, pendingInvitation } from "../device";
-import { game } from "../game";
+import { nav } from "../nav";
 import { groups } from "../groupList";
 import { Dialog } from "../parts/Dialog";
 import { Field } from "../parts/Field";
@@ -19,7 +19,7 @@ export function NewGroupForm({ onClose }: Props) {
       await api.createGroup(name.trim());
       await groups.load(true);
       onClose();
-      game.say("Groupe créé. Envoie le code à tes amis");
+      nav.say("Groupe créé. Envoie le code à tes amis");
     });
   };
   return (
@@ -46,7 +46,7 @@ export function JoinGroupForm({ onClose }: Props) {
       await api.joinGroup(code.trim());
       await groups.load(true);
       leave();
-      game.say("Te voilà dans le groupe");
+      nav.say("Te voilà dans le groupe");
     });
   };
   return (

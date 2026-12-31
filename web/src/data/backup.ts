@@ -18,6 +18,8 @@ const assetSchema = z
     kind: z.enum(["fund", "stock", "crypto", "home", "rental", "scpi", "savings", "gold", "other"]),
     pricing: z.enum(["market", "manual"]),
     instrument: z.optional(z.string().check(z.refine((i) => parseInstrument(i) !== null))),
+    costUnknown: z.optional(z.boolean()),
+    dateUnknown: z.optional(z.boolean()),
     createdAt: date,
   })
   .check(z.refine((a) => a.pricing === "manual" || !!a.instrument));

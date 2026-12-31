@@ -1,4 +1,4 @@
-import { ICONES, PILIERS } from "@/engine";
+import { ICONES, PILIERS } from "@/engine/catalogue";
 
 type Props = { pillar: number; size?: number };
 

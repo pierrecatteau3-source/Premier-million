@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AdminUser, Group, Me } from "@shared/api";
+import type { AdminUser, BrokerRequest, Group, Me } from "@shared/api";
 import { cleanUp } from "../server/index";
 import { key, startServer } from "./server.helpers";
 
@@ -82,6 +82,16 @@ describe("compte", () => {
     expect((await b.get("/me")).status).toBe(200);
     expect((await other.get("/me")).status).toBe(401);
     expect((await other.post("/session", { pseudo: "Change", key: key(12) })).status).toBe(200);
+  });
+  it("retient les courtiers demandés, sans dire par qui", async () => {
+    const b = await join("Curieux", "PREMIER-CODE", 31);
+    expect((await s.browser().post("/brokers", { name: "Degiro" })).status).toBe(401);
+    for (const [who, name] of [[b, "Degiro"], [alice, " degiro "], [b, "Boursorama"]] as const) expect((await who.post("/brokers", { name })).status).toBe(204);
+    for (const name of ["", "x", "https://spam.test/abc", "1234", "a".repeat(41)]) expect((await b.post("/brokers", { name })).status).toBe(400);
+    expect((await b.get("/brokers")).status).toBe(403);
+    expect((await alice.get<BrokerRequest[]>("/brokers")).body).toEqual([{ name: "Degiro", count: 2 }, { name: "Boursorama", count: 1 }]);
+    const row = await s.DB.prepare("SELECT * FROM broker_requests LIMIT 1").first();
+    expect(Object.keys(row!)).toEqual(["name_key", "name", "count", "asked_at"]);
   });
   it("mot de passe oublié : le code de l'administrateur sert une fois", async () => {
     const b = await join("Oubli", "PREMIER-CODE", 21);

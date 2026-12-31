@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { game, useGame, type Board } from "./game";
 import { Groups } from "./Groups";
 import { AnalysisDetails } from "./islands/AnalysisIsland";
-import { SettingsDetails } from "./islands/SettingsIsland";
 import { TheatreDetails } from "./islands/TheatreIsland";
 import { VolcanoDetails } from "./islands/VolcanoIsland";
 import { PortfolioDetails, WealthDetails } from "./islands/WealthIsland";
@@ -14,7 +13,6 @@ const BOARDS: Record<Board, { title: string; content: () => ReactNode }> = {
   portfolio: { title: "Ton portefeuille", content: () => <PortfolioDetails /> },
   analysis: { title: "La grande analyse", content: () => <AnalysisDetails /> },
   collection: { title: "Mes objets", content: () => <TheatreDetails /> },
-  data: { title: "Le coffre", content: () => <SettingsDetails /> },
   trophies: { title: "Le mur des trophées", content: () => <VolcanoDetails /> },
 };
 

@@ -1,0 +1,142 @@
+/* ───────── L'outil : Analyse, Ajouter, Réglages, et les fenêtres. Tout commence par « o- » : les îles gardent leur style à elles ───────── */
+:root{--barre:72px;--pied:0px}
+.o,.o *{box-sizing:border-box;min-width:0}
+.o{font-family:"Geist Variable",system-ui,-apple-system,"Segoe UI",sans-serif;color:#f3ead9;font-size:15px;line-height:1.45}
+:where(.o) :is(h1,h2,h3,p,dl,dd,ul,ol){margin:0;padding:0}:where(.o) h2{font-size:17px;font-weight:600;line-height:1.3}
+:where(.o) button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:where(.o) input{font:inherit;color:inherit}
+:is(.o,.o-fenetres) :is(button,input,a):focus-visible{outline:2px solid #ffe08a;outline-offset:2px}
+.o button:disabled{opacity:.55;cursor:default}
+.o-doux{color:#bda989}.o-petit{font-size:14px}.o-gain{color:#a5d67c}.o-perte{color:#ff9d86}.o-fort{font-weight:600}.o-nw{white-space:nowrap}
+.o-coupe{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.o-lien{min-height:44px;color:#f0c659;font-weight:500}.o-lien:hover{color:#ffe08a}
+
+.o-bloc{background:#1c150e;border:1px solid #37291a;border-radius:16px;padding:22px 24px}
+.o-colonne{display:flex;flex-direction:column;gap:16px}.o-serre{gap:14px}
+.o-tete{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}.o-tete.o-droit{flex-wrap:nowrap}
+.o-boutons{display:flex;gap:10px;flex-wrap:wrap}
+:where(.o,.o-fenetres) .o-bt{min-height:44px;padding:0 18px;border-radius:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px;text-align:center;transition:background .15s}
+.o-bt.o-grand{width:100%;min-height:52px;font-size:17px}
+.o-or{background:#e3b341;color:#241703}.o-or:hover:not(:disabled){background:#f0c659}
+.o-pale{background:#2b2015;border:1px solid #49371f!important}.o-pale:hover:not(:disabled){background:#38291a}
+.o-rouge{color:#ff9d86!important}.o-jaune{color:#f0c659}
+
+/* Quelques boutons dont un seul est pris, et les champs : les mêmes composants que les îles, en plus sobre */
+:is(.o,dialog.fenetre:not(.vaste)) .segments{display:inline-flex;flex-wrap:nowrap;gap:2px;background:#14100b;border:1px solid #37291a;border-radius:11px;padding:3px}
+:is(.o,dialog.fenetre:not(.vaste)) .segments .choix{border:0;min-height:38px;padding:0 13px!important;border-radius:8px;font-family:inherit;font-size:15px;font-weight:500;line-height:1.2;color:#c9b694;background:none;box-shadow:none;transform:none;filter:none;white-space:nowrap;text-align:center;display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto}
+:is(.o,dialog.fenetre:not(.vaste)) .segments .choix:hover{color:#fff3d2}
+:is(.o,dialog.fenetre:not(.vaste)) .segments .choix[aria-pressed=true]{background:#3d2c18;color:#ffe9b8;font-weight:600}
+.o-large-seg .segments{display:flex!important}.o-large-seg .segments .choix{padding:0 6px!important}
+:is(.o,dialog.fenetre:not(.vaste)) .champ{gap:6px}
+:is(.o,dialog.fenetre:not(.vaste)) .champ>:is(label,legend){font-size:14px;font-weight:500;color:#f3ead9}
+:is(.o,dialog.fenetre:not(.vaste)) .saisie{height:46px;min-height:46px;border-radius:11px;border:1px solid #5a4426;background:#120d08;padding:0 13px;font-size:16px;font-weight:500;color:#f3ead9}
+:is(.o,dialog.fenetre:not(.vaste)) .saisie:focus{outline:2px solid #ffe08a;outline-offset:2px}
+:is(.o,dialog.fenetre:not(.vaste)) .saisie::placeholder{color:#8d7c5f;font-weight:400}
+:is(.o,dialog.fenetre:not(.vaste)) .saisie[aria-invalid=true]{border-color:#ff9d86}
+:is(.o,dialog.fenetre:not(.vaste)) input[type=file].saisie{padding:9px 12px;height:auto}
+:is(.o,dialog.fenetre:not(.vaste)) .aide-champ{color:#bda989}:is(.o,dialog.fenetre:not(.vaste)) .faute{color:#ff9d86;font-weight:500}
+.o-montant .saisie{height:54px!important;font-size:20px!important;font-weight:600!important}
+.o-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}.o-quatre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.o-quatre .saisie{padding:0 10px!important}
+.o-quatre label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.o input[type=range]{width:100%;height:44px;margin:0;accent-color:#e3b341;cursor:pointer}
+
+/* Les fenêtres : une feuille en bas sur un téléphone, une carte au milieu sur un ordinateur */
+.o-fenetres{display:contents}
+dialog.fenetre:not(.vaste){width:min(480px,calc(100vw - 32px));background:#1f170f;border:1px solid #4d3a21;border-radius:20px;box-shadow:0 24px 60px #000a;color:#f3ead9;font-size:15px;line-height:1.45}
+dialog.fenetre:not(.vaste)::backdrop{background:#0a0704b8}
+dialog.fenetre:not(.vaste) .corps{padding:24px;gap:18px}dialog.fenetre:not(.vaste) form{gap:18px}
+dialog.fenetre:not(.vaste) .haut{align-items:center}
+dialog.fenetre:not(.vaste) .haut h2{font-family:inherit;font-size:20px;font-weight:600;line-height:1.3}
+dialog.fenetre:not(.vaste) .croix{margin:0;background:#2b2015;border:1px solid #49371f;border-radius:11px;color:#f3ead9}
+dialog.fenetre:not(.vaste) .lien{min-height:48px;padding:0 18px;border-radius:11px;font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;box-shadow:none;transform:none;text-align:center}
+dialog.fenetre:not(.vaste) .or.lien{background:#e3b341;color:#241703}dialog.fenetre:not(.vaste) .sombre{background:#2b2015;border:1px solid #49371f;box-shadow:none;transform:none}
+dialog.fenetre:not(.vaste) .petit{font-size:14px;color:#bda989}dialog.fenetre:not(.vaste) .rouge{color:#ff9d86}
+.o-calcul{background:#14100b;border-radius:12px;padding:12px 14px}.o-calcul>div{display:flex;justify-content:space-between;gap:12px}
+
+/* La barre du haut : le nom de la partie, les périodes une fois passées dessous, les écrans */
+.o-haut{position:sticky;top:0;z-index:5;background:#14100b;border-bottom:1px solid #2c2014;padding-top:env(safe-area-inset-top)}
+.o-haut>div{height:var(--barre);max-width:1392px;margin:0 auto;padding:0 32px;display:flex;align-items:center;gap:14px}
+.o-titre{font-family:"Lilita One",system-ui,sans-serif;font-size:25px;line-height:1.3;color:#f0c659}
+.o-ecrans{display:flex;gap:6px}
+:where(.o) .o-onglet{min-height:46px;padding:0 18px;border-radius:12px;font-weight:600;display:flex;align-items:center;gap:9px;color:#d8c6a3}.o-onglet:hover{color:#fff3d2;background:#241a10}.o-onglet[aria-current=page]{background:#3d2c18;color:#ffe9b8}
+.o-or[aria-current=page]{box-shadow:0 0 0 2px #14100b,0 0 0 4px #e3b341}
+:where(.o) .o-iles{flex:none;width:46px;height:46px;border-radius:12px;overflow:hidden;border:1px solid #6d5330}.o-iles img{width:100%;height:100%;object-fit:cover;display:block}.o-iles:hover{border-color:#e3b341}.o-iles[aria-current=page]{border-color:#e3b341;box-shadow:0 0 0 1px #e3b341}
+.o-logos{flex:none;display:flex;padding:3px;border-radius:14px;background:#1c150e;border:1px solid #37291a}
+:where(.o) .o-logos button{width:38px;height:40px;border-radius:11px;display:grid;place-items:center;color:#bda989;transition:background .18s,color .18s}.o-logos button:hover{color:#ffe08a}.o-logos button[aria-pressed=true]{background:#e3b341;color:#241703}
+.o-pied{display:none}
+
+.o-page{max-width:1392px;margin:0 auto;padding:22px 32px calc(44px + var(--pied))}.o-page.o-moyenne{max-width:1064px}.o-page.o-etroite{max-width:824px}
+.o-grille{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}.o-c12{grid-column:span 12}.o-c8{grid-column:span 8}.o-c7{grid-column:span 7}.o-c6{grid-column:span 6}.o-c5{grid-column:span 5}.o-c4{grid-column:span 4}
+.o-pleine-ligne{margin-bottom:20px}
+
+/* Courbes et barres */
+.o-trace{display:grid;grid-template-columns:58px minmax(0,1fr);column-gap:10px}
+.o-axe{position:relative;font-size:12.5px;color:#a8946f}.o-axe>i{position:absolute;font-style:normal;white-space:nowrap}
+.o-dessin{position:relative}.o-dessin svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.o-dessin path{vector-effect:non-scaling-stroke}
+.o-legende{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:13.5px;margin-top:8px}.o-legende span{display:flex;align-items:center;gap:8px}.o-legende i{width:18px;height:2px}.o-legende .o-tirets{height:0;border-top:2px dashed #c9b694}
+.o-courbe .graphe{--marge:68px;height:clamp(210px,23vw,290px);margin:20px 0 34px var(--marge);font-size:12.5px;cursor:crosshair}
+.o-courbe :is(.grad,.date){color:#a8946f}.o-courbe .grad{margin-right:10px}.o-courbe .date{margin-top:8px}
+.o-courbe .fil{width:1px;margin:0;background:#8d7650}.o-courbe .point{width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #1c150e}
+.o-lecture{position:absolute;top:0;display:flex;flex-direction:column;padding:8px 12px;border-radius:10px;background:#2b2015;border:1px solid #6d5330;font-size:13.5px;line-height:1.5;white-space:nowrap;pointer-events:none}
+.o-valeur{font-size:clamp(38px,4.2vw,52px);font-weight:600;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
+.o-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 18px;margin-top:20px!important;padding-top:18px!important;border-top:1px solid #2c2014}.o-kpis dt{font-size:13px;color:#bda989}.o-kpis dd{font-size:19px;font-weight:600;line-height:1.35;white-space:nowrap}
+
+:where(.o) .o-rangee{display:block;border-radius:9px;padding:9px 10px;margin:0 -10px;width:calc(100% + 20px)}.o-rangee:hover{background:#261b11}
+.o-jauge{display:block;position:relative;height:8px;border-radius:4px;background:#2e2216;margin-top:8px}.o-jauge>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}.o-jauge>.o-cible{top:-3px;bottom:-3px;width:2px;border-radius:0;background:#fff3d2}
+.o-table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.o-table :is(th,td){text-align:right;padding:0 10px;height:52px;border-bottom:1px solid #2c2014;font-weight:400;white-space:nowrap}.o-table :is(th,td):first-child{text-align:left;padding-left:0}.o-table :is(th,td):last-child{padding-right:0}
+.o-table thead th{height:40px;font-size:13px;color:#bda989}.o-table tbody tr:last-child>*{border-bottom:0}.o-table tbody tr:hover>*{background:#21180f}
+.o-table button{min-height:44px;font-weight:inherit;max-width:100%}.o-table thead button{min-height:38px}.o-table button:hover{color:#ffe08a}
+.o-table .o-outil{width:44px;padding-left:4px;padding-right:0}
+:where(.o) .o-crayon{flex:none;width:44px;height:44px;display:grid;place-items:center;color:#bda989;border-radius:10px;margin-left:auto}.o-crayon:hover{color:#ffe08a;background:#2b1f12}
+.o-ligne{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #2c2014}.o-ligne:last-child{border-bottom:0}.o-ligne>.o-nw{flex:none}.o-ligne>:first-child:not(.o-icone){flex:1 1 auto}
+:where(.o) button.o-ligne{width:100%}button.o-ligne:hover{color:#ffe08a}
+.o-barre{position:relative;height:10px;margin-top:5px}.o-barre>i{position:absolute;top:0;bottom:0}.o-barre>.o-zero{top:-2px;bottom:-2px;width:1px;background:#8d7650}
+.o-mois{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}.o-mois button{position:relative;height:100%}.o-mois i{position:absolute;left:50%;width:min(24px,64%);transform:translateX(-50%)}
+.o-grands-traits>i{position:absolute;left:0;right:0;height:1px}
+.o-lettres{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:8px;text-align:center;font-size:12.5px;color:#a8946f}
+
+/* Ajouter */
+.o-import{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+.o-tuiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+:where(.o) .o-tuile{position:relative;display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 6px 12px;border-radius:15px;background:#1c150e;border:1.5px solid #37291a;font-weight:600;font-size:14px;line-height:1.2;text-align:center;transition:background .15s}.o-tuile:hover{background:#261b11}.o-tuile[aria-pressed=true]{border-color:#e3b341;background:#2b1f12}
+.o-icone{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:12px;overflow:hidden;background:#2f2316;color:#f0c659}.o-icone img{width:100%;height:100%;display:block;object-fit:cover}.o-icone.o-petite{width:34px;height:34px;border-radius:9px}
+.o-fait{position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:#7fb35a;color:#10200a;display:grid;place-items:center}
+.o-idees{display:flex;gap:8px;flex-wrap:wrap}.o-idees .o-bt{padding:0 13px;font-weight:500}.o-idees .o-bt[aria-pressed=true]{border-color:#e3b341!important}
+.o-trouves{display:flex;flex-direction:column;margin-top:-8px;border:1px solid #37291a;border-radius:11px;overflow:hidden}
+:where(.o) .o-trouves button{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:46px;padding:8px 13px;background:#14100b;border-bottom:1px solid #2c2014}.o-trouves button:last-child{border-bottom:0}.o-trouves button:hover{background:#261b11}
+.o-vide{display:grid;place-items:center;min-height:118px;padding:20px;border:1.5px dashed #49371f;border-radius:18px;color:#bda989;text-align:center}
+.o-mot-doux{background:#241a10;border:1px solid #49371f;border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14.5px}.o-mot-doux.o-faux{border-color:#8a4536}
+.o-choisir{position:relative;overflow:hidden;cursor:pointer}.o-choisir input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.o-choisir:focus-within{outline:2px solid #ffe08a;outline-offset:2px}
+.o-chercher{position:relative;display:block;margin-bottom:6px}.o-chercher svg{position:absolute;left:14px;bottom:13px;pointer-events:none;color:#bda989}.o-chercher .saisie{padding-left:42px!important}.o-chercher label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* La porte d'entrée */
+.o-porte{min-height:100vh;min-height:100dvh;display:flex;justify-content:center;align-items:flex-start;padding:clamp(28px,7vh,72px) 18px 28px;background:radial-gradient(circle at 50% 0,#4a3118 0,#1f150c 44%,#14100b 76%)}.o-porte.o-milieu{align-items:center}
+.o-porte>div{width:min(1000px,100%);display:flex;flex-direction:column;gap:22px}.o-porte.o-milieu>div{width:min(500px,100%)}
+.o-porte h1{font-size:32px;font-weight:600;line-height:1.15;text-wrap:balance}.o-porte form{display:flex;flex-direction:column;gap:16px}
+
+.o-mot{pointer-events:none;position:fixed;left:50%;bottom:calc(28px + var(--pied));transform:translateX(-50%);z-index:30;background:#f3ead9;color:#241703;border-radius:12px;padding:12px 16px;font-weight:500;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 12px 30px #0009}
+/* Les îles sous la barre */
+.o-sous-barre .scene{height:calc(100vh - var(--barre) - var(--pied) - 1px);height:calc(100dvh - var(--barre) - var(--pied) - 1px - env(safe-area-inset-top));min-height:420px}.o-sous-barre .app{min-height:0;padding-bottom:0}
+.o-attente{min-height:calc(100dvh - var(--barre) - var(--pied));display:grid;place-content:center;gap:14px;justify-items:center;text-align:center;color:#e9d3a5;font-size:18px;padding:24px}
+
+@media(max-width:1100px){.o-c8,.o-c7,.o-c6,.o-c5,.o-c4{grid-column:span 12}}
+@media(max-width:760px){
+:root{--barre:64px;--pied:calc(73px + env(safe-area-inset-bottom))}
+.o-large{display:none!important}
+.o-haut>div{padding:0 16px;gap:10px}.o-page{padding-left:16px;padding-right:16px;padding-bottom:calc(31px + var(--pied))}
+:where(.o) .o-logos button{width:34px;height:44px}.o-titre.o-long{font-size:19px;line-height:1.12;white-space:normal;text-wrap:balance}
+.o-pied{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:6;background:#1a130c;border-top:1px solid #3d2c18;padding:8px 14px calc(10px + env(safe-area-inset-bottom))}
+.o-mot{top:calc(var(--barre) + 12px + env(safe-area-inset-top));bottom:auto}
+.o-pied .o-onglet{flex-direction:column;justify-content:center;gap:3px;font-size:13px;min-height:54px;padding:0}.o-pied .o-or{width:58px;min-height:54px;padding:0;border-radius:16px}
+.o-grille{gap:14px}.o-pleine-ligne{margin-bottom:14px}.o-bloc{padding:18px 16px;border-radius:15px}.o-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.o-table :is(th,td){padding:0 0 0 8px}
+.o-trace{grid-template-columns:46px minmax(0,1fr);column-gap:8px}.o-axe>.o-un{display:none}
+.o-courbe .graphe{--marge:54px;font-size:12px}.o-courbe .grad{margin-right:8px}
+.o-plein{width:100%}.o-plein .segments{display:flex!important}.o-plein .segments .choix{padding:0 4px!important}.o-plein.o-fin .segments .choix{font-size:13.5px!important;padding:0 2px!important}
+.o-import{grid-template-columns:minmax(0,1fr);gap:16px}.o-tuiles{grid-template-columns:repeat(6,minmax(0,1fr))}.o-tuile{grid-column:span 2}.o-tuile:nth-child(n+4){grid-column:span 3}
+.o-colle{position:sticky;bottom:calc(14px + var(--pied));z-index:2}.o-porte .o-colle{bottom:14px}
+dialog.fenetre:not(.vaste){width:100%;max-width:100%;max-height:88dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:22px 22px 0 0}dialog.fenetre:not(.vaste) .corps{padding:22px 18px calc(28px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:no-preference){.o-logos,.o-titre{animation:o-entre .22s ease-out}.o-logos [aria-pressed=true] svg{animation:o-astre .5s cubic-bezier(.3,1.5,.5,1)}}
+@keyframes o-entre{from{opacity:0;transform:translateY(7px)}}@keyframes o-astre{from{transform:rotate(-140deg) scale(.6)}}
+@media(prefers-reduced-motion:reduce){.o *{transition:none!important}}

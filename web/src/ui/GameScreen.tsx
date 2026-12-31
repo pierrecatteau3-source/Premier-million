@@ -1,7 +1,6 @@
 import { useApp } from "@/data/app";
-import { ANALYSE, OBJETS, SUCCES, VOLCAN } from "@/engine";
+import { ANALYSE, OBJETS, SUCCES, VOLCAN } from "@/engine/catalogue";
 import { Boards } from "./Boards";
-import { Dialogs } from "./Dialogs";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
 import { BackToReal, useVerdict } from "./islands/AnalysisIsland";
 import { FirstStep, homeHead } from "./islands/HomeIsland";
@@ -9,7 +8,7 @@ import { settingsHead } from "./islands/SettingsIsland";
 import { MyThings } from "./islands/TheatreIsland";
 import { wealthHead } from "./islands/WealthIsland";
 import { Journal } from "./Journal";
-import { Bubble, Party, Toast } from "./Overlays";
+import { Party, Toast } from "./Overlays";
 import { Panel } from "./Panel";
 import { Stage } from "./Stage";
 import { Story } from "./Story";
@@ -48,7 +47,7 @@ function Head() {
   );
 }
 
-/** Tout le jeu tient dans un écran : l'île, et ce qu'on y touche. */
+/** Les îles. Tout le jeu tient dans un écran : l'île, et ce qu'on y touche. */
 export function GameScreen() {
   const s = useGame();
   const { offline } = useApp();
@@ -57,21 +56,21 @@ export function GameScreen() {
   const figure = s.island === ANALYSE && (s.spot === "machine" || s.spot === "nuage" || s.trials.some(Boolean));
   return (
     <div className="app jeu-entier">
-      <main className={`${pose}${s.story ? " raconte" : ""}${s.spot ? " fiche-ouverte" : ""}${figure ? " chiffre" : ""}`}>
+      <main className={`${pose}${s.story >= 0 ? " raconte" : ""}${s.spot ? " fiche-ouverte" : ""}${figure ? " chiffre" : ""}`}>
         <section className="scene" aria-label={s.map ? "Ton archipel" : NAMES[s.island]}>
           <div className="ciel" style={{ background: SKY.day }} />
           <div className="ciel" style={{ background: SKY.storm, opacity: s.storm ? 1 : 0 }} />
           <div className="ciel" style={{ background: SKY.future, opacity: !s.storm && s.time ? 0.35 + s.time * 0.13 : 0 }} />
           <Stage />
-          {s.map && !s.story && <div className="enseigne"><h1 className="jeu" tabIndex={-1} ref={game.sign as React.RefObject<HTMLHeadingElement>}>Ton archipel</h1><p>Touche une île pour t'y rendre.</p></div>}
+          {s.map && s.story < 0 && <div className="enseigne"><h1 className="jeu" tabIndex={-1} ref={game.sign as React.RefObject<HTMLHeadingElement>}>Ton archipel</h1><p>Touche une île pour t'y rendre.</p></div>}
           {s.waiting && <div className="arrivee" role="status"><p className="jeu">Premier Million</p><p>Les îles arrivent.</p><i /></div>}
           <button type="button" className="archipel sombre" onClick={(e) => game.showMap(e)}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11h18l-4 5-5 5-5-5z" /><path d="M8 11c0-3.500 1.500-7 4-7s4 3.500 4 7" /></svg>
             <span className="jeu">Toutes les îles</span>
           </button>
           <Head />
-          {!s.map && !s.traveling && !s.story && !s.spot && (s.island === HOME ? <FirstStep /> : s.island === THEATRE ? <MyThings /> : null)}
-          {!s.story && <Panel />}
+          {!s.map && !s.traveling && s.story < 0 && !s.spot && (s.island === HOME ? <FirstStep /> : s.island === THEATRE ? <MyThings /> : null)}
+          {s.story < 0 && <Panel />}
           <button type="button" className="entiere jeu sombre" onClick={() => game.wholeIsland()}>Voir l'île entière</button>
           <Story />
           {s.film && <button type="button" className="passer-film sombre jeu" onClick={() => game.skipFilm()}>Passer</button>}
@@ -82,8 +81,6 @@ export function GameScreen() {
         </section>
       </main>
       <Boards />
-      <Dialogs />
-      <Bubble />
     </div>
   );
 }

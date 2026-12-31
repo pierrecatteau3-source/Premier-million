@@ -43,6 +43,11 @@ describe("cours du jour", () => {
     online(["instrument/search", fixtures.lsSearch], ["dataForInstrument", fixtures.lsChart]);
     expect((await quotes(CW8))[0]).toMatchObject({ price: 720.78, source: "Lang & Schwarz", currency: "EUR" });
   });
+  it("donne l'or au gramme, dans sa devise", async () => {
+    online(["GC%3DF", { chart: { result: [{ meta: { currency: "USD", regularMarketPrice: 3110.34768, regularMarketTime: 1798562114 }, timestamp: [1798416000], indicators: { quote: [{ close: [3421.382448] }] } }] } }]);
+    expect(await quotes("metal:XAU")).toMatchObject([{ instrument: "metal:XAU", price: 100, currency: "USD", source: "Yahoo" }]);
+    expect((await history("metal:XAU", "2026-01-01")).body).toMatchObject({ currency: "USD", points: [["2026-12-28", 110]] });
+  });
   it("compte les pence comme des livres", async () => {
     online(["VOD.L", pence]);
     expect((await quotes("equity:VOD.L"))[0]).toMatchObject({ price: 90.5, currency: "GBP" });
@@ -76,7 +81,7 @@ describe("cours du jour", () => {
   });
   it("refuse un instrument mal écrit", async () => {
     online();
-    for (const bad of ["equity:../../etc", "http://x", "crypto:BTC:LU1681043599", "equity:A B"]) expect((await me.post("/prices/quotes", { instruments: [bad] })).status).toBe(400);
+    for (const bad of ["equity:../../etc", "http://x", "crypto:BTC:LU1681043599", "equity:A B", "metal:XAG", "metal:XAU:LU1681043599"]) expect((await me.post("/prices/quotes", { instruments: [bad] })).status).toBe(400);
     expect(calls).toEqual([]);
   });
   it("ne note jamais qui a demandé quoi", async () => {

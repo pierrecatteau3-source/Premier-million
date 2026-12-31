@@ -100,6 +100,18 @@ export async function refresh(facts: Pick<Facts, "assets" | "movements">, market
   return out;
 }
 
+const NO_PRICE = "Je n'ai pas trouvé son cours. Réessaie dans un instant.";
+
+/** Le cours d'une part en euros, pour un placement pas encore noté. */
+export async function priceNow(instrument: string, api: Pick<Api, "quotes" | "rates">, today: string): Promise<number> {
+  const quote = (await api.quotes([instrument]))[0];
+  if (!quote || !(quote.price > 0)) throw new Error(NO_PRICE);
+  if (quote.currency === "EUR") return quote.price;
+  const rate = (await api.rates(quote.currency, addDays(today, -10))).points.at(-1)?.[1] ?? 0;
+  if (!(rate > 0)) throw new Error(NO_PRICE);
+  return quote.price / rate;
+}
+
 /** Les cours au quart d'heure, demandés seulement quand une courbe courte s'ouvre. */
 export async function fetchRecent(instruments: string[], market: Market, api: Pick<Api, "recent">, now = Date.now()): Promise<Recent[]> {
   const out: Recent[] = [];

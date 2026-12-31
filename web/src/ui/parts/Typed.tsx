@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { calme } from "@/engine";
+import { calme } from "@/engine/catalogue";
 
 /** Un texte qui s'écrit tout seul. Rend le nombre de lettres écrites. */
 export function useTyping(text: string): { count: number; speaking: boolean } {

@@ -4,7 +4,7 @@ import { readBackup } from "@/data/backup";
 import { addTrades, fetchTrades } from "@/data/bitpanda";
 import { plural } from "@/domain/format";
 import type { Facts } from "@/domain/types";
-import { game } from "../game";
+import { nav } from "../nav";
 import { Dialog } from "../parts/Dialog";
 import { Field } from "../parts/Field";
 import { useAction } from "../parts/useAction";
@@ -65,8 +65,8 @@ export function RestoreForm({ onClose }: { onClose: () => void }) {
       return { ...found.facts, progress: { ...a, unlocked: { ...b.unlocked, ...a.unlocked }, marks: { ...b.marks, ...a.marks }, quests: { ...b.quests, ...a.quests }, hatched: [...new Set([...a.hatched, ...b.hatched])] } };
     });
     app.setMeta({ welcomed: true });
-    game.closeDialog(true);
-    game.say("Ton archipel est de retour");
+    nav.go("analyse");
+    nav.say("Tes placements sont de retour");
   };
   const mine = facts.assets.length;
   return (

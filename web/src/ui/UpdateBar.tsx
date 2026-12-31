@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { registerSW } from "virtual:pwa-register";
 import { app } from "@/data/app";
-import { useGame } from "./game";
+import { useNav } from "./nav";
 import { PioFace } from "./parts/PioFace";
 
 const CHECK_EVERY = 60 * 60_000;
 
 /** Une nouvelle version est prête : on la propose, sans jamais couper une saisie, le récit de Pio ou une fête. */
 export function UpdateBar() {
-  const { story, film, party } = useGame();
+  const { busy } = useNav();
   const [ready, setReady] = useState(false);
   const [installing, setInstalling] = useState(false);
   const update = useRef<(reload?: boolean) => Promise<void>>(undefined);
@@ -20,7 +20,7 @@ export function UpdateBar() {
       },
     });
   }, []);
-  if (!ready || story || film || party) return null;
+  if (!ready || busy) return null;
   const install = (): void => {
     setInstalling(true);
     void app.settled().then(() => update.current?.(true));

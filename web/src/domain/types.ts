@@ -14,6 +14,10 @@ export interface Asset {
   /** market : le cours vient du serveur. manual : tu donnes la valeur toi-même */
   pricing: "market" | "manual";
   instrument?: string;
+  /** Noté à la main sans prix d'achat : aucune plus-value ne s'affiche */
+  costUnknown?: boolean;
+  /** Noté à la main sans date d'achat : l'achat est posé loin derrière, voir noted.ts */
+  dateUnknown?: boolean;
   createdAt: IsoDate;
 }
 

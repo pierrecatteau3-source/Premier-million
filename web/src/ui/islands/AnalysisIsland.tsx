@@ -3,8 +3,9 @@ import { useApp } from "@/data/app";
 import { climb, monthsTo, risk, weights } from "@/domain/analysis";
 import { eur, plural } from "@/domain/format";
 import { PILLARS, type PerPillar } from "@/domain/types";
-import { PILIERS } from "@/engine";
+import { PILIERS } from "@/engine/catalogue";
 import { game, useGame, YEARS } from "../game";
+import { nav } from "../nav";
 import { Chevron } from "../parts/Chevron";
 import { Gauge } from "../parts/Gauge";
 import { PillarIcon } from "../parts/PillarIcon";
@@ -16,7 +17,7 @@ const level = (score: number): string => (score < 35 ? "faible" : score < 60 ? "
 const COLORS = ["linear-gradient(#f3b483, #dd8a50)", "linear-gradient(#cf7440, #ad5426)", "linear-gradient(#94502c, #743a1c)"];
 
 /** Sans répartition choisie, on ne juge rien : on propose d'en choisir une. */
-const choose = (): void => game.open({ type: "profile" });
+const choose = (): void => nav.go("settings", { tab: "infos" });
 const ChooseTargets = () => <button type="button" className="or lien" style={{ width: "auto" }} onClick={choose}>Choisir ma répartition</button>;
 
 /** Tout ce que l'île Analyse affiche, tempête et voyage dans le temps compris. */
@@ -158,7 +159,7 @@ export function Quests() {
         <div className="panneau fiche">
           <h2 className="jeu t21">Quêtes du mois</h2>
           <p className="petit" style={{ margin: "10px 0 14px" }}>Dis-moi combien tu mets de côté chaque mois, et je te dirai où le placer.</p>
-          <button type="button" className="or lien" onClick={() => game.open({ type: "profile" })}>Régler mon épargne</button>
+          <button type="button" className="or lien" onClick={choose}>Régler mon épargne</button>
         </div>
       )}
     </>

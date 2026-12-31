@@ -1,6 +1,6 @@
 import type { SearchResult } from "@shared/api";
 import { formatInstrument, isIsin, parseInstrument } from "@shared/instruments";
-import { isIsoDate } from "@/domain/dates";
+import { daysBetween, isIsoDate } from "@/domain/dates";
 import type { Asset, AssetKind, Facts, Movement } from "@/domain/types";
 import { firstOversold } from "@/domain/valuation";
 
@@ -104,16 +104,11 @@ export function sameAsset(assets: Asset[], instrument: string): Asset | undefine
 export const missingBuys = (lines: Line[], before: Movement[] = []): string | null =>
   firstOversold([...before, ...lines.map((l): Movement => ({ id: l.id, assetId: "", type: l.type, date: l.date, quantity: l.quantity, amount: l.amount, fees: l.fees }))], []);
 
-/** Plusieurs fichiers d'un même courtier n'en font qu'un. Une opération présente dans deux exports ne compte qu'une fois. */
-export function mergeFiles(files: Pick<Parsed, "source" | "lines">[]): { source: string; lines: Line[] }[] {
-  const all = new Map<string, Map<string, Line>>();
-  for (const { source, lines } of files) {
-    const known = all.get(source) ?? new Map<string, Line>();
-    for (const l of lines) if (!known.has(l.id)) known.set(l.id, l);
-    all.set(source, known);
-  }
-  return [...all].map(([source, lines]) => ({ source, lines: [...lines.values()] }));
-}
+/** Bitpanda numérote autrement ses ordres dans son fichier et par clé : ceux déjà pris par clé se reconnaissent à leur contenu. */
+const twinsOf = (facts: Facts, source: string, instrument: string): Movement[] => {
+  const mine = sameAsset(facts.assets, instrument);
+  return facts.movements.filter((m) => m.assetId === mine?.id && m.externalId?.startsWith(`${source}:`));
+};
 
 /** Range les placements choisis. Une opération déjà connue n'est jamais comptée deux fois. */
 export function addPlacements(facts: Facts, source: string, chosen: { placement: Placement; found: Found }[], today: string, newId: () => string): { facts: Facts; added: number; known: number } {
@@ -122,9 +117,12 @@ export function addPlacements(facts: Facts, source: string, chosen: { placement:
   const movements: Movement[] = [];
   let known = 0;
   for (const { placement, found } of chosen) {
+    const twins = source === "bitpanda" ? twinsOf(facts, source, found.instrument) : [];
     const fresh = placement.lines.filter((l) => {
       const id = `${source}:${l.id}`;
-      if (seen.has(id)) {
+      const twin = twins.findIndex((m) => m.type === l.type && Math.abs(m.quantity - l.quantity) <= l.quantity * 1e-6 && Math.abs(daysBetween(m.date, l.date)) <= 1);
+      if (twin >= 0) twins.splice(twin, 1);
+      if (seen.has(id) || twin >= 0) {
         known++;
         return false;
       }

@@ -1,12 +1,14 @@
+import { readBitpanda } from "./bitpandaFile";
 import type { Parsed } from "./lines";
 import { MAX_FILE, readCsv, readXlsx, type Sheet } from "./tables";
 import { readTradeRepublic } from "./tradeRepublic";
 import { readXtb } from "./xtb";
 
+export * from "./intake";
 export * from "./lines";
 
-export const SOURCES: Record<string, string> = { xtb: "XTB", traderepublic: "Trade Republic" };
-const UNKNOWN = "Je ne reconnais pas ce fichier. Il me faut l'historique des opérations en espèces de XTB (Excel), ou l'export des transactions de Trade Republic (CSV).";
+export const SOURCES: Record<string, string> = { xtb: "XTB", traderepublic: "Trade Republic", bitpanda: "Bitpanda" };
+const UNKNOWN = "Je ne reconnais pas ce fichier. Vérifie que c'est bien l'historique complet, exporté depuis ton courtier.";
 
 /** Reconnaît le courtier à ses colonnes. Le fichier est lu ici, sur l'appareil : il ne part nulle part. */
 export async function readFile(file: Blob): Promise<Parsed> {
@@ -19,7 +21,7 @@ export async function readFile(file: Blob): Promise<Parsed> {
   } catch {
     throw new Error("Ce fichier est abîmé, ou protégé par un mot de passe.");
   }
-  const parsed = sheets.map((s) => readTradeRepublic(s.rows)).find((p) => p !== null) ?? readXtb(sheets);
+  const parsed = sheets.map((s) => readTradeRepublic(s.rows) ?? readBitpanda(s.rows)).find((p) => p !== null) ?? readXtb(sheets);
   if (!parsed) throw new Error(UNKNOWN);
   if (!parsed.lines.length) throw new Error("Aucun achat, aucune vente et aucun dividende dans ce fichier. Vérifie la période choisie à l'export.");
   return parsed;

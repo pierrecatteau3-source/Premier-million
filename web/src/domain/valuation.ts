@@ -1,5 +1,5 @@
 import type { IsoDate } from "@shared/api";
-import { addDays, addMonths, endOfMonth, fromIso, monthOf, toIso } from "./dates";
+import { addDays, addMonths, daysBetween, endOfMonth, fromIso, monthOf, toIso } from "./dates";
 import { PILLARS, type Asset, type Estimate, type Market, type Movement, type PerPillar } from "./types";
 
 /**
@@ -26,7 +26,7 @@ const byDate = (a: { date: IsoDate; id: string; type?: string }, b: { date: IsoD
   a.date < b.date ? -1 : a.date > b.date ? 1 : (a.type === "sell" ? 1 : 0) - (b.type === "sell" ? 1 : 0) || (a.id < b.id ? -1 : 1);
 
 /** Une division d'action multiplie les parts achetées avant elle. */
-const splitFactor = (splits: Points, date: IsoDate): number => splits.reduce((f, [d, ratio]) => (d > date ? f * ratio : f), 1);
+export const splitFactor = (splits: Points, date: IsoDate): number => splits.reduce((f, [d, ratio]) => (d > date ? f * ratio : f), 1);
 
 const EPSILON = 1e-9;
 
@@ -89,6 +89,19 @@ export class Ledger {
     this.movements = facts.movements.filter((m) => this.perAsset.has(m.assetId)).sort(byDate);
     for (const m of this.movements) this.perAsset.get(m.assetId)!.movements.push(m);
     for (const e of [...facts.estimates].sort(byDate)) this.perAsset.get(e.assetId)?.estimates.push(e);
+    this.movements = this.movements.map((m) => this.fairCost(m));
+    for (const m of this.movements) {
+      const entry = this.perAsset.get(m.assetId)!;
+      if (entry.asset.costUnknown) entry.movements = entry.movements.map((x) => (x.id === m.id ? m : x));
+    }
+  }
+
+  /** Prix d'achat inconnu d'un actif coté : le premier achat compte au cours de son jour, pour n'inventer aucun gain. */
+  private fairCost(m: Movement): Movement {
+    const { asset, movements } = this.perAsset.get(m.assetId)!;
+    if (!asset.costUnknown || asset.pricing !== "market" || m.id !== movements[0]?.id) return m;
+    const price = this.priceAt(asset, m.date);
+    return price ? { ...m, amount: price.value * m.quantity * splitFactor(this.splitsOf(asset), m.date) } : m;
   }
 
   get firstDate(): IsoDate | null {
@@ -183,18 +196,33 @@ export class Ledger {
     return this.manualValue(asset.id, date);
   }
 
-  /** Suivi à la main : la dernière valeur donnée, plus ce qui a été versé ou retiré depuis. `before` : juste avant ce mouvement. */
+  /**
+   * Suivi à la main : la dernière valeur donnée, plus ce qui a été versé ou retiré depuis.
+   * Entre deux valeurs connues, ce qui a été gagné s'étale jour après jour. `before` : juste avant ce mouvement.
+   */
   private manualValue(assetId: string, date: IsoDate, before?: string): number {
     const entry = this.perAsset.get(assetId);
     if (!entry) return 0;
     let base: Estimate | null = null;
-    for (const e of entry.estimates) if (before ? e.date < date : e.date <= date) base = e;
-    let value = base?.value ?? 0;
-    for (const m of entry.movements) {
-      if (m.date > date || m.id === before) break;
-      if (m.type === "income" || (base && m.date <= base.date)) continue;
-      value += m.type === "buy" ? m.amount : -m.amount;
+    let next: Estimate | null = null;
+    for (const e of entry.estimates) {
+      if (before ? e.date < date : e.date <= date) base = e;
+      else next ??= e;
     }
+    const from = base?.date ?? entry.movements[0]?.date;
+    if (!from || date < from) return 0;
+    let value = base?.value ?? 0;
+    let expected = value;
+    let passed = false;
+    for (const m of entry.movements) {
+      passed ||= m.date > date || m.id === before;
+      if (passed && (!next || m.date > next.date)) break;
+      if (m.type === "income" || (base && m.date <= base.date)) continue;
+      const flow = m.type === "buy" ? m.amount : -m.amount;
+      expected += flow;
+      if (!passed) value += flow;
+    }
+    if (next) value += (next.value - expected) * (from < next.date ? daysBetween(from, date) / daysBetween(from, next.date) : 1);
     return Math.max(0, value);
   }
 
@@ -216,6 +244,10 @@ export class Ledger {
       if (m.type === "income") total += m.amount - m.fees;
     }
     return total;
+  }
+
+  feesAt(date: IsoDate): number {
+    return this.movements.reduce((total, m) => (m.date <= date ? total + m.fees : total), 0);
   }
 
   totalAt(date: IsoDate): number {

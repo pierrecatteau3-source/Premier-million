@@ -1,7 +1,7 @@
 import { useApp } from "@/data/app";
 import { status } from "@/domain/achievements";
 import { isOpen } from "@/domain/unlocks";
-import { OBJETS, SUCCES } from "@/engine";
+import { OBJETS, SUCCES } from "@/engine/catalogue";
 import { game, THEATRE, useGame } from "./game";
 import { Gauge } from "./parts/Gauge";
 import { thingState, whereName } from "./things";

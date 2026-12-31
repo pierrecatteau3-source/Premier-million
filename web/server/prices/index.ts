@@ -6,6 +6,7 @@ import { HOUR, MINUTE } from "../security";
 import { requireSession } from "../session";
 import { cryptoHistory, cryptoQuote, cryptoRecent, findCoins } from "./crypto";
 import { daily, getJson } from "./http";
+import { goldHistory, goldQuote, goldRecent } from "./gold";
 import { justEtfHistory, justEtfQuote } from "./justetf";
 import { lsHistory, lsQuote, lsRecent } from "./langschwarz";
 import { yahooHistory, yahooQuote, yahooRecent, yahooSearch } from "./yahoo";
@@ -20,11 +21,11 @@ async function firstOf<T>(...sources: (false | (() => Promise<T | null>))[]): Pr
 }
 
 const quoteOf = ({ kind, symbol, isin }: Instrument) =>
-  kind === "crypto" ? cryptoQuote(symbol) : firstOf(() => yahooQuote(symbol), !!isin && (() => justEtfQuote(isin)), !!isin && (() => lsQuote(isin)));
+  kind === "metal" ? goldQuote() : kind === "crypto" ? cryptoQuote(symbol) : firstOf(() => yahooQuote(symbol), !!isin && (() => justEtfQuote(isin)), !!isin && (() => lsQuote(isin)));
 const historyOf = ({ kind, symbol, isin }: Instrument, from: string) =>
-  kind === "crypto" ? cryptoHistory(symbol, from) : firstOf(() => yahooHistory(symbol, from), !!isin && (() => justEtfHistory(isin, from)), !!isin && (() => lsHistory(isin, from)));
+  kind === "metal" ? goldHistory(from) : kind === "crypto" ? cryptoHistory(symbol, from) : firstOf(() => yahooHistory(symbol, from), !!isin && (() => justEtfHistory(isin, from)), !!isin && (() => lsHistory(isin, from)));
 const recentOf = ({ kind, symbol, isin }: Instrument) =>
-  kind === "crypto" ? cryptoRecent(symbol) : firstOf(() => yahooRecent(symbol), !!isin && (() => lsRecent(isin)));
+  kind === "metal" ? goldRecent() : kind === "crypto" ? cryptoRecent(symbol) : firstOf(() => yahooRecent(symbol), !!isin && (() => lsRecent(isin)));
 
 /**
  * Un cours demandé par dix amis n'est cherché qu'une fois. Le cache ne dit pas qui l'a demandé.

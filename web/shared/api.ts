@@ -39,6 +39,14 @@ export interface AdminUser {
   createdAt: number;
 }
 
+/* ── Courtiers demandés ── */
+/** Le nom d'un courtier que l'appli ne lit pas encore. Au moins une lettre, et jamais de quoi écrire un message. */
+export const brokerSchema = z.object({ name: z.string().check(z.trim(), z.regex(/^(?=.*\p{L})[\p{L}\p{N} .&'’+-]{2,40}$/u, "Écris juste le nom du courtier")) });
+export interface BrokerRequest {
+  name: string;
+  count: number;
+}
+
 /* ── Groupes ── */
 export const groupNameSchema = z.object({ name: z.string().check(z.trim(), z.minLength(1, "Donne un nom au groupe"), z.maxLength(30, "30 caractères au plus")) });
 export const joinSchema = z.object({ code: codeSchema });

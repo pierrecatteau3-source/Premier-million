@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evolution, priceEvolution, recentNeeds } from "@/domain/evolution";
+import { evolution, result, priceEvolution, recentNeeds, usualSaving, yearlyReturn } from "@/domain/evolution";
 import type { Recent } from "@/domain/types";
 import { asset, buy, estimate, income, ledger, manual, market, quote, sell, series } from "./helpers";
 
@@ -37,6 +37,15 @@ describe("ce qu'une période a rapporté", () => {
     }
   });
 
+  it("donne le même bilan sans dessiner la courbe", () => {
+    const [a, h] = [asset(), manual()];
+    const l = ledger({ assets: [a, h], movements: [buy(a, "2024-11-27", 700, 10, { fees: 5 }), sell(a, "2026-12-23", 208, 2, { fees: 1 }), buy(h, "2025-12-01", 5000), income(h, "2026-12-24", 40)] }, market({ series: [series(CW8, days)], quotes: [live], recent: [lately] }), TODAY);
+    for (const period of ["day", "month", "year", "all"] as const) {
+      const { start, gain, ratio, put, income: received, fees } = evolution(l, period, NOW)!;
+      expect(result(l, period, NOW)).toEqual({ start, gain, ratio, put, income: received, fees });
+    }
+  });
+
   it("repart du bon jour, même quand la courbe saute des jours", () => {
     const a = asset();
     const l = ledger({ assets: [a], movements: [buy(a, "2020-01-02", 500, 10)] }, market({ series: [series(CW8, days)] }), TODAY);
@@ -51,7 +60,7 @@ describe("ce qu'une période a rapporté", () => {
   });
 });
 
-describe("un jour et une semaine", () => {
+describe("un jour, et les tout premiers jours", () => {
   const a = asset();
   const held = { assets: [a], movements: [buy(a, "2026-01-05", 900, 10)] };
 
@@ -69,8 +78,8 @@ describe("un jour et une semaine", () => {
   });
 
   it("se contente des clôtures sans cours à l'heure, sans jamais tomber à zéro", () => {
-    const e = evolution(ledger(held, market({ series: [series(CW8, days)] }), TODAY), "week", NOW)!;
-    expect(Math.min(...e.points.map((p) => p.value))).toBe(1000);
+    const e = evolution(ledger(held, market({ series: [series(CW8, days)] }), TODAY), "day", NOW)!;
+    expect(Math.min(...e.points.map((p) => p.value))).toBe(1060);
     expect(e.points.at(-1)!.value).toBe(1100);
     const fresh = ledger({ assets: [a], movements: [buy(a, TODAY, 1120, 10)] }, market(), TODAY);
     expect(evolution(fresh, "day", NOW)!.points.every((p) => p.value === 1120)).toBe(true);
@@ -84,7 +93,7 @@ describe("un jour et une semaine", () => {
 
   it("montre une courbe à l'heure dès le premier jour, sur toutes les périodes", () => {
     const l = ledger({ assets: [a], movements: [buy(a, "2026-12-28", 1070, 10)] }, market({ series: [series(CW8, days)], quotes: [live], recent: [lately] }), TODAY);
-    for (const period of ["week", "month", "year", "all"] as const) {
+    for (const period of ["month", "year", "all"] as const) {
       const e = evolution(l, period, NOW)!;
       expect(e).toMatchObject({ hourly: true, whole: true, put: 1070 });
       expect(e.gain).toBeCloseTo(50);
@@ -95,6 +104,38 @@ describe("un jour et une semaine", () => {
     const [b, c, h] = [asset({ instrument: "crypto:BTC" }), asset({ instrument: "crypto:ETH" }), manual()];
     const l = ledger({ assets: [a, b, c, h], movements: [...held.movements, buy(b, "2026-01-05", 10, 1), sell(b, "2026-02-05", 10, 1), buy(c, "2026-01-05", 10, 1), sell(c, "2026-12-27", 10, 1), buy(h, "2026-01-05", 10)] }, market(), TODAY);
     expect(recentNeeds(l)).toEqual([CW8, "crypto:ETH"]);
+  });
+});
+
+describe("les frais, le rendement par an et l'épargne habituelle", () => {
+  const h = manual();
+  it("ne compte que les frais de la période", () => {
+    const a = asset();
+    const l = ledger({ assets: [a], movements: [buy(a, "2025-01-02", 800, 10, { fees: 4 }), buy(a, "2026-12-22", 1020, 10, { fees: 3 })] }, market({ series: [series(CW8, days)] }), TODAY);
+    expect(["month", "all"].map((p) => evolution(l, p as "month" | "all", NOW)!.fees)).toEqual([3, 7]);
+  });
+
+  it("retrouve le rendement qui explique la valeur d'aujourd'hui", () => {
+    const l = ledger({ assets: [h], movements: [buy(h, "2025-12-29", 1000)], estimates: [estimate(h, TODAY, 1100)] }, market(), TODAY);
+    expect(yearlyReturn(l)).toBeCloseTo(0.1, 6);
+    const twice = ledger({ assets: [h], movements: [buy(h, "2024-12-29", 1000), buy(h, "2025-12-29", 1000)], estimates: [estimate(h, TODAY, 2310)] }, market(), TODAY);
+    expect(yearlyReturn(twice)).toBeCloseTo(0.1, 3);
+  });
+
+  it("se tait quand c'est trop tôt, ou quand la date et le prix manquent", () => {
+    expect(yearlyReturn(ledger({ assets: [h], movements: [buy(h, "2026-12-01", 1000)] }, market(), TODAY))).toBeNull();
+    const [vague, free] = [manual({ dateUnknown: true }), manual({ costUnknown: true })];
+    expect(yearlyReturn(ledger({ assets: [vague, free], movements: [buy(vague, "2020-01-01", 10), buy(free, "2020-01-01", 10)] }, market(), TODAY))).toBeNull();
+  });
+
+  it("devine l'épargne du mois avec les fichiers seulement, et seulement si elle est régulière", () => {
+    const a = asset();
+    const monthly = (months: string[], amount: number) => months.map((m, i) => buy(a, `${m}-05`, amount, 1, { externalId: `xtb:${i}` }));
+    const of = (movements: ReturnType<typeof monthly>) => usualSaving(ledger({ assets: [a], movements }, market(), TODAY));
+    expect(of(monthly(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], 203))).toBe(200);
+    expect(of([...monthly(["2026-08", "2026-09", "2026-10"], 200), buy(a, "2026-10-20", 3000, 1, { externalId: "xtb:gros" })])).toBe(200);
+    expect(of(monthly(["2026-10", "2026-11"], 200))).toBeNull();
+    expect(of(monthly(["2026-08", "2026-09", "2026-10"], 200).map((m) => ({ ...m, externalId: undefined })))).toBeNull();
   });
 });
 

@@ -3,8 +3,9 @@ import { climb, monthsTo } from "@/domain/analysis";
 import { addMonths, monthName, monthOf } from "@/domain/dates";
 import { eur, num, signed } from "@/domain/format";
 import { isOpen } from "@/domain/unlocks";
-import { OBJETS, SUCCES } from "@/engine";
+import { OBJETS, SUCCES } from "@/engine/catalogue";
 import { game, THEATRE, useGame, WEALTH } from "../game";
+import { nav } from "../nav";
 import { Gauge } from "../parts/Gauge";
 import { duration, goalName, goalTitle, planSentence, whenReached } from "../words";
 
@@ -114,8 +115,7 @@ export function FirstStep() {
   if (facts.assets.length) return null;
   return (
     <div className="bas">
-      <button type="button" className="or lien premier" onClick={() => game.open({ type: "asset" })}>Ajouter mon premier placement</button>
-      <button type="button" className="sombre lien" onClick={() => game.open({ type: "import" })}>J'en ai déjà plusieurs</button>
+      <button type="button" className="or lien premier" onClick={() => nav.go("add")}>Ajouter mes placements</button>
     </div>
   );
 }

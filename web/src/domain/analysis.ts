@@ -58,6 +58,34 @@ export function monthsUntil(target: number, value: number, monthlySaving: number
 /** Le même calcul pour tout ce que tu possèdes. L'argent de côté compte, mais on ne lui suppose aucun rendement. */
 export const monthsTo = (target: number, wealth: number, { emergencyFund, monthlySaving }: Pick<Profile, "emergencyFund" | "monthlySaving">): number | null => monthsUntil(target - emergencyFund, wealth - emergencyFund, monthlySaving);
 
+export interface Path {
+  /** null : pas en 50 ans */
+  months: number | null;
+  /** Une valeur par an, la première aujourd'hui */
+  grown: number[];
+  /** La même épargne, sans rendement */
+  saved: number[];
+}
+
+/** La route vers un montant, avec l'épargne et le rendement choisis par la personne. L'épargne ne bouge pas. */
+export function pathTo(target: number, wealth: number, monthlySaving: number, yearlyRate: number): Path {
+  const LONGEST = 600;
+  const next = (value: number, rate: number): number => value * (1 + rate / 12) + monthlySaving;
+  let months = 0;
+  for (let v = wealth; v < target && months < LONGEST; months++) v = next(v, yearlyRate);
+  const never = months >= LONGEST;
+  const years = never ? 40 : Math.max(5, Math.ceil(months / 12) + 2);
+  const follow = (rate: number): number[] => {
+    const out = [wealth];
+    for (let m = 1, v = wealth; m <= years * 12; m++) {
+      v = next(v, rate);
+      if (m % 12 === 0) out.push(v);
+    }
+    return out;
+  };
+  return { months: never ? null : months, grown: follow(yearlyRate), saved: follow(0) };
+}
+
 /** À une cible près : l'écart toléré, en points. */
 export const TOLERANCE = 2;
 

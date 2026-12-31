@@ -10,5 +10,15 @@ export const positive = (text: string, what: string): string => {
 };
 export const optional = (text: string): string => (text.trim() && readNumber(text) === null ? "Écris un nombre, ou laisse vide" : "");
 export const amountOf = (text: string): number => readNumber(text) ?? 0;
-/** Un nombre déjà enregistré, réécrit comme on le taperait. */
-export const typed = (n: number): string => (n ? String(n).replace(".", ",") : "");
+export const birthFault = (text: string, today: string): string => {
+  if (!text.trim()) return "";
+  const year = amountOf(text);
+  const now = Number(today.slice(0, 4));
+  return Number.isInteger(year) && year >= now - 100 && year <= now - 10 ? "" : "Écris une année, comme 1995";
+};
+/** Un nombre déjà enregistré, réécrit comme on le taperait : « 80 000 », « 12,5 ». */
+export const typed = (n: number): string => {
+  if (!n) return "";
+  const [whole, cents] = String(n).split(".");
+  return whole!.replace(/\B(?=(\d{3})+$)/g, " ") + (cents ? `,${cents}` : "");
+};

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResult } from "@shared/api";
-import { addPlacements, dateOf, find, mergeFiles, missingBuys, numberOf, placementsOf, readFile, type Found, type Line } from "@/data/imports";
+import { addPlacements, dateOf, find, missingBuys, nameAll, numberOf, placementsOf, readFile, takeIn, takeOut, type Found, type Line } from "@/data/imports";
 import { readCsv, readXlsx } from "@/data/imports/tables";
 import { tickerOf } from "@/data/imports/xtb";
-import { asset, facts } from "./helpers";
+import { asset, buy, facts } from "./helpers";
 import { xlsx } from "./zip";
 
 /* ── Trade Republic : les colonnes de son « Transaktionsexport » ── */
@@ -109,10 +109,35 @@ describe("XTB", () => {
   });
 });
 
-describe("Plusieurs fichiers d'un coup", () => {
-  it("se rangent par courtier, sans compter deux fois une opération", async () => {
-    const files = await Promise.all([trFile(TR_BUY), trFile(TR_BUY, { ...TR_BUY, transaction_id: "a2" }), xtbFile([XTB_BUY])].map(readFile));
-    expect(mergeFiles(files).map((f) => [f.source, f.lines.map((l) => l.id)])).toEqual([["traderepublic", ["a1", "a2"]], ["xtb", ["71"]]]);
+/* ── Bitpanda : les colonnes de son « Trade History », sous quelques lignes de présentation ── */
+const BP_HEAD = "Transaction ID,Timestamp,Transaction Type,In/Out,Amount Fiat,Fiat,Amount Asset,Asset,Asset market price,Asset market price currency,Asset class,Product ID,Fee,Fee asset,Spread,Spread Currency,Tax Fiat";
+const bp = (o: Record<string, string>): string => BP_HEAD.split(",").map((k) => `"${o[k] ?? "-"}"`).join(",");
+const BP_BUY = { "Transaction ID": "T1", Timestamp: "2026-03-04T12:33:11+01:00", "Transaction Type": "buy", "In/Out": "outgoing", "Amount Fiat": "100.00", Fiat: "EUR", "Amount Asset": "0.00200000", Asset: "BTC", "Asset class": "Cryptocurrency" };
+const bpFile = (...rows: Record<string, string>[]): Blob => new Blob([["Disclaimer: All data is without guarantee", "Prenom Nom", "", BP_HEAD, ...rows.map(bp)].join("\n")]);
+
+describe("Bitpanda", () => {
+  it("lit les achats et les ventes de cryptos, sous les lignes de présentation", async () => {
+    const { source, lines } = await readFile(bpFile(BP_BUY, { ...BP_BUY, "Transaction ID": "T2", "Transaction Type": "sell", "Amount Fiat": "55.50", "Amount Asset": "0.001", Fee: "0.75", "Fee asset": "EUR" }));
+    expect(source).toBe("bitpanda");
+    expect(lines).toEqual([
+      { id: "T1", type: "buy", date: "2026-03-04", code: "BTC", crypto: true, name: "BTC", quantity: 0.002, amount: 100, fees: 0 },
+      { id: "T2", type: "sell", date: "2026-03-04", code: "BTC", crypto: true, name: "BTC", quantity: 0.001, amount: 55.5, fees: 0.75 },
+    ]);
+  });
+
+  it("laisse de côté l'argent, les récompenses, les métaux et les autres monnaies", async () => {
+    const { lines, skipped } = await readFile(bpFile(BP_BUY, { ...BP_BUY, "Transaction Type": "deposit", Asset: "EUR" }, { ...BP_BUY, "Transaction Type": "transfer(stake)" }, { ...BP_BUY, Asset: "XAU", "Asset class": "Metal" }, { ...BP_BUY, Fiat: "USD" }));
+    expect(lines).toHaveLength(1);
+    expect([...skipped.values()]).toEqual([2, 1, 1]);
+  });
+
+  it("ne reprend pas un ordre déjà importé par clé, qui portait un autre numéro", async () => {
+    const btc = asset({ instrument: "crypto:BTC", pillar: "crypto", kind: "crypto" });
+    const before = facts({ assets: [btc], movements: [buy(btc, "2026-03-04", 100, 0.002, { externalId: "bitpanda:cle-1" })] });
+    const { lines } = await readFile(bpFile(BP_BUY, { ...BP_BUY, "Transaction ID": "T3" }));
+    const { facts: after, intake } = takeIn(before, "bitpanda", [{ placement: placementsOf(lines)[0]!, found: { instrument: "crypto:BTC", name: "Bitcoin", kind: "crypto" } }], "2026-12-29", newId);
+    expect(after.movements.map((m) => m.externalId)).toEqual(["bitpanda:cle-1", "bitpanda:T3"]);
+    expect(intake.added[0]).toMatchObject({ created: false, bought: 100 });
   });
 });
 
@@ -144,6 +169,19 @@ describe("Ranger les placements", () => {
     const { facts: next } = addPlacements(facts({ assets: [mine] }), "xtb", [{ placement: placementsOf([line()])[0]!, found: FOUND }], "2026-12-29", newId);
     expect(next.assets).toEqual([mine]);
     expect(next.movements[0]!.assetId).toBe(mine.id);
+  });
+
+  it("range tout de suite ce qui est sûr, dit le reste, et sait tout retirer", async () => {
+    const mine = asset({ name: "Air Liquide", instrument: "equity:AI.PA" });
+    const old = asset({ name: "Bitcoin", pillar: "crypto", kind: "crypto", instrument: "crypto:BTC" });
+    const start = facts({ assets: [mine, old], movements: [buy(mine, "2026-01-02", 100, 1, { externalId: "xtb:0" }), buy(old, "2026-01-02", 100, 1)] });
+    const lines = [line(), line({ id: "2", code: "AI.PA", amount: 180 }), line({ id: "3", code: "TTE.PA", name: "TTE.FR", type: "sell", date: "2026-02-01" }), line({ id: "4", code: "BTC", crypto: true }), line({ id: "5", code: "??", name: "Inconnu" })];
+    const named = await nameAll({ lines }, async () => []);
+    const { facts: after, intake } = takeIn(start, "xtb", named, "2026-12-29", newId);
+    expect(intake).toMatchObject({ added: [{ created: true, bought: 500 }, { assetId: mine.id, created: false, bought: 180 }], known: 0, short: [{ name: "TTE.FR", before: "2026-02-01" }], noted: [{ name: "Bitcoin", assetId: old.id }], lost: ["Inconnu"] });
+    expect(after.movements).toHaveLength(4);
+    expect(intake.added.reduce(takeOut, after)).toEqual(start);
+    expect(takeIn(after, "xtb", named.slice(0, 2), "2026-12-29", newId)).toMatchObject({ facts: after, intake: { added: [], known: 2 } });
   });
 
   it("voit qu'il manque des achats", () => {

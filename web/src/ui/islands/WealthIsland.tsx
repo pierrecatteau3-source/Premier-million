@@ -3,13 +3,14 @@ import { useApp } from "@/data/app";
 import { eur, percent, quantity, signed } from "@/domain/format";
 import { PILLARS, type Asset, type Movement } from "@/domain/types";
 import type { AssetState } from "@/domain/valuation";
-import { calme, PILIERS } from "@/engine";
+import { calme, PILIERS } from "@/engine/catalogue";
 import { Evolution } from "../Evolution";
 import { game, useGame } from "../game";
+import { nav } from "../nav";
 import { Chevron } from "../parts/Chevron";
 import { Choices } from "../parts/Choices";
 import { PillarIcon } from "../parts/PillarIcon";
-import { nick, pillarName, pillarOf, priceLine, roughly, shortDate } from "../words";
+import { nick, pillarName, pillarOf, priceLine, roughly, shortDate, verb } from "../words";
 
 const tint = (gain: number): string => (gain < -0.0005 ? "rouge" : "vert");
 
@@ -44,7 +45,7 @@ export function BalloonCard() {
   const { holdings } = view.context;
   const today = view.ledger.today;
   const h = holdings[Math.min(s.asset, holdings.length - 1)];
-  const act = (kind: Movement["type"], asset: Asset) => () => game.open({ type: "movement", assetId: asset.id, kind });
+  const act = (kind: Movement["type"], asset: Asset) => () => nav.open({ type: "movement", assetId: asset.id, kind });
   if (!h) return null;
   return (
         <div className="panneau fiche">
@@ -56,9 +57,9 @@ export function BalloonCard() {
             <button type="button" className="or lien" onClick={act("buy", h.asset)}>{h.asset.pricing === "market" ? "Acheter" : "Verser"}</button>
             <button type="button" className="sombre lien" onClick={act("sell", h.asset)}>{h.asset.pricing === "market" ? "Vendre" : "Retirer"}</button>
             <button type="button" className="sombre lien" onClick={act("income", h.asset)}>Revenu reçu</button>
-            {h.asset.pricing === "manual" ? <button type="button" className="sombre lien" onClick={() => game.open({ type: "estimate", assetId: h.asset.id })}>Sa valeur</button> : <button type="button" className="sombre lien" onClick={() => game.open({ type: "asset", asset: h.asset })}>Modifier</button>}
+            {h.asset.pricing === "manual" ? <button type="button" className="sombre lien" onClick={() => nav.open({ type: "estimate", assetId: h.asset.id })}>Sa valeur</button> : <button type="button" className="sombre lien" onClick={() => nav.open({ type: "asset", asset: h.asset })}>Modifier</button>}
           </div>
-          {h.asset.pricing === "manual" && <button type="button" className="sombre lien" style={{ marginTop: 9 }} onClick={() => game.open({ type: "asset", asset: h.asset })}>Modifier</button>}
+          {h.asset.pricing === "manual" && <button type="button" className="sombre lien" style={{ marginTop: 9 }} onClick={() => nav.open({ type: "asset", asset: h.asset })}>Modifier</button>}
         </div>
   );
 }
@@ -195,7 +196,7 @@ export function PortfolioDetails() {
           <h3 className="jeu t21" style={{ marginBottom: 12 }}>Vendus, ou pas encore achetés</h3>
           <div className="lignes-portefeuille">
             {idle.map((a) => (
-              <button key={a.id} type="button" className="placement" onClick={() => game.open(traded.has(a.id) ? { type: "asset", asset: a } : { type: "movement", assetId: a.id, kind: "buy" })}>
+              <button key={a.id} type="button" className="placement" onClick={() => nav.open(traded.has(a.id) ? { type: "asset", asset: a } : { type: "movement", assetId: a.id, kind: "buy" })}>
                 <PillarIcon pillar={pillarOf(a)} size={34} />
                 <span className="coupe" title={a.name}>{nick(a.name)}</span>
                 <span className="doux serre">{traded.has(a.id) ? "Vendu" : "Aucun achat"}</span>
@@ -207,8 +208,6 @@ export function PortfolioDetails() {
     </>
   );
 }
-
-const verb = (m: Movement, a: Asset): string => (m.type === "income" ? "Revenu" : a.pricing === "manual" ? (m.type === "buy" ? "Versement" : "Retrait") : m.type === "buy" ? "Achat" : "Vente");
 
 /** Le coffre : la courbe, puis les mouvements. */
 export function WealthDetails() {
@@ -229,7 +228,7 @@ export function WealthDetails() {
           {(all ? moves : moves.slice(0, 6)).map((m) => {
             const asset = assets.get(m.assetId)!;
             return (
-              <button key={m.id} type="button" className="rang touche" onClick={() => game.open({ type: "movement", assetId: asset.id, kind: m.type, movement: m })} aria-label={`Modifier : ${verb(m, asset)} ${asset.name}, ${eur(m.amount)}, ${shortDate(m.date)}`}>
+              <button key={m.id} type="button" className="rang touche" onClick={() => nav.open({ type: "movement", assetId: asset.id, kind: m.type, movement: m })} aria-label={`Modifier : ${verb(m, asset)} ${asset.name}, ${eur(m.amount)}, ${shortDate(m.date)}`}>
                 <PillarIcon pillar={pillarOf(asset)} size={36} />
                 <span style={{ flex: "1 1 auto" }}><span className="coupe" style={{ fontSize: 17 }}>{nick(asset.name)}</span><span className="doux coupe" style={{ fontSize: 14, fontWeight: 400 }}>{verb(m, asset)}, {shortDate(m.date)}{m.quantity > 0 ? `, ${roughly(m.quantity)} ${m.quantity >= 2 ? "parts" : "part"}` : ""}</span></span>
                 <span className="jeu num jaune serre montant">{m.type === "sell" ? "−" : "+"}{eur(m.amount)}</span>

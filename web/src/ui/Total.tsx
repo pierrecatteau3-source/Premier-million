@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { whole } from "@/domain/format";
-import { calme } from "@/engine";
+import { calme } from "@/engine/catalogue";
 
 /** Le total de l'île Analyse, qui défile jusqu'à sa nouvelle valeur. */
 export function Total({ value }: { value: number }) {

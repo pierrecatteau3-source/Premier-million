@@ -2,34 +2,25 @@ import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
 import { climb, isBalanced, project, STORM_DROP, sum, weights } from "@/domain/analysis";
-import type { Period } from "@/domain/evolution";
 import { plural } from "@/domain/format";
 import { isGated, isOpen, nextIsland, openKey, unlockHint, visitKey } from "@/domain/unlocks";
-import { PILLARS, type Asset, type Movement, type PerPillar } from "@/domain/types";
-import { AMARRES, ANALYSE, calme, CORPS, FAMILLES, Ile, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, PILIERS, SECRETS, VOLCAN } from "@/engine";
+import { PILLARS, type PerPillar } from "@/domain/types";
+import { Ile } from "@/engine";
+import { AMARRES, ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, PILIERS, SECRETS, VOLCAN } from "@/engine/catalogue";
+import { nav, saveImage } from "./nav";
 
 export const HOME = 0, WEALTH = 1, THEATRE = 3, SETTINGS = 4;
 export const YEARS = [0, 1, 5, 10, 20];
 
-export type DialogState =
-  | { type: "asset"; asset?: Asset }
-  | { type: "movement"; assetId: string; kind: Movement["type"]; movement?: Movement }
-  | { type: "estimate"; assetId: string }
-  /** `back` : ouvert depuis « Ajoute ce que tu as déjà », on y revient en fermant */
-  | { type: "holdings" | "file" | "bitpanda" | "restore"; back?: boolean }
-  | { type: "profile" | "import" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" };
-
 /** Les grands panneaux, ouverts par un objet de l'île. */
-export type Board = "friends" | "history" | "portfolio" | "analysis" | "collection" | "data" | "trophies";
-
-/** Les questions du tout début, dans l'ordre, puis l'arrivée d'une île. */
-export type IntroStep = "back" | "hello" | "mist" | "goal" | "saving" | "birth" | "owned" | "later";
-export type Story = { step: IntroStep } | { step: "island"; island: number };
+export type Board = "friends" | "history" | "portfolio" | "analysis" | "collection" | "trophies";
 
 /** Les objets de chaque île, en plus de Pio et des repères numérotés. */
 export const PLACES: Record<number, string[]> = { 0: ["maison", "camp"], 1: ["coffre", "gonfler", "tableau"], 2: ["pancarte", "machine"], 3: ["rideau"], 4: ["coffre"], 5: [] };
 /** Ces objets ouvrent un grand panneau. */
-const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "1:tableau": "portfolio", "2:pancarte": "analysis", "3:rideau": "collection", "4:coffre": "data" };
+const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "1:tableau": "portfolio", "2:pancarte": "analysis", "3:rideau": "collection" };
+/** Ceux-là mènent à un autre écran. */
+const DOORS: Record<string, () => void> = { "1:gonfler": () => nav.go("add"), "4:coffre": () => nav.go("settings", { tab: "data" }) };
 
 export interface UiState {
   /** L'écran d'arrivée, avant la première image */
@@ -43,16 +34,14 @@ export interface UiState {
   /** L'objet touché : sa fiche est ouverte et la caméra est dessus. Vide : tout est fermé */
   spot: string;
   board: Board | null;
-  /** Pio raconte : le tout début, ou une île qui sort de la brume */
-  story: Story | null;
+  /** L'île qui sort de la brume, racontée par Pio. -1 : il se tait */
+  story: number;
   /** Le film du volcan tourne */
   film: boolean;
   /* Accueil, Patrimoine, Réglages : le repère choisi */
   flag: number;
   asset: number;
   setting: number;
-  /** La période de toutes les courbes */
-  period: Period;
   /** Le portefeuille : un placement par ligne, ou rangé par pilier */
   portfolio: "each" | "pillars";
   /** Les piliers et les placements dépliés dans le portefeuille */
@@ -75,9 +64,7 @@ export interface UiState {
   /* Par-dessus tout */
   toast: number;
   party: { title: string; text: string } | null;
-  bubble: string;
   book: boolean;
-  dialog: DialogState | null;
 }
 
 export interface Simulation {
@@ -122,7 +109,7 @@ class Game extends Store<UiState> {
   private calmUntil = 0;
   private fresh = -1;
   private veiled = false;
-  private introDue = false;
+  private owned = 0;
   private touchedAt = 0;
   private storms = 0;
   private eruptions = 0;
@@ -130,20 +117,21 @@ class Game extends Store<UiState> {
 
   constructor() {
     super({
-      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: "month", portfolio: "each", unfolded: [], pillar: 0, ...REAL,
-      thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, bubble: "", book: false, dialog: null,
+      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: -1, film: false, flag: 0, asset: 0, setting: 0, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
+      thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, book: false,
     });
   }
 
   /* ── Vie de l'île ── */
   mount(): void {
-    this.set({ waiting: true, map: false, traveling: false, island: HOME, spot: "", board: null, story: null, film: false, ...REAL, trying: -1, book: false });
-    this.veiled = this.introDue = false;
+    this.set({ waiting: true, map: false, traveling: false, island: HOME, spot: "", board: null, story: -1, film: false, ...REAL, trying: -1, book: false });
+    this.veiled = false;
+    this.owned = 0;
     this.fresh = -1;
     this.calmUntil = 0;
     window.addEventListener("keydown", this.escape);
-    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), app.onWon((ids, quests) => this.celebrate(ids, quests))];
-    app.onSaveFailed = () => this.say("L'enregistrement a échoué. Libère de la place sur l'appareil, puis réessaie.", 6000);
+    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push())];
+    nav.celebrate((ids, quests) => this.celebrate(ids, quests));
     this.timers.slow = setTimeout(() => this.arrive(false), 14_000);
     try {
       this.engine = new Ile(this.canvas.current!, this.view.current!, this.labels, "Normal", this.cloud.current, {
@@ -181,7 +169,10 @@ class Game extends Store<UiState> {
     this.parties = [];
     this.engine?.arreter();
     this.engine = null;
-    this.state = { ...this.state, toast: -1, party: null, bubble: "", dialog: null, board: null, story: null, spot: "", film: false };
+    this.sent = "";
+    nav.celebrate(null);
+    this.state = { ...this.state, toast: -1, party: null, board: null, story: -1, spot: "", film: false };
+    if (nav.state.busy) nav.set({ busy: false });
   }
 
   private buttons({ current }: Ref): ArrayLike<HTMLElement> {
@@ -199,13 +190,19 @@ class Game extends Store<UiState> {
       if (now.getHours() < 5) this.mark("lune");
       if (now.getMonth() === 0 && now.getDate() === 1) this.mark("feux");
     }, 4200);
-    if (!app.state.meta.welcomed && !app.state.facts.assets.length) this.timers.welcome = setTimeout(() => { this.introDue = true; this.flow(); }, plunge ? 2300 : 300);
   }
 
   /** Envoie au moteur des tailles et des parts. Il ne s'en sert que si elles ont changé. */
   private sent = "";
   private push(): void {
     const s = this.state;
+    const busy = s.story >= 0 || s.film || !!s.party;
+    if (nav.state.busy !== busy) return nav.set({ busy });
+    /* Un placement effacé : son ballon n'est plus là, sa fiche se ferme */
+    const { length } = app.state.facts.assets;
+    const gone = length < this.owned && s.island === WEALTH && /^\d+$/.test(s.spot);
+    this.owned = length;
+    if (gone) return this.closeSpot();
     if (s.flat) this.lay();
     if (app.state.phase !== "ready") return;
     this.timers.flow = later(this.timers.flow, () => this.flow(), 350);
@@ -275,7 +272,7 @@ class Game extends Store<UiState> {
     if (s.film) return;
     if (!isOpen(app.state.facts.progress.marks, island)) {
       const hint = unlockHint(app.state.view.context, island);
-      if (hint) this.say(`Encore dans la brume. ${hint}.`, 3200);
+      if (hint) nav.say(`Encore dans la brume. ${hint}.`, 3200);
       return;
     }
     if (!s.map && s.island === island) return then ? this.openSpot(then) : undefined;
@@ -289,7 +286,7 @@ class Game extends Store<UiState> {
     if (island === VOLCAN && !this.foundVolcano) {
       /* Il ne se montre qu'une fois comme ça */
       this.engine?.montrerCible("");
-      if (this.engine?.filmer()) return this.set({ ...next, story: null, traveling: false, film: true });
+      if (this.engine?.filmer()) return this.set({ ...next, story: -1, traveling: false, film: true });
       this.timers.found = later(this.timers.found, () => this.discoverVolcano(), 300);
     }
     this.set({ ...next, traveling: !quick });
@@ -298,7 +295,7 @@ class Game extends Store<UiState> {
     const arrived = (): void => {
       this.set({ traveling: false });
       if (then) this.openSpot(then);
-      else if (first && !this.state.story) this.engine?.visiter(this.targets());
+      else if (first && this.state.story < 0) this.engine?.visiter(this.targets());
       if (first) this.mark(visitKey(island));
     };
     if (quick) arrived();
@@ -341,7 +338,7 @@ class Game extends Store<UiState> {
   /** Un objet touché : la caméra s'approche et sa fiche s'ouvre. Touché encore : on revient. */
   touch(spot: string): void {
     const s = this.state;
-    if (s.story || s.map || s.film || s.traveling) return;
+    if (s.story >= 0 || s.map || s.film || s.traveling) return;
     const now = Date.now();
     const again = now - this.touchedAt < 350;
     this.touchedAt = now;
@@ -375,7 +372,7 @@ class Game extends Store<UiState> {
     if (island === SETTINGS && i === 3) return this.openBook();
     const board = BOARDS[`${island}:${spot}`];
     if (board === "analysis") this.backToReal();
-    const open = board ? () => this.set({ board }) : island === WEALTH && spot === "gonfler" ? () => this.open({ type: "asset" }) : null;
+    const open = board ? () => this.set({ board }) : DOORS[`${island}:${spot}`];
     if (!open) return;
     /* On voit d'abord la caméra s'approcher */
     if (calme() || !this.engine) open();
@@ -419,15 +416,15 @@ class Game extends Store<UiState> {
   /** Un toucher dans le vide : la fiche se ferme. S'il n'y en a pas, tout ce qui se touche brille un instant. */
   private touchNothing(): void {
     const { story, spot, traveling, film, map } = this.state;
-    if (story || traveling || film || map) return;
+    if (story >= 0 || traveling || film || map) return;
     if (spot) return this.closeSpot();
     this.engine?.approcher(null);
     this.engine?.visiter(this.targets());
   }
 
   private escape = (e: KeyboardEvent): void => {
-    const { dialog, board, book, spot, film } = this.state;
-    if (e.key !== "Escape" || dialog || board || book) return;
+    const { board, book, spot, film } = this.state;
+    if (e.key !== "Escape" || nav.state.dialog || board || book) return;
     if (film) this.skipFilm();
     else if (spot) this.closeSpot();
   };
@@ -442,30 +439,11 @@ class Game extends Store<UiState> {
   }
 
   /* ── Pio raconte ── */
-  /** Une étape du tout début. Chaque réponse est enregistrée tout de suite. */
-  tell(step: IntroStep): void {
-    if (step === "mist") this.showMap();
-    else {
-      if (this.state.map || this.state.island !== HOME) this.goTo(HOME);
-      const spot = { back: "pio", hello: "pio", goal: "1", saving: "maison", birth: "pio", owned: null, later: null }[step];
-      this.engine?.approcher(spot, spot === "1" ? 0.62 : spot === "pio" ? 0.42 : undefined);
-    }
-    this.set({ story: { step } });
-  }
-
-  /** Fin du début, réponses données ou pas. */
-  endIntro(): void {
-    this.set({ story: null });
-    app.setMeta({ welcomed: true });
-    if (this.state.map) this.goTo(HOME);
-    else this.engine?.approcher(null);
-  }
-
   private reveal(island: number): void {
     this.fresh = island;
     this.calmUntil = Date.now() + 25_000;
     this.closeSpot();
-    this.set({ story: { step: "island", island } });
+    this.set({ story: island });
     this.showMap();
     /* La brume se lève une fois la carte en vue */
     this.timers.mist = setTimeout(() => this.mark(openKey(island)), calme() || !this.engine ? 0 : 1500);
@@ -474,25 +452,17 @@ class Game extends Store<UiState> {
   /** Après une île présentée : on y va, ou on reste sur la carte. */
   endReveal(go: boolean): void {
     const { story } = this.state;
-    if (story?.step !== "island") return;
+    if (story < 0) return;
     clearTimeout(this.timers.mist);
-    this.mark(openKey(story.island));
-    this.set({ story: null });
-    if (go) this.goTo(story.island);
+    this.mark(openKey(story));
+    this.set({ story: -1 });
+    if (go) this.goTo(story);
   }
 
-  /** Une chose à la fois : la fin du début, puis une île qui s'ouvre, puis les fêtes en attente. */
+  /** Une chose à la fois : une île qui s'ouvre, puis les fêtes en attente. */
   private flow(): void {
     const s = this.state;
-    if (app.state.phase !== "ready" || s.waiting || s.traveling || s.dialog || s.board || s.film || s.book) return;
-    if (s.story) {
-      if (s.story.step !== "island" && app.state.facts.movements.length) this.endIntro();
-      return;
-    }
-    if (this.introDue) {
-      this.introDue = false;
-      return this.tell(Object.keys(app.state.facts.progress.unlocked).length ? "back" : "hello");
-    }
+    if (app.state.phase !== "ready" || s.waiting || s.traveling || nav.state.dialog || s.board || s.film || s.book || s.story >= 0) return;
     const idle = !s.spot && !this.simulate().trying && s.trying < 0 && s.toast < 0 && !s.party;
     const next = nextIsland(app.state.view.context);
     if (next !== null && idle) {
@@ -543,7 +513,7 @@ class Game extends Store<UiState> {
   }
 
   toggleStorm(): void {
-    if (!(app.state.view.context.value > 0)) return this.say("Rien à secouer : ton île est encore vide");
+    if (!(app.state.view.context.value > 0)) return nav.say("Rien à secouer : ton île est encore vide");
     const storm = !this.state.storm;
     this.set({ storm, spot: storm ? "nuage" : "", time: 0 });
     this.engine?.approcher(null);
@@ -612,7 +582,7 @@ class Game extends Store<UiState> {
     const { ile } = OBJETS[n]!;
     this.set({ trying: on ? n : -1 });
     if (!on) return;
-    this.say("Aperçu : pas encore gagné");
+    nav.say("Aperçu : pas encore gagné");
     if (ile !== THEATRE) this.goTo(ile, e);
   }
 
@@ -643,24 +613,13 @@ class Game extends Store<UiState> {
 
   /* ── Réglages ── */
   setImage(image: 0 | 1 | 2): void {
-    app.commit((f) => ({ ...f, progress: { ...f.progress, image } }));
+    saveImage(image);
     this.engine?.imager(image);
   }
 
   openBook(): void {
     this.set({ book: true });
     this.engine?.feuilleter();
-  }
-
-  open(dialog: DialogState): void {
-    this.set({ dialog });
-  }
-  /** `all` : ne pas revenir à la fenêtre d'avant. */
-  closeDialog(all = false): void {
-    const { dialog } = this.state;
-    if (!all && dialog && "back" in dialog && dialog.back) return this.open({ type: "import" });
-    this.set({ dialog: null });
-    if (this.state.spot === "gonfler") this.closeSpot();
   }
 
   /* ── Fêtes ── */
@@ -702,11 +661,6 @@ class Game extends Store<UiState> {
     if (!next) return;
     this.set({ party: { title: next[0], text: next[1] } });
     this.timers.party = later(this.timers.party, () => this.set({ party: null }), next[2]);
-  }
-
-  say(bubble: string, ms = 2600): void {
-    this.set({ bubble });
-    this.timers.bubble = later(this.timers.bubble, () => this.set({ bubble: "" }), ms);
   }
 }
 

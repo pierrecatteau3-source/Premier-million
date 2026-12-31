@@ -1,0 +1,57 @@
+import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
+import { Add, Import } from "./add/Import";
+import { Analyse } from "./analyse/Analyse";
+import { Dialogs } from "./Dialogs";
+import { nav, useNav } from "./nav";
+import { Settings } from "./settings/Settings";
+import { BottomBar, TopBar } from "./tool/Bars";
+import { Door } from "./tool/Door";
+
+/* La 3D ne se charge que pour ceux qui ouvrent les îles */
+const GameScreen = lazy(() => import("./GameScreen").then((m) => ({ default: m.GameScreen })));
+
+/** Les îles n'ont pas pu se charger, faute de réseau : le reste de l'appli continue. */
+class Harbor extends Component<{ children: ReactNode }, { lost: boolean }> {
+  override state = { lost: false };
+  static getDerivedStateFromError(): { lost: boolean } {
+    return { lost: true };
+  }
+  override render(): ReactNode {
+    if (!this.state.lost) return this.props.children;
+    return (
+      <div className="o o-attente" role="alert">
+        <p>Les îles n'ont pas pu s'ouvrir.</p>
+        <button type="button" className="o-bt o-or" onClick={() => location.reload()}>Réessayer</button>
+      </div>
+    );
+  }
+}
+
+function Screen() {
+  const { view, visit } = useNav();
+  if (view === "start") return <Door step={2} title="Où sont tes placements ?" wide><Import first /></Door>;
+  if (view === "add") return <Add key={visit} />;
+  if (view === "settings") return <Settings />;
+  if (view === "analyse") return <Analyse />;
+  return (
+    <div className="o-sous-barre">
+      <Harbor><Suspense fallback={<div className="o o-attente" role="status"><p>Les îles arrivent</p></div>}><GameScreen /></Suspense></Harbor>
+    </div>
+  );
+}
+
+/** L'appli une fois connecté : les barres, un écran, et ce qui s'ouvre par-dessus. */
+export function Shell() {
+  const { view, bubble } = useNav();
+  useLayoutEffect(() => nav.begin(), []);
+  const bars = view !== "start";
+  return (
+    <>
+      {bars && <TopBar />}
+      <Screen />
+      {bars && <BottomBar />}
+      <div className="app o-fenetres"><Dialogs /></div>
+      <div role="status">{bubble && <p className="o o-mot">{bubble}</p>}</div>
+    </>
+  );
+}

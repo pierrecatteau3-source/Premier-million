@@ -4,9 +4,9 @@ import { showCode } from "@shared/codes";
 import { api } from "@/data/api";
 import { useApp } from "@/data/app";
 import { plural } from "@/domain/format";
-import { PAR_ID, SUCCES } from "@/engine";
+import { PAR_ID, SUCCES } from "@/engine/catalogue";
 import { invitationLink, shareOrCopy } from "./device";
-import { game } from "./game";
+import { nav } from "./nav";
 import { groups, useGroups } from "./groupList";
 import { Medal } from "./parts/Medal";
 import { useAction } from "./parts/useAction";
@@ -39,7 +39,7 @@ function GroupCard({ group }: { group: Group }) {
   const { busy, error, run } = useAction();
   const invite = (): void => void run(async () => {
     const done = await shareOrCopy(`Rejoins « ${group.name} » sur Premier Million. Ton code : ${showCode(group.code)}.`, invitationLink(group.code));
-    if (done === "copied") game.say("Invitation copiée, tu n'as plus qu'à la coller");
+    if (done === "copied") nav.say("Invitation copiée, tu n'as plus qu'à la coller");
   });
   const alone = group.members.length === 1;
   const QUESTIONS = {
@@ -93,7 +93,7 @@ export function Groups() {
     <section>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "18px 40px", marginBottom: 28 }}>
         <p className="doux">Tes amis voient ton pseudo, ton niveau et tes succès. Jamais tes montants.</p>
-        <div className="boutons"><button type="button" className="or lien" onClick={() => game.open({ type: "newGroup" })}>Créer un groupe</button><button type="button" className="sombre lien" onClick={() => game.open({ type: "joinGroup" })}>J'ai un code</button></div>
+        <div className="boutons"><button type="button" className="or lien" onClick={() => nav.open({ type: "newGroup" })}>Créer un groupe</button><button type="button" className="sombre lien" onClick={() => nav.open({ type: "joinGroup" })}>J'ai un code</button></div>
       </div>
       {error && <div className="alerte" role="status"><p>{error}</p><button type="button" className="sombre choix" onClick={() => void groups.load(true)}>Réessayer</button></div>}
       {!list && !error && <p className="petit">Je vais chercher tes amis…</p>}

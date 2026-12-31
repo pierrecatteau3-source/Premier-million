@@ -3,18 +3,13 @@ import { useApp } from "@/data/app";
 import { climb } from "@/domain/analysis";
 import { eur, percent, plural } from "@/domain/format";
 import { isOpen, unlockHint } from "@/domain/unlocks";
-import { AMARRES, ANALYSE, FAMILLES, ILES, OBJETS, PAR_FAMILLE, PILIERS, SUCCES, VOLCAN } from "@/engine";
+import { AMARRES, ANALYSE, FAMILLES, ILES, OBJETS, PAR_FAMILLE, PILIERS, SUCCES, VOLCAN } from "@/engine/catalogue";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
+import { IMAGES } from "./nav";
 import { placeName } from "./things";
 import { arrival, goalName, nick } from "./words";
 
 type Marker = { spot: string; name: string; text: string; ready?: boolean };
-
-export const IMAGES = [
-  { name: "Nette", text: "Le rendu le plus détaillé. C'est le réglage de départ." },
-  { name: "Fluide", text: "Un peu moins fin, avec des mouvements plus souples." },
-  { name: "Légère", text: "Pour un petit appareil ou une batterie faible." },
-] as const;
 
 /** L'île en 3D, et le nom de ses objets. Le moteur ne montre que celui de l'objet sous le curseur. */
 export function Stage() {

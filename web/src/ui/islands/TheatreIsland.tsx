@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "@/data/app";
-import { CORPS, OBJETS, LIEUX, PAR_LIEU, type Thing } from "@/engine";
+import { CORPS, OBJETS, LIEUX, PAR_LIEU, type Thing } from "@/engine/catalogue";
 import { game, useGame } from "../game";
 import { Choices } from "../parts/Choices";
 import { ThingImage } from "../parts/ThingImage";

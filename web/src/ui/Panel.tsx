@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ANALYSE, FAMILLES, VOLCAN } from "@/engine";
+import { ANALYSE, FAMILLES, VOLCAN } from "@/engine/catalogue";
 import { game, HOME, SETTINGS, THEATRE, useGame, WEALTH } from "./game";
 import { PillarCard, StormCard, TimeTravel } from "./islands/AnalysisIsland";
 import { FlagCard, HouseCard } from "./islands/HomeIsland";

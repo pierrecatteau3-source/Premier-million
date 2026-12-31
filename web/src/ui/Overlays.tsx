@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { OBJETS, SUCCES } from "@/engine";
+import { OBJETS, SUCCES } from "@/engine/catalogue";
 import { useGame } from "./game";
 import { Medal } from "./parts/Medal";
 import { ThingImage } from "./parts/ThingImage";
@@ -31,10 +31,4 @@ export function Party() {
       <div className="jeu" style={{ marginTop: 16, fontSize: 22 }}>{party.text}</div>
     </div>
   );
-}
-
-export function Bubble() {
-  const { bubble, story, party } = useGame();
-  /* Quand Pio raconte, sa bande prend déjà le bas de l'écran */
-  return bubble && !story ? <div className={`bulle or${party ? " haute" : ""}`} role="status">{bubble}</div> : null;
 }

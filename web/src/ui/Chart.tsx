@@ -3,6 +3,7 @@ import { longDate } from "@/domain/dates";
 import type { Point } from "@/domain/evolution";
 import { signed } from "@/domain/format";
 import { axis, timeTicks } from "./axis";
+import { labels } from "./tool/scale";
 import { dayAndHour } from "./words";
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
   gains?: boolean;
   marks?: { id: string; at: number; value: number; type: "buy" | "sell" }[];
   color?: string;
+  /** L'écran Analyse : une seule teinte, des repères courts */
+  plain?: boolean;
 };
 
 export const GOLD = "#f2c75c";
@@ -24,19 +27,21 @@ export const GOLD = "#f2c75c";
 const widthOf = (label: string): number => [...label].reduce((sum, c) => sum + (/[\s,]/.test(c) ? 0.5 : 1), 0);
 
 /** Une courbe et son repère. Entre les deux, vert quand tu gagnes, rouge quand tu perds. Le doigt, la souris ou les flèches lisent un point. */
-export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD }: Props) {
+export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD, plain = false }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const id = useId();
   const n = points.length - 1;
   const [from, to] = [points[0]!.at, points[n]!.at];
   const drawn = useMemo(() => {
     const values = [...points.flatMap((p) => [p.value, p.base]), ...marks.map((m) => m.value)];
-    const { low, high, marks: grads } = axis(Math.min(...values), Math.max(...values));
+    const { low, high, marks: rounds } = axis(Math.min(...values), Math.max(...values));
+    const short = labels(rounds.map((g) => g.value));
+    const grads = plain && rounds.every((g) => Number.isInteger(g.value)) ? rounds.map((g, i) => ({ ...g, label: short[i]! })) : rounds;
     const x = (time: number): number => ((time - from) / (to - from)) * 1000;
     const y = (v: number): number => 300 * (1 - (Math.max(low, v) - low) / (high - low));
     const line = (key: "value" | "base"): string => points.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(1)} ${y(p[key]).toFixed(1)}`).join("");
     return { x, y, value: line("value"), base: line("base"), grads, ticks: timeTicks(from, to) };
-  }, [points, marks, from, to]);
+  }, [points, marks, from, to, plain]);
   const { x, y } = drawn;
 
   const read = (e: PointerEvent<HTMLDivElement>): void => {
@@ -63,8 +68,12 @@ export function Chart({ points, hourly, label, names, format, gains = false, mar
           <clipPath id={`${id}-bas`}><path d={`${drawn.base}L1000 320L0 320Z`} /></clipPath>
         </defs>
         <path d={drawn.grads.map((g) => `M0 ${y(g.value).toFixed(1)}H1000`).join("")} fill="none" stroke="#3a2a19" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        <path d={`${drawn.value}L1000 320L0 320Z`} fill="#9ccf72" fillOpacity=".2" clipPath={`url(#${id}-haut)`} />
-        <path d={`${drawn.value}L1000 -20L0 -20Z`} fill="#ff7a5c" fillOpacity=".24" clipPath={`url(#${id}-bas)`} />
+        {plain ? <path d={`${drawn.value}L1000 300L0 300Z`} fill={color} fillOpacity=".1" /> : (
+          <>
+            <path d={`${drawn.value}L1000 320L0 320Z`} fill="#9ccf72" fillOpacity=".2" clipPath={`url(#${id}-haut)`} />
+            <path d={`${drawn.value}L1000 -20L0 -20Z`} fill="#ff7a5c" fillOpacity=".24" clipPath={`url(#${id}-bas)`} />
+          </>
+        )}
         <path d={drawn.base} fill="none" stroke="#b39c76" strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
         <path d={drawn.value} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -75,12 +84,20 @@ export function Chart({ points, hourly, label, names, format, gains = false, mar
         <>
           <div className="fil" style={{ left: `${left}%`, opacity: 1 }} />
           <div className="point" style={{ background: color, left: `${left}%`, top: `${y(point.value) / 3}%`, opacity: 1 }} />
-          <div className="info" style={{ left: `${left}%`, top: 8, opacity: 1, transform: left > 50 ? "translateX(calc(-100% - 16px))" : "translateX(16px)" }}>
-            <span className="doux">{when(point)}</span>
-            <span><strong className="num">{format(point.value)}</strong> {names[0]}</span>
-            <span><strong className="num">{format(point.base)}</strong> {names[1]}</span>
-            {gains && <span><strong className={`num ${point.gain <= -0.5 ? "rouge" : "vert"}`}>{signed(point.gain)}</strong> depuis le départ</span>}
-          </div>
+          {plain ? (
+            <div className="o-lecture num" style={{ left: `${left}%`, transform: `translateX(${left > 60 ? "calc(-100% - 12px)" : "12px"})` }}>
+              <b>{format(point.value)}</b>
+              <span className={point.gain <= -0.5 ? "o-perte" : "o-gain"}>{signed(point.gain)}</span>
+              <span className="o-doux">{when(point)}</span>
+            </div>
+          ) : (
+            <div className="info" style={{ left: `${left}%`, top: 8, opacity: 1, transform: left > 50 ? "translateX(calc(-100% - 16px))" : "translateX(16px)" }}>
+              <span className="doux">{when(point)}</span>
+              <span><strong className="num">{format(point.value)}</strong> {names[0]}</span>
+              <span><strong className="num">{format(point.base)}</strong> {names[1]}</span>
+              {gains && <span><strong className={`num ${point.gain <= -0.5 ? "rouge" : "vert"}`}>{signed(point.gain)}</strong> depuis le départ</span>}
+            </div>
+          )}
         </>
       )}
     </div>

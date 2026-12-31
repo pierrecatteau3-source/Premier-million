@@ -115,11 +115,28 @@ describe("suivi à la main", () => {
     expect(l.state(h).gain).toBe(30_000);
   });
 
+  it("étale le gain entre deux valeurs connues, sans marche d'escalier", () => {
+    const h = manual();
+    const l = ledger({ assets: [h], movements: [buy(h, "2026-12-01", 1000), buy(h, "2026-12-11", 500)], estimates: [estimate(h, "2026-12-21", 1700)] });
+    expect(["2026-11-30", "2026-12-01", "2026-12-06", "2026-12-11", "2026-12-21", "2026-12-28"].map((d) => Math.round(l.totalAt(d)))).toEqual([0, 1000, 1050, 1600, 1700, 1700]);
+  });
+
   it("vide l'actif quand il est vendu en entier, même au-dessus de sa valeur", () => {
     const h = manual();
     const l = ledger({ assets: [h], movements: [buy(h, "2020-03-01", 100), sell(h, "2026-12-01", 150)], estimates: [estimate(h, "2026-12-01", 0)] });
     expect(l.state(h)).toMatchObject({ value: 0, cost: 0, realized: 50 });
     expect(l.holdings()).toHaveLength(0);
+  });
+});
+
+describe("prix d'achat inconnu", () => {
+  it("compte l'actif coté au cours de son premier jour, sans toucher aux achats suivants", () => {
+    const a = asset({ costUnknown: true });
+    const l = ledger({ assets: [a], movements: [buy(a, "2026-12-21", 1, 10), buy(a, "2026-12-23", 208, 2)] }, market({ series: [series(CW8, week)] }));
+    expect(l.investedAt("2026-12-22")).toBe(1000);
+    expect(l.investedAt("2026-12-24")).toBe(1208);
+    expect(l.gainAt("2026-12-21")).toBe(0);
+    expect(l.only(() => true).investedAt("2026-12-24")).toBe(1208);
   });
 });
 

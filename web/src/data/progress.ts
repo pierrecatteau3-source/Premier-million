@@ -5,7 +5,7 @@ import { monthOf } from "@/domain/dates";
 import { monthPlan, questId, type MonthPlan } from "@/domain/quests";
 import type { Facts, Market } from "@/domain/types";
 import { Ledger } from "@/domain/valuation";
-import { CORPS, OBJETS, PAR_ID, PAR_LIEU, SUCCES } from "@/engine";
+import { CORPS, OBJETS, PAR_ID, PAR_LIEU, SUCCES } from "@/engine/catalogue";
 import type { Meta } from "./vault";
 
 /** Tout ce qui se calcule à partir des faits et des cours. */
