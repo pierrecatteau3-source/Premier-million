@@ -96,6 +96,8 @@ Conséquences :
 - Plus de PostgreSQL, de Prisma ni de Railway. `CLAUDE.md` a été réécrit pour la nouvelle app.
 - Vider le navigateur ou perdre l'appareil **efface tout**. La sauvegarde fait donc partie de la première version.
 - Se connecter sur un nouvel appareil rend le niveau et les groupes, **pas le patrimoine** : il faut le fichier de sauvegarde.
+- Une courbe compare toujours la valeur à un repère : ce qu'il y avait au départ, plus les versements. L'écart est le gain
+  de la période (`web/src/domain/evolution.ts`), et un versement n'est jamais pris pour un gain.
 - 19 succès révèlent un montant (11 caps, 5 paliers de gains, 2 d'épargne, et un secret qui demande au moins 1 000 €). Ils
   restent sur l'appareil, ne donnent pas de points et ne partent jamais au serveur. Le pourcentage vers le million non plus.
 
@@ -156,6 +158,10 @@ Sources de secours pour les actions et ETF, testées le 29/12/2026 depuis ce PC,
 introuvable), Boursorama (accès fermé). Les cours viennent de places différentes : 0,1 % d'écart constaté sur CW8.
 
 - Paris arrive avec 16 à 19 min de retard. On affiche « différé 15 min », pas « temps réel ».
+- Courbes sur 1 jour et 7 jours (31/12/2026) : cours au quart d'heure des huit derniers jours, par `/api/prices/recent`.
+  Yahoo puis Lang & Schwarz (journée en cours) pour les actions, Binance, Yahoo puis Kraken pour les cryptos. Demandés
+  seulement quand une de ces courbes s'ouvre, gardés 15 min sur le serveur, en mémoire sur l'appareil. Sans eux, la courbe
+  suit les clôtures.
 - Source en panne : on garde le dernier prix connu avec son heure, jamais un zéro.
 - La clé BitPanda reste sur l'appareil et ne passe pas par le relais.
 

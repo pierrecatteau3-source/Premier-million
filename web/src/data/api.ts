@@ -1,4 +1,4 @@
-import type { AdminUser, ApiError, Group, Me, PriceHistory, PriceQuote, PublicProgress, RateHistory, SearchResult } from "@shared/api";
+import type { AdminUser, ApiError, Group, Me, PriceHistory, PriceQuote, PriceRecent, PublicProgress, RateHistory, SearchResult } from "@shared/api";
 
 /** Une réponse du serveur qui n'est pas un succès. status 0 : pas de réseau. */
 export class ServerError extends Error {
@@ -47,6 +47,7 @@ export const api = {
   search: (q: string) => call<SearchResult[]>("POST", "/prices/search", { q }),
   quotes: (instruments: string[]) => call<PriceQuote[]>("POST", "/prices/quotes", { instruments }),
   history: (instrument: string, from: string) => call<PriceHistory>("POST", "/prices/history", { instrument, from }),
+  recent: (instrument: string) => call<PriceRecent>("POST", "/prices/recent", { instrument }),
   rates: (currency: string, from: string) => call<RateHistory>("POST", "/prices/rates", { currency, from }),
 };
 export type Api = typeof api;

@@ -1,12 +1,13 @@
 import { MAX_QUOTES } from "@shared/api";
 import { addDays } from "@/domain/dates";
-import type { Facts, Market, Quote, Rates, Series } from "@/domain/types";
+import type { Facts, Market, Quote, Rates, Recent, Series } from "@/domain/types";
 import type { Api } from "./api";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const QUOTE_AGE = 5 * MINUTE;
 const HISTORY_AGE = 12 * HOUR;
+const RECENT_AGE = 15 * MINUTE;
 
 /** Ce qu'il faut savoir du marché : chaque actif coté, depuis son premier mouvement. */
 export function needs(facts: Pick<Facts, "assets" | "movements">): Map<string, string> {
@@ -99,8 +100,25 @@ export async function refresh(facts: Pick<Facts, "assets" | "movements">, market
   return out;
 }
 
+/** Les cours au quart d'heure, demandés seulement quand une courbe courte s'ouvre. */
+export async function fetchRecent(instruments: string[], market: Market, api: Pick<Api, "recent">, now = Date.now()): Promise<Recent[]> {
+  const out: Recent[] = [];
+  await each(instruments.filter((i) => now - (market.recent.get(i)?.fetchedAt ?? 0) > RECENT_AGE), 4, async (instrument) => {
+    try {
+      const { currency, points } = await api.recent(instrument);
+      out.push({ instrument, currency, points, fetchedAt: now });
+    } catch (e) {
+      /* Aucune source : on garde ce qu'on sait et on ne redemande pas tout de suite. Sans réseau, on réessaiera */
+      const known = market.recent.get(instrument);
+      if (e && typeof e === "object" && "status" in e && e.status === 502) out.push({ instrument, currency: known?.currency ?? "EUR", points: known?.points ?? [], fetchedAt: now });
+    }
+  });
+  return out;
+}
+
 export function merge(market: Market, r: Refresh): Market {
   return {
+    ...market,
     series: r.series.length ? new Map([...market.series, ...r.series.map((s) => [s.instrument, s] as const)]) : market.series,
     quotes: r.quotes.length ? new Map([...market.quotes, ...r.quotes.map((q) => [q.instrument, q] as const)]) : market.quotes,
     rates: r.rates.length ? new Map([...market.rates, ...r.rates.map((x) => [x.currency, x] as const)]) : market.rates,

@@ -1,5 +1,5 @@
-import type { PriceHistory, PriceQuote } from "@shared/api";
-import { daily, getJson, isoOf, isPrice } from "./http";
+import type { PriceHistory, PriceQuote, PriceRecent } from "@shared/api";
+import { daily, getJson, isoOf, isPrice, quarters } from "./http";
 
 /** Secours pour les cryptos absentes de Binance et de Yahoo, comme Vision (VSN). En euros, sans compte. */
 const BASE = "https://api.kraken.com/0/public";
@@ -10,10 +10,21 @@ export async function krakenQuote(symbol: string): Promise<Omit<PriceQuote, "ins
   return isPrice(price) ? { price, currency: "EUR", at: Date.now(), source: "Kraken" } : null;
 }
 
+type Candle = [number, string, string, string, string];
+
+async function candles(symbol: string, minutes: number): Promise<Candle[]> {
+  const r = await getJson<{ result?: Record<string, unknown> }>(`${BASE}/OHLC?pair=${symbol}EUR&interval=${minutes}`);
+  const rows = Object.entries(r?.result ?? {}).find(([name]) => name !== "last")?.[1];
+  return Array.isArray(rows) ? (rows as Candle[]) : [];
+}
+
 /** Kraken remonte à 720 jours au plus. */
 export async function krakenHistory(symbol: string, from: string): Promise<Omit<PriceHistory, "instrument"> | null> {
-  const r = await getJson<{ result?: Record<string, unknown> }>(`${BASE}/OHLC?pair=${symbol}EUR&interval=1440`);
-  const rows = Object.entries(r?.result ?? {}).find(([name]) => name !== "last")?.[1];
-  const points = daily(Array.isArray(rows) ? (rows as [number, string, string, string, string][]).map((x) => [isoOf(x[0] * 1000), Number(x[4])]) : [], from);
+  const points = daily((await candles(symbol, 1440)).map((x) => [isoOf(x[0] * 1000), Number(x[4])]), from);
   return points.length ? { currency: "EUR", source: "Kraken", points, splits: [] } : null;
+}
+
+export async function krakenRecent(symbol: string): Promise<Omit<PriceRecent, "instrument"> | null> {
+  const points = quarters((await candles(symbol, 15)).map((x) => [x[0] * 1000, Number(x[4])]));
+  return points.length ? { currency: "EUR", source: "Kraken", points } : null;
 }

@@ -20,6 +20,14 @@ export const isoOf = (ms: number): string => new Date(ms).toISOString().slice(0,
 const CENTS: Record<string, string> = { GBp: "GBP", GBX: "GBP", ILA: "ILS", ZAc: "ZAR" };
 export const inUnits = (currency: string): { currency: string; divide: number } => (CENTS[currency] ? { currency: CENTS[currency], divide: 100 } : { currency, divide: 1 });
 
+/** De quoi couvrir sept jours, plus la veille. */
+export const RECENT_DAYS = 8;
+export const recentStart = (): number => Date.now() - RECENT_DAYS * 86_400_000;
+
+/** Les points au quart d'heure, dans l'ordre, sans les trous. */
+export const quarters = (points: [number, number][]): [number, number][] =>
+  points.filter(([at, value]) => at >= recentStart() && isPrice(value)).map(([at, value]): [number, number] => [at, Number(value.toPrecision(9))]).sort(([a], [b]) => a - b);
+
 /** Un point par jour, dans l'ordre, le dernier de la journée l'emporte. */
 export function daily(points: Iterable<[string, number]>, from: string): [string, number][] {
   const days = new Map<string, number>();

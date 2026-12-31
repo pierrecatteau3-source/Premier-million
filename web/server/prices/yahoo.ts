@@ -1,6 +1,6 @@
-import type { PriceHistory, PriceQuote, SearchResult } from "@shared/api";
+import type { PriceHistory, PriceQuote, PriceRecent, SearchResult } from "@shared/api";
 import { formatInstrument, isIsin } from "@shared/instruments";
-import { daily, getJson, inUnits, isoOf, isPrice } from "./http";
+import { daily, getJson, inUnits, isoOf, isPrice, quarters, recentStart } from "./http";
 
 const BASE = "https://query1.finance.yahoo.com";
 
@@ -15,7 +15,7 @@ interface Chart {
   };
 }
 
-const chart = async (symbol: string, query: string) => (await getJson<Chart>(`${BASE}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&${query}`))?.chart?.result?.[0];
+const chart = async (symbol: string, query: string, interval = "1d") => (await getJson<Chart>(`${BASE}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&${query}`))?.chart?.result?.[0];
 
 export async function yahooQuote(symbol: string): Promise<Omit<PriceQuote, "instrument"> | null> {
   const meta = (await chart(symbol, "range=1d"))?.meta;
@@ -36,6 +36,15 @@ export async function yahooHistory(symbol: string, from: string): Promise<Omit<P
   if (!points.length) return null;
   const splits = Object.values(r.events?.splits ?? {}).filter((s) => isPrice(s.numerator) && isPrice(s.denominator)).map((s): [string, number] => [day(s.date), s.numerator / s.denominator]);
   return { currency, source: "Yahoo", points, splits: splits.sort(([a], [b]) => (a < b ? -1 : 1)) };
+}
+
+export async function yahooRecent(symbol: string): Promise<Omit<PriceRecent, "instrument"> | null> {
+  const r = await chart(symbol, `period1=${Math.floor(recentStart() / 1000)}&period2=${Math.floor(Date.now() / 1000)}`, "15m");
+  const closes = r?.indicators?.quote?.[0]?.close;
+  if (!r?.meta?.currency || !r.timestamp || !closes) return null;
+  const { currency, divide } = inUnits(r.meta.currency);
+  const points = quarters(r.timestamp.map((t, i) => [t * 1000, (closes[i] ?? 0) / divide]));
+  return points.length ? { currency, source: "Yahoo", points } : null;
 }
 
 const KINDS: Record<string, SearchResult["kind"]> = { ETF: "fund", MUTUALFUND: "fund", EQUITY: "stock", CRYPTOCURRENCY: "crypto" };

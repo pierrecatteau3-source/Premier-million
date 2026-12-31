@@ -127,11 +127,11 @@ describe("un seul pilier", () => {
   it("garde ses comptes à lui, et les piliers réunis font le total", () => {
     const [a, h] = [asset(), manual()];
     const l = ledger({ assets: [a, h], movements: [buy(a, "2026-12-21", 1000, 10), sell(a, "2026-12-23", 208, 2), buy(h, "2026-12-22", 5000), income(h, "2026-12-24", 40)], estimates: [estimate(h, "2026-12-28", 5200)] }, market({ series: [series(CW8, week)] }));
-    const [stocks, homes] = [l.only("stocks"), l.only("realEstate")];
+    const [stocks, homes] = [l.only((x) => x.pillar === "stocks"), l.only((x) => x.pillar === "realEstate")];
     expect([stocks.totalAt(l.today), stocks.investedAt(l.today), stocks.gainAt(l.today)]).toEqual([880, 792, 88]);
     expect([homes.totalAt(l.today), homes.gainAt(l.today), homes.firstDate]).toEqual([5200, 240, "2026-12-22"]);
     expect(stocks.gainAt(l.today) + homes.gainAt(l.today)).toBe(l.gainAt(l.today));
-    expect(l.only("crypto").movements).toHaveLength(0);
+    expect(l.only((x) => x.pillar === "crypto").movements).toHaveLength(0);
   });
 });
 

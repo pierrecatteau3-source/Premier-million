@@ -1,16 +1,17 @@
 import type { IsoDate } from "@shared/api";
-import { addMonths, endOfMonth, monthOf, toIso } from "./dates";
-import { PILLARS, type Asset, type Estimate, type Market, type Movement, type PerPillar, type Pillar } from "./types";
+import { addDays, addMonths, endOfMonth, fromIso, monthOf, toIso } from "./dates";
+import { PILLARS, type Asset, type Estimate, type Market, type Movement, type PerPillar } from "./types";
 
 /**
  * La règle unique : valeur d'un jour = quantité détenue × clôture × taux de change,
  * avec le dernier cours connu les week-ends. Rien n'est enregistré : corriger un achat ancien corrige toute la courbe.
  */
 
-type Points = readonly (readonly [IsoDate, number])[];
+type Series<K extends IsoDate | number> = readonly (readonly [K, number])[];
+type Points = Series<IsoDate>;
 
-/** Le dernier point à cette date ou avant. */
-export function lastAt(points: Points, date: IsoDate): readonly [IsoDate, number] | null {
+/** Le dernier point à cette date, ou à cette heure, ou avant. */
+export function lastAt<K extends IsoDate | number>(points: Series<K>, date: K): readonly [K, number] | null {
   let lo = 0;
   let hi = points.length;
   while (lo < hi) {
@@ -65,8 +66,12 @@ export interface MonthSummary {
 
 export interface CurvePoint {
   date: IsoDate;
+  /** L'heure du point, ou midi quand il vaut pour toute la journée */
+  at: number;
   value: number;
   invested: number;
+  /** Depuis le premier achat, revenus compris */
+  gain: number;
 }
 
 export class Ledger {
@@ -90,10 +95,10 @@ export class Ledger {
     return this.movements[0]?.date ?? null;
   }
 
-  /** Les mêmes comptes, pour un seul pilier. */
-  only(pillar: Pillar): Ledger {
+  /** Les mêmes comptes, pour un pilier ou un placement seulement. */
+  only(keep: (asset: Asset) => boolean): Ledger {
     const estimates = [...this.perAsset.values()].flatMap((x) => x.estimates);
-    return new Ledger({ assets: this.assets.filter((a) => a.pillar === pillar), movements: this.movements, estimates }, this.market, this.today);
+    return new Ledger({ assets: this.assets.filter(keep), movements: this.movements, estimates }, this.market, this.today);
   }
 
   movementsOf(assetId: string): Movement[] {
@@ -133,14 +138,31 @@ export class Ledger {
       if (rate) return { value: close[1] * rate, date: close[0], at: null, source: series.source };
     }
     /* Pas encore de cours : le prix de la dernière opération connue, plutôt qu'un zéro */
-    const splits = this.splitsOf(asset);
     let last: PriceInfo | null = null;
     for (const m of this.movementsOf(asset.id)) {
       if (m.date > date) break;
       if (m.type !== "income" && m.quantity > 0 && m.amount > 0)
-        last = { value: m.amount / (m.quantity * splitFactor(splits, m.date)), date: m.date, at: null, source: "Prix payé" };
+        last = { value: this.unitPrice(asset, m), date: m.date, at: null, source: "Prix payé" };
     }
     return last;
+  }
+
+  /** Le cours à une heure précise, en euros. Sans cours à l'heure, c'est la clôture de la veille. */
+  priceAtTime(asset: Asset, at: number): number {
+    const date = toIso(new Date(at));
+    const quote = asset.instrument ? this.market.quotes.get(asset.instrument) : undefined;
+    const recent = asset.instrument ? this.market.recent.get(asset.instrument) : undefined;
+    const known = recent ? lastAt(recent.points, at) : null;
+    if (quote && at >= quote.at && (!known || known[0] <= quote.at)) return this.priceAt(asset, date)?.value ?? 0;
+    const rate = recent ? this.toEur(recent.currency, date) : null;
+    const eve = this.priceAt(asset, addDays(date, -1));
+    if (known && rate && (!eve || toIso(new Date(known[0])) >= eve.date)) return known[1] * rate;
+    return (eve ?? this.priceAt(asset, date))?.value ?? 0;
+  }
+
+  /** Ce qu'une part a coûté ou rapporté ce jour-là, en parts d'aujourd'hui. */
+  unitPrice(asset: Asset, m: Movement): number {
+    return m.quantity > 0 ? m.amount / (m.quantity * splitFactor(this.splitsOf(asset), m.date)) : 0;
   }
 
   quantityAt(asset: Asset, date: IsoDate): number {
@@ -204,14 +226,15 @@ export class Ledger {
     return this.totalAt(date) - this.investedAt(date) + this.incomeAt(date);
   }
 
-  state(asset: Asset): AssetState {
+  /** Les comptes d'un placement à une date : ce qui reste, ce qu'il a coûté, ce qui a été encaissé. */
+  booksOf(asset: Asset, date: IsoDate): Pick<AssetState, "quantity" | "cost" | "realized" | "income"> {
     const splits = this.splitsOf(asset);
     let quantity = 0;
     let cost = 0;
     let realized = 0;
     let income = 0;
     for (const m of this.movementsOf(asset.id)) {
-      if (m.date > this.today) break;
+      if (m.date > date) break;
       if (m.type === "income") income += m.amount - m.fees;
       else if (m.type === "buy") {
         quantity += m.quantity * splitFactor(splits, m.date);
@@ -226,10 +249,14 @@ export class Ledger {
         quantity -= sold;
       }
     }
-    if (Math.abs(quantity) < EPSILON) quantity = 0;
+    return { quantity: Math.abs(quantity) < EPSILON ? 0 : quantity, cost, realized, income };
+  }
+
+  state(asset: Asset): AssetState {
+    const books = this.booksOf(asset, this.today);
     const value = this.valueAt(asset, this.today);
-    const gain = value - cost;
-    return { asset, quantity, value, cost, gain, gainRatio: cost > 0 ? gain / cost : 0, realized, income, price: this.priceAt(asset, this.today) };
+    const gain = value - books.cost;
+    return { asset, ...books, value, gain, gainRatio: books.cost > 0 ? gain / books.cost : 0, price: this.priceAt(asset, this.today) };
   }
 
   /** Une vente suivie d'une valeur à zéro le même jour est une vente totale. */
@@ -258,9 +285,29 @@ export class Ledger {
     const out: CurvePoint[] = [];
     for (let back = 0; back <= days; back += step) {
       const date = new Date(Date.parse(this.today) - back * 86_400_000).toISOString().slice(0, 10);
-      out.push({ date, value: this.totalAt(date), invested: this.investedAt(date) });
+      out.push(this.point(date, fromIso(date).getTime(), this.totalAt(date)));
     }
+    /* Le jour de départ compte toujours : c'est de là que se mesure la période */
+    if (from < out.at(-1)!.date) out.push(this.point(from, fromIso(from).getTime(), this.totalAt(from)));
     return out.reverse();
+  }
+
+  /** La même courbe à l'heure près. Un achat compte dès minuit, le jour où il est noté. */
+  curveByHour(from: number, now: number, minutes: number): CurvePoint[] {
+    const out: CurvePoint[] = [];
+    for (let at = from; at < now; at += minutes * 60_000) {
+      const date = toIso(new Date(at));
+      const value = this.assets.reduce((sum, a) => sum + (a.pricing === "market" ? Math.max(0, this.quantityAt(a, date)) * this.priceAtTime(a, at) : this.valueAt(a, date)), 0);
+      out.push(this.point(date, at, value));
+    }
+    /* Le dernier point est la valeur affichée partout ailleurs */
+    out.push(this.point(this.today, now, this.totalAt(this.today)));
+    return out;
+  }
+
+  private point(date: IsoDate, at: number, value: number): CurvePoint {
+    const invested = this.investedAt(date);
+    return { date, at, value, invested, gain: value - invested + this.incomeAt(date) };
   }
 
   /** Un résumé par mois, du premier mouvement à aujourd'hui. */

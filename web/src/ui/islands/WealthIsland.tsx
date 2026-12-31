@@ -1,23 +1,16 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/data/app";
-import { monthsBefore } from "@/domain/dates";
 import { eur, percent, quantity, signed } from "@/domain/format";
 import { PILLARS, type Asset, type Movement } from "@/domain/types";
-import type { AssetState, Ledger } from "@/domain/valuation";
-import { PILIERS } from "@/engine";
-import { Chart, GOLD } from "../Chart";
+import type { AssetState } from "@/domain/valuation";
+import { calme, PILIERS } from "@/engine";
+import { Evolution } from "../Evolution";
 import { game, useGame } from "../game";
 import { Chevron } from "../parts/Chevron";
 import { Choices } from "../parts/Choices";
 import { PillarIcon } from "../parts/PillarIcon";
 import { nick, pillarName, pillarOf, priceLine, roughly, shortDate } from "../words";
 
-const PERIODS = [
-  { value: 0, name: "6 mois", months: 6, text: "6 mois" },
-  { value: 1, name: "1 an", months: 12, text: "1 an" },
-  { value: 2, name: "2 ans", months: 24, text: "2 ans" },
-  { value: 3, name: "Tout", months: 0, text: "toute la période" },
-];
 const tint = (gain: number): string => (gain < -0.0005 ? "rouge" : "vert");
 
 export function wealthHead(app: ReturnType<typeof useApp>): { big: string; verdict: string; legend: string } {
@@ -29,11 +22,26 @@ export function wealthHead(app: ReturnType<typeof useApp>): { big: string; verdi
   };
 }
 
+/** Les comptes d'un placement, une ligne par chiffre. */
+function Accounts({ h }: { h: AssetState }) {
+  const { value } = useApp().view.context;
+  return (
+    <div className="fil-de-lignes">
+      <div><span>Prix payé</span><span className="num gras serre">{eur(h.cost)}</span></div>
+      <div><span>Gain</span><span className={`num gras serre ${tint(h.gain)}`}>{signed(h.gain)} ({percent(h.gainRatio)})</span></div>
+      <div><span>Part du total</span><span className="num gras serre">{Math.round(value > 0 ? (h.value / value) * 100 : 0)} %</span></div>
+      {h.quantity > 0 && h.asset.pricing === "market" && <div><span>Parts</span><span className="num gras serre">{quantity(h.quantity)}</span></div>}
+      {h.income > 0 && <div><span>Revenus reçus</span><span className="num gras serre">{eur(h.income)}</span></div>}
+      {Math.abs(h.realized) >= 0.5 && <div><span>Gains des ventes</span><span className={`num gras serre ${tint(h.realized)}`}>{signed(h.realized)}</span></div>}
+    </div>
+  );
+}
+
 /** Un ballon touché : ce qu'il vaut, et ce qu'on peut y noter. */
 export function BalloonCard() {
   const { view, loadingPrices } = useApp();
   const s = useGame();
-  const { holdings, value } = view.context;
+  const { holdings } = view.context;
   const today = view.ledger.today;
   const h = holdings[Math.min(s.asset, holdings.length - 1)];
   const act = (kind: Movement["type"], asset: Asset) => () => game.open({ type: "movement", assetId: asset.id, kind });
@@ -42,14 +50,7 @@ export function BalloonCard() {
         <div className="panneau fiche">
           <div style={{ display: "flex", alignItems: "center", gap: 11 }}><PillarIcon pillar={pillarOf(h.asset)} /><h2 className="jeu t21" title={h.asset.name}>{nick(h.asset.name)}</h2></div>
           <p className="jeu num t34 jaune" style={{ marginTop: 8 }}>{eur(h.value)}</p>
-          <div className="fil-de-lignes">
-            <div><span>Prix payé</span><span className="num gras serre">{eur(h.cost)}</span></div>
-            <div><span>Gain</span><span className={`num gras serre ${tint(h.gain)}`}>{signed(h.gain)} ({percent(h.gainRatio)})</span></div>
-            <div><span>Part du total</span><span className="num gras serre">{Math.round(value > 0 ? (h.value / value) * 100 : 0)} %</span></div>
-            {h.quantity > 0 && h.asset.pricing === "market" && <div><span>Parts</span><span className="num gras serre">{quantity(h.quantity)}</span></div>}
-            {h.income > 0 && <div><span>Revenus reçus</span><span className="num gras serre">{eur(h.income)}</span></div>}
-            {Math.abs(h.realized) >= 0.5 && <div><span>Gains des ventes</span><span className={`num gras serre ${tint(h.realized)}`}>{signed(h.realized)}</span></div>}
-          </div>
+          <Accounts h={h} />
           {h.asset.pricing === "market" && <p className="petit" style={{ marginTop: 14, fontSize: 14 }}>{loadingPrices && h.price?.source === "Prix payé" ? "Je vais chercher le cours…" : priceLine(h.price, today)}</p>}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9, marginTop: 16 }}>
             <button type="button" className="or lien" onClick={act("buy", h.asset)}>{h.asset.pricing === "market" ? "Acheter" : "Verser"}</button>
@@ -59,36 +60,6 @@ export function BalloonCard() {
           </div>
           {h.asset.pricing === "manual" && <button type="button" className="sombre lien" style={{ marginTop: 9 }} onClick={() => game.open({ type: "asset", asset: h.asset })}>Modifier</button>}
         </div>
-  );
-}
-
-/** La courbe d'un compte et ce qu'il a gagné ou perdu, sur la période choisie. */
-function Growth({ ledger, title, color = GOLD }: { ledger: Ledger; title?: string; color?: string }) {
-  const { period } = useGame();
-  const { firstDate: first, today } = ledger;
-  const p = PERIODS[period]!;
-  const start = first && p.months ? monthsBefore(today, p.months) : first;
-  /* Depuis le premier achat : on part de zéro, pour qu'il compte lui aussi */
-  const whole = !first || !start || start <= first;
-  const from = whole ? first : start;
-  const points = useMemo(() => (from && from < today ? ledger.curve(from) : null), [ledger, from, today]);
-  const gained = ledger.gainAt(today) - (whole ? 0 : ledger.gainAt(from!));
-  const put = ledger.investedAt(today) - (whole ? 0 : ledger.investedAt(from!));
-  const loss = Math.round(gained) < 0;
-  const text = `${loss ? `${eur(-gained)} de pertes` : `${signed(gained)} de gains`} sur ${p.text}, ${put < 0 ? `et ${eur(-put)} retirés` : `${loss ? "pour" : "en plus de"} ${eur(put)} versés`}.`;
-  return (
-    <>
-      <div className="tete-courbe">
-        <div>{title && <h3 className="jeu t28" style={{ marginBottom: 6 }}>{title}</h3>}<p className="doux">{points ? text : "La courbe commence demain."}</p></div>
-        <Choices wide label="Période" options={PERIODS} value={period} onChange={(v) => game.set({ period: v })} />
-      </div>
-      {points && (
-        <>
-          <div className="legende"><span><i style={{ background: color }} />Valeur</span><span><i style={{ background: "#a08a66" }} />Ce que tu as versé</span></div>
-          <Chart points={points} label={text} color={color} />
-        </>
-      )}
-    </>
   );
 }
 
@@ -106,16 +77,57 @@ function Line({ pillar, name, title, value, share, children }: { pillar: number;
   );
 }
 
+const LINE_ID = "ligne-";
+const colorOf = (pillar: number): string => `#${PILIERS[pillar]!.teinte.toString(16).padStart(6, "0")}`;
+
+/** Une ligne qui se déplie sur son détail. */
+function Fold({ id, line, children }: { id: string; line: ReactNode; children: () => ReactNode }) {
+  const { unfolded } = useGame();
+  const open = unfolded.includes(id);
+  const section = useRef<HTMLElement>(null);
+  const toggle = (): void => {
+    game.set({ unfolded: open ? unfolded.filter((x) => x !== id) : [...unfolded, id] });
+    /* La courbe s'ouvre sous la ligne : on la remonte pour la voir en entier */
+    if (!open) requestAnimationFrame(() => section.current?.scrollIntoView({ block: "start", behavior: calme() ? "auto" : "smooth" }));
+  };
+  return (
+    <section ref={section} className="groupe">
+      <button type="button" className="placement" aria-expanded={open} aria-controls={LINE_ID + id} onClick={toggle}>
+        {line}
+        <span className="suite"><Chevron /></span>
+      </button>
+      {open && <div id={LINE_ID + id} className="deplie">{children()}</div>}
+    </section>
+  );
+}
+
+/** Un placement déplié : son évolution, ses comptes, et le chemin vers son ballon pour y toucher. */
+function PlacementDetails({ h }: { h: AssetState }) {
+  const { view, loadingPrices } = useApp();
+  const { ledger } = view;
+  const { asset } = h;
+  const own = useMemo(() => ledger.only((a) => a.id === asset.id), [ledger, asset.id]);
+  const market = asset.pricing === "market";
+  return (
+    <>
+      <Evolution ledger={own} asset={asset} color={colorOf(pillarOf(asset))} />
+      <Accounts h={h} />
+      {market && <p className="petit">{loadingPrices && h.price?.source === "Prix payé" ? "Je vais chercher le cours…" : priceLine(h.price, ledger.today)}</p>}
+      <div className="boutons"><button type="button" className="sombre lien" onClick={() => game.fromBoard(String(view.context.holdings.indexOf(h)))}>{market ? "Acheter, vendre ou modifier" : "Verser, retirer ou modifier"}</button></div>
+    </>
+  );
+}
+
 function Placements({ list }: { list: AssetState[] }) {
-  const { holdings, value } = useApp().view.context;
+  const { value } = useApp().view.context;
   return (
     <div className="lignes-portefeuille">
       {list.map((h) => (
-        <button key={h.asset.id} type="button" className="placement" onClick={() => game.fromBoard(String(holdings.indexOf(h)))}>
+        <Fold key={h.asset.id} id={h.asset.id} line={
           <Line pillar={pillarOf(h.asset)} name={nick(h.asset.name)} title={h.asset.name} value={h.value} share={value > 0 ? h.value / value : 0}>
-            <span className={`num serre ${tint(h.gain)}`}>{percent(h.gainRatio)}</span>
+            <span className={`num serre ${tint(h.gain)}`}>{signed(h.gain)} ({percent(h.gainRatio)})</span>
           </Line>
-        </button>
+        }>{() => <PlacementDetails h={h} />}</Fold>
       ))}
     </div>
   );
@@ -124,37 +136,32 @@ function Placements({ list }: { list: AssetState[] }) {
 /** Les quatre piliers, du plus gros au plus petit. Chacun se déplie sur sa courbe et ses placements. */
 function Pillars() {
   const { view } = useApp();
-  const { unfolded } = useGame();
   const { ledger } = view;
   const { holdings, pillars, value } = view.context;
   const groups = useMemo(() => PILLARS.map((p, i) => {
-    const own = ledger.only(p);
-    return { i, own, value: pillars[i]!, invested: own.investedAt(ledger.today), gain: own.gainAt(ledger.today) };
+    const own = ledger.only((a) => a.pillar === p);
+    return { p, i, own, value: pillars[i]!, invested: own.investedAt(ledger.today), gain: own.gainAt(ledger.today) };
   }).sort((a, b) => b.value - a.value), [ledger, pillars]);
   return (
     <div className="lignes-portefeuille">
-      {groups.map(({ i, own, value: worth, invested, gain }) => {
-        const share = value > 0 ? worth / value : 0;
-        if (!own.movements.length) return <div key={i} className="groupe"><div className="placement vide"><Line pillar={i} name={pillarName(i)} value={worth} share={share}><span className="doux serre">Rien ici</span></Line></div></div>;
-        const open = unfolded.includes(i);
+      {groups.map(({ p, i, own, value: worth, invested, gain }) => {
+        if (!own.movements.length) return <div key={p} className="placement vide"><PillarIcon pillar={i} size={34} /><span className="coupe">{pillarName(i)}</span><span className="doux serre">Rien ici</span></div>;
         const list = holdings.filter((h) => pillarOf(h.asset) === i);
         const closed = gain - list.reduce((sum, h) => sum + h.gain, 0);
         return (
-          <section key={i} className="groupe">
-            <button type="button" className="placement" aria-expanded={open} aria-controls={`pilier-${i}`} onClick={() => game.set({ unfolded: open ? unfolded.filter((x) => x !== i) : [...unfolded, i] })}>
-              <Line pillar={i} name={pillarName(i)} value={worth} share={share}>
-                <span className={`num serre ${tint(gain)}`}>{signed(gain)}{invested > 0 && ` (${percent(gain / invested)})`}</span>
-              </Line>
-              <span className="suite"><Chevron /></span>
-            </button>
-            {open && (
-              <div id={`pilier-${i}`} className="deplie">
-                <Growth ledger={own} color={`#${PILIERS[i]!.teinte.toString(16).padStart(6, "0")}`} />
+          <Fold key={p} id={p} line={
+            <Line pillar={i} name={pillarName(i)} value={worth} share={value > 0 ? worth / value : 0}>
+              <span className={`num serre ${tint(gain)}`}>{signed(gain)}{invested > 0 && ` (${percent(gain / invested)})`}</span>
+            </Line>
+          }>
+            {() => (
+              <>
+                <Evolution ledger={own} color={colorOf(i)} />
                 <Placements list={list} />
                 {Math.abs(closed) >= 1 && <p className="petit">Les gains comptent aussi {signed(closed)} de ventes et de revenus reçus.</p>}
-              </div>
+              </>
             )}
-          </section>
+          </Fold>
         );
       })}
     </div>
@@ -214,7 +221,7 @@ export function WealthDetails() {
   return (
     <>
       <section className="panneau bloc">
-        <Growth ledger={ledger} title="La courbe" />
+        <Evolution ledger={ledger} title="La courbe" />
       </section>
       <section className="panneau bloc">
         <h3 className="jeu t28" style={{ marginBottom: 16 }}>Derniers mouvements</h3>

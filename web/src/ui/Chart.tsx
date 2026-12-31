@@ -1,52 +1,82 @@
-import { useMemo, useState, type PointerEvent } from "react";
-import { longDate, shortMonth } from "@/domain/dates";
-import { eur } from "@/domain/format";
-import type { CurvePoint } from "@/domain/valuation";
-import { axis } from "./axis";
+import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { longDate } from "@/domain/dates";
+import type { Point } from "@/domain/evolution";
+import { signed } from "@/domain/format";
+import { axis, timeTicks } from "./axis";
+import { dayAndHour } from "./words";
 
-type Props = { points: CurvePoint[]; label: string; color?: string };
+type Props = {
+  points: Point[];
+  hourly: boolean;
+  label: string;
+  /** Ce que montrent la courbe et son repère */
+  names: [value: string, base: string];
+  format: (n: number) => string;
+  /** Ajoute au jour lu ce qu'il a gagné depuis le départ */
+  gains?: boolean;
+  marks?: { id: string; at: number; value: number; type: "buy" | "sell" }[];
+  color?: string;
+};
 
 export const GOLD = "#f2c75c";
 
-/** La valeur et ce qui a été versé. Le doigt ou la souris lit un jour. */
-export function Chart({ points, label, color = GOLD }: Props) {
+/** Une courbe et son repère. Entre les deux, vert quand tu gagnes, rouge quand tu perds. Le doigt, la souris ou les flèches lisent un point. */
+export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD }: Props) {
   const [at, setAt] = useState<number | null>(null);
+  const id = useId();
   const n = points.length - 1;
-  const [low, high] = useMemo(() => axis(Math.min(...points.map((p) => Math.min(p.value, p.invested))), Math.max(...points.map((p) => Math.max(p.value, p.invested)))), [points]);
-  const y = (v: number): number => 300 * (1 - (Math.max(low, v) - low) / (high - low));
-  const line = (key: "value" | "invested"): string => points.map((p, i) => `${i ? "L" : "M"}${((i / n) * 1000).toFixed(1)} ${y(p[key]).toFixed(1)}`).join("");
-  const values = line("value");
-  const ticks = useMemo(() => {
-    const starts = points.map((p, i) => ({ i, month: p.date.slice(0, 7) })).filter((p, i, all) => i > 0 && p.month !== all[i - 1]!.month);
-    const every = Math.max(1, Math.ceil(starts.length / 5));
-    return starts.filter((_, i) => i % every === 0).filter((t) => t.i / n > 0.04 && t.i / n < 0.97);
-  }, [points, n]);
+  const [from, to] = [points[0]!.at, points[n]!.at];
+  const drawn = useMemo(() => {
+    const values = [...points.flatMap((p) => [p.value, p.base]), ...marks.map((m) => m.value)];
+    const { low, high, marks: grads } = axis(Math.min(...values), Math.max(...values));
+    const x = (time: number): number => ((time - from) / (to - from)) * 1000;
+    const y = (v: number): number => 300 * (1 - (Math.max(low, v) - low) / (high - low));
+    const line = (key: "value" | "base"): string => points.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(1)} ${y(p[key]).toFixed(1)}`).join("");
+    return { x, y, value: line("value"), base: line("base"), grads, ticks: timeTicks(from, to) };
+  }, [points, marks, from, to]);
+  const { x, y } = drawn;
 
   const read = (e: PointerEvent<HTMLDivElement>): void => {
     const box = e.currentTarget.getBoundingClientRect();
-    setAt(Math.max(0, Math.min(n, Math.round(((e.clientX - box.left) / box.width) * n))));
+    const time = from + ((e.clientX - box.left) / box.width) * (to - from);
+    let near = 0;
+    for (let i = 1; i <= n; i++) if (Math.abs(points[i]!.at - time) < Math.abs(points[near]!.at - time)) near = i;
+    setAt(near);
+  };
+  const move = (e: KeyboardEvent): void => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -n, End: n }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    setAt(Math.max(0, Math.min(n, (at ?? n) + step)));
   };
   const point = at === null ? null : points[Math.min(at, n)]!;
-  const left = at === null ? 0 : (Math.min(at, n) / n) * 100;
-  const long = points[n]!.date.slice(0, 4) !== points[0]!.date.slice(0, 4);
+  const left = point ? x(point.at) / 10 : 0;
+  const when = (p: Point): string => (hourly ? dayAndHour(p.at) : longDate(p.date));
   return (
-    <div className="graphe" onPointerMove={read} onPointerDown={read} onPointerLeave={() => setAt(null)}>
-      <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label={label}>
-        <path d="M0 0H1000M0 150H1000M0 300H1000" fill="none" stroke="#3a2a19" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        <path d={`${values}L1000 300L0 300Z`} fill={color} fillOpacity=".14" />
-        <path d={line("invested")} fill="none" stroke="#a08a66" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        <path d={values} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    <div className="graphe" tabIndex={0} role="slider" aria-label={label} aria-valuemin={0} aria-valuemax={n} aria-valuenow={at ?? n} aria-valuetext={`${when(point ?? points[n]!)} : ${format((point ?? points[n]!).value)}`} onPointerMove={read} onPointerDown={read} onPointerLeave={() => setAt(null)} onKeyDown={move} onBlur={() => setAt(null)}>
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <clipPath id={`${id}-haut`}><path d={`${drawn.base}L1000 -20L0 -20Z`} /></clipPath>
+          <clipPath id={`${id}-bas`}><path d={`${drawn.base}L1000 320L0 320Z`} /></clipPath>
+        </defs>
+        <path d={drawn.grads.map((g) => `M0 ${y(g.value).toFixed(1)}H1000`).join("")} fill="none" stroke="#3a2a19" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <path d={`${drawn.value}L1000 320L0 320Z`} fill="#9ccf72" fillOpacity=".2" clipPath={`url(#${id}-haut)`} />
+        <path d={`${drawn.value}L1000 -20L0 -20Z`} fill="#ff7a5c" fillOpacity=".24" clipPath={`url(#${id}-bas)`} />
+        <path d={drawn.base} fill="none" stroke="#b39c76" strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+        <path d={drawn.value} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      {[high, (low + high) / 2, low].map((v, i) => <span key={i} className="grad num" style={{ top: `${i * 50}%` }}>{eur(v)}</span>)}
-      {ticks.map((t) => <span key={t.month} className="date" style={{ left: `${(t.i / n) * 100}%` }}>{shortMonth(t.month)}{long ? ` ${t.month.slice(0, 4)}` : ""}</span>)}
+      {drawn.grads.map((g) => <span key={g.value} className="grad num" style={{ top: `${y(g.value) / 3}%` }}>{g.label}</span>)}
+      {drawn.ticks.map((t) => <span key={t.at} className="date" style={{ left: `${x(t.at) / 10}%` }}>{t.label}</span>)}
+      {marks.map((m) => <i key={m.id} className={`marque-ordre${m.type === "sell" ? " vente" : ""}`} style={{ left: `${x(m.at) / 10}%`, top: `${y(m.value) / 3}%` }} />)}
       {point && (
         <>
           <div className="fil" style={{ left: `${left}%`, opacity: 1 }} />
-          <div className="point" style={{ background: color, left: `${left}%`, top: `${(y(point.value) / 300) * 100}%`, opacity: 1 }} />
+          <div className="point" style={{ background: color, left: `${left}%`, top: `${y(point.value) / 3}%`, opacity: 1 }} />
           <div className="info" style={{ left: `${left}%`, top: 8, opacity: 1, transform: left > 50 ? "translateX(calc(-100% - 16px))" : "translateX(16px)" }}>
-            <strong>{longDate(point.date)}</strong>
-            <span className="num">Valeur : {eur(point.value)}</span>
-            <span className="num">Versé : {eur(point.invested)}</span>
+            <span className="doux">{when(point)}</span>
+            <span><strong className="num">{format(point.value)}</strong> {names[0]}</span>
+            <span><strong className="num">{format(point.base)}</strong> {names[1]}</span>
+            {gains && <span><strong className={`num ${point.gain <= -0.5 ? "rouge" : "vert"}`}>{signed(point.gain)}</strong> depuis le départ</span>}
           </div>
         </>
       )}

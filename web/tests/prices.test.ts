@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PriceHistory, PriceQuote, RateHistory, SearchResult } from "@shared/api";
+import type { PriceHistory, PriceQuote, PriceRecent, RateHistory, SearchResult } from "@shared/api";
 import fixtures from "./fixtures/sources.json";
 import { key, startServer } from "./server.helpers";
 
@@ -121,6 +121,36 @@ describe("historique", () => {
   it("dit clairement qu'aucune source ne répond", async () => {
     online();
     expect((await history("equity:RIEN.PA")).status).toBe(502);
+  });
+});
+
+describe("cours au quart d'heure", () => {
+  const recent = async (instrument: string) => me.post<PriceRecent>("/prices/recent", { instrument });
+  const start = Math.floor(Date.now() / 900_000) * 900_000 - 3 * 900_000;
+  const quarter = (i: number): number => start + i * 900_000;
+  const candles = (...closes: string[]) => closes.map((c, i) => [quarter(i), "0", "0", "0", c]);
+  it("vient de Yahoo, sans les trous ni les points trop vieux", async () => {
+    const old = start / 1000 - 9 * 86_400;
+    online(["CW8.PA", { chart: { result: [{ meta: { currency: "EUR" }, timestamp: [old, quarter(0) / 1000, quarter(1) / 1000, quarter(2) / 1000], indicators: { quote: [{ close: [700, 710, null, 712] }] } }] } }]);
+    expect((await recent(CW8)).body).toEqual({ instrument: CW8, currency: "EUR", source: "Yahoo", points: [[quarter(0), 710], [quarter(2), 712]] });
+    expect(calls[0]).toContain("interval=15m");
+  });
+  it("prend la journée de Lang & Schwarz quand Yahoo se tait", async () => {
+    online(["instrument/search", fixtures.lsSearch], ["dataForInstrument", { series: { intraday: { data: [[quarter(0), 720.5]] } } }]);
+    expect((await recent(CW8)).body).toMatchObject({ source: "Lang & Schwarz", points: [[quarter(0), 720.5]] });
+  });
+  it("donne toujours une crypto en euros", async () => {
+    online(["BTCEUR", candles("48000", "48100")]);
+    expect((await recent("crypto:BTC")).body).toMatchObject({ currency: "EUR", points: [[quarter(0), 48000], [quarter(1), 48100]] });
+    online(["symbol=XYZUSDT", candles("2.2", "2.4", "2.6")], ["EURUSDT", candles("1.1", "1.2")]);
+    expect((await recent("crypto:XYZ")).body).toMatchObject({ currency: "EUR", points: [[quarter(0), 2], [quarter(1), 2]] });
+    online(["OHLC?pair=VSNEUR&interval=15", { result: { VSNEUR: [[quarter(0) / 1000, "0", "0", "0", "0.035"]], last: 1 } }]);
+    expect((await recent("crypto:VSN")).body).toMatchObject({ source: "Kraken", points: [[quarter(0), 0.035]] });
+  });
+  it("dit clairement qu'aucune source ne répond, et refuse un instrument mal écrit", async () => {
+    online();
+    expect((await recent("equity:RIEN.PA")).status).toBe(502);
+    expect((await recent("equity:../../etc")).status).toBe(400);
   });
 });
 

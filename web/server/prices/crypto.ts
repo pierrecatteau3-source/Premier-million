@@ -1,7 +1,7 @@
-import type { PriceHistory, PriceQuote, SearchResult } from "@shared/api";
-import { daily, getJson, isoOf, isPrice } from "./http";
-import { krakenHistory, krakenQuote } from "./kraken";
-import { yahooHistory, yahooQuote } from "./yahoo";
+import type { PriceHistory, PriceQuote, PriceRecent, SearchResult } from "@shared/api";
+import { daily, getJson, isoOf, isPrice, quarters, recentStart } from "./http";
+import { krakenHistory, krakenQuote, krakenRecent } from "./kraken";
+import { yahooHistory, yahooQuote, yahooRecent } from "./yahoo";
 
 const BASE = "https://data-api.binance.vision/api/v3";
 const PAGE = 1000;
@@ -58,4 +58,19 @@ export async function cryptoHistory(symbol: string, from: string): Promise<Omit<
   }
   /* 1 USDT est compté pour 1 dollar, puis converti au taux de la BCE */
   return points.length ? { currency: "USD", source: "Binance", points: daily(points, from), splits: [] } : otherHistory(symbol, from);
+}
+
+type Kline = [number, string, string, string, string];
+const lately = async (pair: string): Promise<[number, number][]> =>
+  quarters(((await getJson<Kline[]>(`${BASE}/klines?symbol=${pair}&interval=15m&startTime=${recentStart()}&limit=${PAGE}`)) ?? []).map((r) => [r[0], Number(r[4])]));
+
+/** Toujours en euros, comme le cours du jour : un taux de change figé ferait un faux saut au bout de la courbe. */
+export async function cryptoRecent(symbol: string): Promise<Omit<PriceRecent, "instrument"> | null> {
+  if (symbol === "USDT") return null;
+  const euros = await lately(`${symbol}EUR`);
+  if (euros.length) return { currency: "EUR", source: "Binance", points: euros };
+  const [dollars, rates] = await Promise.all([lately(`${symbol}USDT`), lately("EURUSDT")]);
+  const rateAt = new Map(rates);
+  const points = quarters(dollars.map(([at, v]) => [at, v / (rateAt.get(at) ?? 0)]));
+  return points.length ? { currency: "EUR", source: "Binance", points } : ((await yahooRecent(`${symbol}-EUR`)) ?? krakenRecent(symbol));
 }

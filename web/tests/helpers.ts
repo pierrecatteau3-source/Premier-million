@@ -1,5 +1,5 @@
 import type { IsoDate } from "@shared/api";
-import { DEFAULT_TARGETS, emptyProgress, type Asset, type Estimate, type Facts, type Market, type Movement, type Profile, type Quote, type Rates, type Series } from "@/domain/types";
+import { DEFAULT_TARGETS, emptyProgress, type Asset, type Estimate, type Facts, type Market, type Movement, type Profile, type Quote, type Rates, type Recent, type Series } from "@/domain/types";
 import { Ledger } from "@/domain/valuation";
 import { buildContext, type Context } from "@/domain/achievements";
 
@@ -16,10 +16,11 @@ export const estimate = (a: Asset, date: IsoDate, value: number): Estimate => ({
 export const series = (instrument: string, points: [IsoDate, number][], o: Partial<Series> = {}): Series => ({ instrument, currency: "EUR", source: "Test", points, splits: [], from: points[0]?.[0] ?? "2024-01-01", fetchedAt: 0, ...o });
 export const quote = (instrument: string, price: number, at: IsoDate, currency = "EUR"): Quote => ({ instrument, price, currency, at: new Date(`${at}T12:00:00`).getTime(), source: "Test", fetchedAt: 0 });
 
-export const market = (o: { series?: Series[]; quotes?: Quote[]; rates?: Rates[] } = {}): Market => ({
+export const market = (o: { series?: Series[]; quotes?: Quote[]; rates?: Rates[]; recent?: Recent[] } = {}): Market => ({
   series: new Map((o.series ?? []).map((s) => [s.instrument, s])),
   quotes: new Map((o.quotes ?? []).map((q) => [q.instrument, q])),
   rates: new Map((o.rates ?? []).map((r) => [r.currency, r])),
+  recent: new Map((o.recent ?? []).map((r) => [r.instrument, r])),
 });
 
 export const profile = (o: Partial<Profile> = {}): Profile => ({ goal: 1e6, monthlySaving: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: "2026-12-01", ...o });

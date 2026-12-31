@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { axis } from "../src/ui/axis";
+import { axis, timeTicks } from "../src/ui/axis";
 import { nick, shortName } from "../src/ui/words";
 import { french } from "../scripts/typography";
 
@@ -26,13 +26,26 @@ test("un nom de placement tient sur une ligne", () => {
 });
 
 test("l'échelle de la courbe serre les valeurs, avec des repères ronds", () => {
-  expect(axis(1500, 3000)).toEqual([1000, 3000]);
-  expect(axis(0, 3000)).toEqual([0, 4000]);
-  expect(axis(98_000, 104_000)).toEqual([95_000, 105_000]);
-  expect(axis(0, 0)).toEqual([0, 100]);
-  for (const [min, max] of [[500, 500], [0.2, 0.9], [12, 1_250_000]] as const) {
-    const [low, high] = axis(min, max);
-    expect(low).toBeLessThanOrEqual(min);
+  const labels = (min: number, max: number) => axis(min, max).marks.map((m) => m.label.replace(/\u00a0/g, " "));
+  expect(labels(187, 327)).toEqual(["200 €", "250 €", "300 €"]);
+  expect(labels(0, 3000)).toEqual(["0 €", "1 000 €", "2 000 €", "3 000 €"]);
+  expect(labels(98_000, 104_000)).toEqual(["98 000 €", "100 000 €", "102 000 €", "104 000 €"]);
+  expect(labels(12.1, 13)).toEqual(["12,50 €", "13,00 €"]);
+  expect(labels(0.0351, 0.0359)).toEqual(["0,0352 €", "0,0354 €", "0,0356 €", "0,0358 €"]);
+  expect(axis(0, 0)).toMatchObject({ low: 0 });
+  for (const [min, max] of [[500, 500], [0.2, 0.9], [12, 1_250_000], [-50, 40], [9_990, 10_010]] as const) {
+    const { low, high, marks } = axis(min, max);
+    expect(low).toBeLessThanOrEqual(Math.max(0, min));
     expect(high).toBeGreaterThanOrEqual(max);
+    expect(marks.length).toBeGreaterThanOrEqual(2);
+    expect(marks.length).toBeLessThanOrEqual(6);
   }
+});
+
+test("les repères du temps suivent la période, cinq au plus", () => {
+  const at = (iso: string) => new Date(iso).getTime();
+  expect(timeTicks(at("2026-12-30T14:20"), at("2026-12-31T14:20")).map((t) => t.label)).toEqual(["18 h", "minuit", "6 h", "12 h"]);
+  expect(timeTicks(at("2026-12-24T14:20"), at("2026-12-31T14:20")).map((t) => t.label)).toEqual(["ven. 25", "dim. 27", "mar. 29", "jeu. 31"]);
+  expect(timeTicks(at("2026-11-30T12:00"), at("2026-12-31T12:00")).length).toBeLessThanOrEqual(5);
+  expect(timeTicks(at("2025-12-31T12:00"), at("2026-12-31T12:00"))[0]!.label).toMatch(/2026$/);
 });

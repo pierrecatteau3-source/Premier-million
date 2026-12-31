@@ -65,6 +65,7 @@ const isoDate = z.string().check(z.regex(/^(19|20)\d{2}-\d{2}-\d{2}$/));
 export const searchSchema = z.object({ q: z.string().check(z.trim(), z.minLength(2), z.maxLength(60)) });
 export const quotesSchema = z.object({ instruments: z.array(z.string().check(z.maxLength(60))).check(z.minLength(1), z.maxLength(MAX_QUOTES)) });
 export const historySchema = z.object({ instrument: z.string().check(z.maxLength(60)), from: isoDate });
+export const recentSchema = z.object({ instrument: z.string().check(z.maxLength(60)) });
 export const ratesSchema = z.object({ currency: z.string().check(z.regex(/^[A-Z]{3}$/)), from: isoDate });
 
 export interface SearchResult {
@@ -91,6 +92,15 @@ export interface PriceHistory {
   points: [IsoDate, number][];
   /** Divisions d'actions : [date, multiplicateur de quantité]. Les cours en tiennent déjà compte */
   splits: [IsoDate, number][];
+}
+
+/** Les huit derniers jours, au quart d'heure. */
+export interface PriceRecent {
+  instrument: string;
+  currency: string;
+  source: string;
+  /** [heure en millisecondes, cours] */
+  points: [number, number][];
 }
 
 export interface RateHistory {

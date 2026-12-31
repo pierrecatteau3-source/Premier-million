@@ -12,6 +12,11 @@ export const fromIso = (iso: IsoDate): Date => {
   return new Date(y, m - 1, d, 12);
 };
 
+export const startOfDay = (iso: IsoDate): number => {
+  const d = fromIso(iso);
+  return d.setHours(0, 0, 0, 0);
+};
+
 export const isIsoDate = (text: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(text) && toIso(fromIso(text)) === text;
 
 export const addDays = (iso: IsoDate, days: number): IsoDate => {

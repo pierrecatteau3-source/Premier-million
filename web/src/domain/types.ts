@@ -60,6 +60,15 @@ export interface Quote {
   fetchedAt: number;
 }
 
+/** Les cours des huit derniers jours, au quart d'heure. Gardés en mémoire, jamais dans le coffre. */
+export interface Recent {
+  instrument: string;
+  currency: string;
+  /** [heure en millisecondes, cours] */
+  points: [number, number][];
+  fetchedAt: number;
+}
+
 export interface Rates {
   currency: string;
   points: [IsoDate, number][];
@@ -114,6 +123,7 @@ export interface Market {
   series: ReadonlyMap<string, Series>;
   quotes: ReadonlyMap<string, Quote>;
   rates: ReadonlyMap<string, Rates>;
+  recent: ReadonlyMap<string, Recent>;
 }
 
 export const DEFAULT_TARGETS: PerPillar = [45, 15, 30, 10];

@@ -4,7 +4,7 @@ import { DEFAULT_TARGETS, emptyProgress, type Asset, type Decision, type Estimat
 
 export const defaultProfile = (today = todayIso()): Profile => ({ goal: 1_000_000, monthlySaving: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: today });
 export const emptyFacts = (): Facts => ({ assets: [], movements: [], estimates: [], decisions: [], profile: defaultProfile(), progress: emptyProgress() });
-export const emptyMarket = (): Market => ({ series: new Map(), quotes: new Map(), rates: new Map() });
+export const emptyMarket = (): Market => ({ series: new Map(), quotes: new Map(), rates: new Map(), recent: new Map() });
 
 /** Petits réglages qui ne font pas partie du patrimoine. */
 export interface Meta {
@@ -42,7 +42,7 @@ export class Vault extends Dexie {
     const setting = <K extends Setting["key"]>(key: K) => settings.find((s): s is Extract<Setting, { key: K }> => s.key === key)?.value;
     return {
       facts: { assets, movements, estimates, decisions, profile: { ...defaultProfile(), ...setting("profile") } as Profile, progress: { ...emptyProgress(), ...setting("progress") } as Progress },
-      market: { series: new Map(series.map((s) => [s.instrument, s])), quotes: new Map(quotes.map((q) => [q.instrument, q])), rates: new Map(rates.map((r) => [r.currency, r])) },
+      market: { series: new Map(series.map((s) => [s.instrument, s])), quotes: new Map(quotes.map((q) => [q.instrument, q])), rates: new Map(rates.map((r) => [r.currency, r])), recent: new Map() },
       meta: { ...emptyMeta(), ...setting("meta") } as Meta,
     };
   }

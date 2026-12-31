@@ -1,14 +1,14 @@
 import { Hono } from "hono";
-import { historySchema, quotesSchema, ratesSchema, searchSchema, type PriceHistory, type PriceQuote, type RateHistory, type SearchResult } from "@shared/api";
+import { historySchema, quotesSchema, ratesSchema, recentSchema, searchSchema, type PriceHistory, type PriceQuote, type PriceRecent, type RateHistory, type SearchResult } from "@shared/api";
 import { parseInstrument, type Instrument } from "@shared/instruments";
 import { readBody, UserError, type AppEnv, type Ctx } from "../env";
 import { HOUR, MINUTE } from "../security";
 import { requireSession } from "../session";
-import { cryptoHistory, cryptoQuote, findCoins } from "./crypto";
+import { cryptoHistory, cryptoQuote, cryptoRecent, findCoins } from "./crypto";
 import { daily, getJson } from "./http";
 import { justEtfHistory, justEtfQuote } from "./justetf";
-import { lsHistory, lsQuote } from "./langschwarz";
-import { yahooHistory, yahooQuote, yahooSearch } from "./yahoo";
+import { lsHistory, lsQuote, lsRecent } from "./langschwarz";
+import { yahooHistory, yahooQuote, yahooRecent, yahooSearch } from "./yahoo";
 
 /** Essaie les sources l'une après l'autre, dans l'ordre de confiance. */
 async function firstOf<T>(...sources: (false | (() => Promise<T | null>))[]): Promise<T | null> {
@@ -23,6 +23,8 @@ const quoteOf = ({ kind, symbol, isin }: Instrument) =>
   kind === "crypto" ? cryptoQuote(symbol) : firstOf(() => yahooQuote(symbol), !!isin && (() => justEtfQuote(isin)), !!isin && (() => lsQuote(isin)));
 const historyOf = ({ kind, symbol, isin }: Instrument, from: string) =>
   kind === "crypto" ? cryptoHistory(symbol, from) : firstOf(() => yahooHistory(symbol, from), !!isin && (() => justEtfHistory(isin, from)), !!isin && (() => lsHistory(isin, from)));
+const recentOf = ({ kind, symbol, isin }: Instrument) =>
+  kind === "crypto" ? cryptoRecent(symbol) : firstOf(() => yahooRecent(symbol), !!isin && (() => lsRecent(isin)));
 
 /**
  * Un cours demandé par dix amis n'est cherché qu'une fois. Le cache ne dit pas qui l'a demandé.
@@ -85,6 +87,17 @@ prices.post("/history", async (c) => {
   const body = await cached(c, `history:${start}:${id}`, 12 * HOUR, async () => {
     const h = await historyOf(instrument, start);
     return h && ({ instrument: id, ...h } satisfies PriceHistory);
+  });
+  if (!body) throw new UserError(502, "Aucune source ne donne ce cours pour l'instant");
+  return json(body);
+});
+
+prices.post("/recent", async (c) => {
+  const { instrument: id } = await readBody(c, recentSchema);
+  const instrument = read(id);
+  const body = await cached(c, `recent:${id}`, 15 * MINUTE, async () => {
+    const r = await recentOf(instrument);
+    return r && ({ instrument: id, ...r } satisfies PriceRecent);
   });
   if (!body) throw new UserError(502, "Aucune source ne donne ce cours pour l'instant");
   return json(body);

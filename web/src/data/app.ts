@@ -3,7 +3,7 @@ import { todayIso } from "@/domain/dates";
 import type { Facts, Market, Movement } from "@/domain/types";
 import { api, ServerError } from "./api";
 import { deriveKey } from "./key";
-import { isPriced, merge, refresh } from "./prices";
+import { fetchRecent, isPriced, merge, refresh } from "./prices";
 import { publicProgress, settle, welcomeBack, type View } from "./progress";
 import { Store, useStore } from "./store";
 import { emptyFacts, emptyMarket, emptyMeta, Vault, type Meta } from "./vault";
@@ -19,6 +19,7 @@ export interface AppState {
   /** Les cours et les courbes sont tous arrivés */
   priced: boolean;
   loadingPrices: boolean;
+  loadingRecent: boolean;
 }
 
 /** Le dernier compte ouvert ici : l'appli démarre sans attendre le réseau. */
@@ -46,7 +47,7 @@ class App extends Store<AppState> {
 
   constructor() {
     const [facts, market, meta] = [emptyFacts(), emptyMarket(), emptyMeta()];
-    super({ phase: "starting", me: null, offline: false, facts, market, meta, view: settle(facts, market, meta, todayIso(), true).view, priced: true, loadingPrices: false });
+    super({ phase: "starting", me: null, offline: false, facts, market, meta, view: settle(facts, market, meta, todayIso(), true).view, priced: true, loadingPrices: false, loadingRecent: false });
   }
 
   onWon(listener: Won): () => void {
@@ -236,6 +237,25 @@ class App extends Store<AppState> {
       this.set({ loadingPrices: false });
       if (this.vault && this.vault !== vault) void this.updatePrices();
     }
+  }
+
+  private asking = new Set<string>();
+  /** Les cours au quart d'heure de ces placements, pour les courbes d'un jour et d'une semaine. */
+  async updateRecent(instruments: string[]): Promise<void> {
+    const vault = this.vault;
+    const wanted = instruments.filter((i) => !this.asking.has(i));
+    if (!vault || !wanted.length) return;
+    for (const i of wanted) this.asking.add(i);
+    const first = wanted.some((i) => !this.state.market.recent.has(i));
+    if (first) this.set({ loadingRecent: true });
+    const found = await fetchRecent(wanted, this.state.market, api);
+    for (const i of wanted) this.asking.delete(i);
+    if (this.vault === vault && found.length) {
+      const { market } = this.state;
+      this.state = { ...this.state, market: { ...market, recent: new Map([...market.recent, ...found.map((r) => [r.instrument, r] as const)]) } };
+      this.recompute();
+    }
+    if (!this.asking.size && this.state.loadingRecent) this.set({ loadingRecent: false });
   }
 
   /* ── L'avancée partagée ── */

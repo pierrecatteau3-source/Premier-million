@@ -2,6 +2,7 @@ import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
 import { climb, isBalanced, project, STORM_DROP, sum, weights } from "@/domain/analysis";
+import type { Period } from "@/domain/evolution";
 import { plural } from "@/domain/format";
 import { isGated, isOpen, nextIsland, openKey, unlockHint, visitKey } from "@/domain/unlocks";
 import { PILLARS, type Asset, type Movement, type PerPillar } from "@/domain/types";
@@ -50,11 +51,12 @@ export interface UiState {
   flag: number;
   asset: number;
   setting: number;
-  period: number;
+  /** La période de toutes les courbes */
+  period: Period;
   /** Le portefeuille : un placement par ligne, ou rangé par pilier */
   portfolio: "each" | "pillars";
-  /** Les piliers dépliés dans le portefeuille */
-  unfolded: number[];
+  /** Les piliers et les placements dépliés dans le portefeuille */
+  unfolded: string[];
   /* Analyse */
   pillar: number;
   time: number;
@@ -128,7 +130,7 @@ class Game extends Store<UiState> {
 
   constructor() {
     super({
-      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: 1, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
+      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: null, film: false, flag: 0, asset: 0, setting: 0, period: "month", portfolio: "each", unfolded: [], pillar: 0, ...REAL,
       thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, bubble: "", book: false, dialog: null,
     });
   }

@@ -47,11 +47,13 @@ export function arrival(target: number, wealth: number, profile: Profile, today:
   return whenReached(monthsTo(target, wealth, profile), profile.birthYear, today);
 }
 
+const hour = (d: Date): string => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+
 export function priceLine(p: PriceInfo | null, today: string): string {
   if (!p) return "Pas encore de cours.";
   if (p.source === "Prix payé") return `Cours introuvable pour l'instant. Compté au prix payé, ${price(p.value)} la part.`;
   const day = p.date === today ? "aujourd'hui" : `le ${longDate(p.date)}`;
-  const time = p.at ? new Date(p.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ") : "";
+  const time = p.at ? hour(new Date(p.at)) : "";
   return `Une part vaut ${price(p.value)}, ${day}${time ? ` à ${time}` : " à la clôture"} (${p.source}).`;
 }
 
@@ -88,4 +90,9 @@ export function nick(name: string): string {
 }
 /** Une quantité qu'on lit d'un coup d'œil : « 0,01235 », « 12,35 ». */
 export const roughly = (n: number): string => quantity(Number(n.toPrecision(4)));
+/** « mer. 30 déc., 14 h 45 » */
+export const dayAndHour = (at: number): string => {
+  const d = new Date(at);
+  return `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}, ${hour(d)}`;
+};
 export const shortDate = (iso: string): string => fromIso(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
