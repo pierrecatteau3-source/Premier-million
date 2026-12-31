@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useApp } from "@/data/app";
+import { ActionsDialog } from "./analyse/ActionsDialog";
 import { AdminForm, DeleteAccountForm, InstallForm, PasswordForm } from "./forms/AccountForms";
 import { EditAssetForm } from "./forms/AssetForm";
 import { BitpandaForm, RestoreForm } from "./forms/DataForms";
@@ -20,6 +21,7 @@ const SIMPLE: Record<Exclude<DialogState["type"], "asset" | "noted" | "estimate"
   install: () => <InstallForm onClose={close} />,
   newGroup: () => <NewGroupForm onClose={close} />,
   joinGroup: () => <JoinGroupForm onClose={close} />,
+  actions: () => <ActionsDialog onClose={close} />,
 };
 
 /** La fenêtre ouverte par-dessus l'écran, s'il y en a une. */

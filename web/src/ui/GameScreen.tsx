@@ -8,6 +8,7 @@ import { settingsHead } from "./islands/SettingsIsland";
 import { MyThings } from "./islands/TheatreIsland";
 import { wealthHead } from "./islands/WealthIsland";
 import { Journal } from "./Journal";
+import { useNav } from "./nav";
 import { Party, Toast } from "./Overlays";
 import { Panel } from "./Panel";
 import { Stage } from "./Stage";
@@ -38,7 +39,7 @@ function Head() {
     : { big: <Total value={game.simulate().left} />, verdict, legend: app.view.context.value > 0 ? (storm ? "Un scénario pour voir : actions −30 %, crypto −60 %, immobilier −5 %." : "Touche la grande pancarte, un quartier, ou le nuage noir si tu oses.") : "Chaque placement que tu ajoutes construit un bâtiment dans son quartier." };
   return (
     <div className="titre">
-      <h1 tabIndex={-1} ref={game.title as React.RefObject<HTMLHeadingElement>}>{NAMES[island]}</h1>
+      <h1 className="lu" tabIndex={-1} ref={game.title as React.RefObject<HTMLHeadingElement>}>{NAMES[island]}</h1>
       <div className="tresor jeu num">{head.big}</div>
       <p className="verdict jeu">{head.verdict}</p>
       <p className="legende-titre">{head.legend}</p>
@@ -50,8 +51,9 @@ function Head() {
 /** Les îles. Tout le jeu tient dans un écran : l'île, et ce qu'on y touche. */
 export function GameScreen() {
   const s = useGame();
+  const { arriving } = useNav();
   const { offline } = useApp();
-  const pose = s.waiting ? "route attente" : s.film ? "route film" : s.map ? "archi" : s.traveling ? "route" : "pose3";
+  const pose = arriving ? "route attente" : s.film ? "route film" : s.map ? "archi" : s.traveling ? "route" : "pose3";
   /* Le chiffre de l'île change sous les yeux : il reste affiché, même sur un petit écran */
   const figure = s.island === ANALYSE && (s.spot === "machine" || s.spot === "nuage" || s.trials.some(Boolean));
   return (
@@ -62,12 +64,8 @@ export function GameScreen() {
           <div className="ciel" style={{ background: SKY.storm, opacity: s.storm ? 1 : 0 }} />
           <div className="ciel" style={{ background: SKY.future, opacity: !s.storm && s.time ? 0.35 + s.time * 0.13 : 0 }} />
           <Stage />
-          {s.map && s.story < 0 && <div className="enseigne"><h1 className="jeu" tabIndex={-1} ref={game.sign as React.RefObject<HTMLHeadingElement>}>Ton archipel</h1><p>Touche une île pour t'y rendre.</p></div>}
-          {s.waiting && <div className="arrivee" role="status"><p className="jeu">Premier Million</p><p>Les îles arrivent.</p><i /></div>}
-          <button type="button" className="archipel sombre" onClick={(e) => game.showMap(e)}>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11h18l-4 5-5 5-5-5z" /><path d="M8 11c0-3.500 1.500-7 4-7s4 3.500 4 7" /></svg>
-            <span className="jeu">Toutes les îles</span>
-          </button>
+          {/* Ce nom et celui de l'île se lisent dans la barre du haut */}
+          {s.map && <h1 className="lu" tabIndex={-1} ref={game.sign as React.RefObject<HTMLHeadingElement>}>Ton archipel</h1>}
           <Head />
           {!s.map && !s.traveling && s.story < 0 && !s.spot && (s.island === HOME ? <FirstStep /> : s.island === THEATRE ? <MyThings /> : null)}
           {s.story < 0 && <Panel />}
@@ -77,7 +75,7 @@ export function GameScreen() {
           <Toast />
           {s.book && <Journal />}
           <Party />
-          {offline && !s.waiting && <p className="hors-ligne petit" role="status">Pas de réseau. Derniers cours connus.</p>}
+          {offline && !arriving && <p className="hors-ligne petit" role="status">Pas de réseau. Derniers cours connus.</p>}
         </section>
       </main>
       <Boards />

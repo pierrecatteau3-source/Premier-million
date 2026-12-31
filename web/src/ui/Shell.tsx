@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
 import { Add, Import } from "./add/Import";
 import { Analyse } from "./analyse/Analyse";
+import { Arrival } from "./Arrival";
 import { Dialogs } from "./Dialogs";
 import { nav, useNav } from "./nav";
 import { Settings } from "./settings/Settings";
@@ -16,6 +17,9 @@ class Harbor extends Component<{ children: ReactNode }, { lost: boolean }> {
   static getDerivedStateFromError(): { lost: boolean } {
     return { lost: true };
   }
+  override componentDidCatch(): void {
+    nav.set({ arriving: false });
+  }
   override render(): ReactNode {
     if (!this.state.lost) return this.props.children;
     return (
@@ -28,14 +32,15 @@ class Harbor extends Component<{ children: ReactNode }, { lost: boolean }> {
 }
 
 function Screen() {
-  const { view, visit } = useNav();
+  const { view, visit, arriving } = useNav();
   if (view === "start") return <Door step={2} title="Où sont tes placements ?" wide><Import first /></Door>;
   if (view === "add") return <Add key={visit} />;
   if (view === "settings") return <Settings />;
   if (view === "analyse") return <Analyse />;
   return (
     <div className="o-sous-barre">
-      <Harbor><Suspense fallback={<div className="o o-attente" role="status"><p>Les îles arrivent</p></div>}><GameScreen /></Suspense></Harbor>
+      <Harbor><Suspense fallback={null}><GameScreen /></Suspense></Harbor>
+      {arriving && <div className="app"><Arrival /></div>}
     </div>
   );
 }

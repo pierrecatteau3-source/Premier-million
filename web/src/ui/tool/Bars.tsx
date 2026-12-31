@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import ile from "@/assets/ile.webp";
 import { useApp } from "@/data/app";
-import { nav, useNav, type View } from "../nav";
+import { ILES } from "@/engine/catalogue";
+import { MAP, nav, useNav, type View } from "../nav";
 import { PERIODS } from "../periods";
 import { Icon, ICONS } from "./Icon";
 
-const NAMES: Record<View, string> = { start: "", analyse: "Analyse", add: "Ajouter", settings: "Réglages", islands: "Mes îles" };
+const NAMES: Record<View, string> = { start: "", analyse: "Analyse", add: "Ajouter", settings: "Réglages", islands: "Ton archipel" };
 const LONG = 11;
 
 /** Le nom de la partie qu'on lit : la dernière dont le titre est passé sous la barre. Côte à côte, celle de gauche compte. */
@@ -24,7 +25,7 @@ function partUnder(line: number): string {
 
 /** La barre du haut : où l'on est, la période une fois ses boutons passés dessous, et les écrans. */
 export function TopBar() {
-  const { view, visit, tab, filter, period } = useNav();
+  const { view, visit, tab, filter, period, island, arriving, busy } = useNav();
   const empty = !useApp().facts.movements.length;
   const bar = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -60,12 +61,14 @@ export function TopBar() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaid(""), 1300);
   };
-  const title = said || part || NAMES[view];
+  const there = view === "islands";
+  const title = said || part || (there && island !== MAP ? ILES[island]!.nom : NAMES[view]);
+  const hint = there && island === MAP && !busy ? "Touche une île pour t'y rendre" : "";
   const current = (v: View) => (view === v ? "page" : undefined);
   return (
     <header className="o o-haut" ref={bar}>
       <div>
-        <span key={title} className={`o-coupe o-titre${stuck && title.length > LONG ? " o-long" : ""}`} aria-hidden="true">{title}</span>
+        <span key={title} className={`o-coupe o-titre${stuck && title.length > LONG ? " o-long" : ""}`} aria-hidden="true">{title}{hint && <small>{hint}</small>}</span>
         <span style={{ flex: "1 1 auto" }} />
         {stuck && (
           <div className="o-logos" role="group" aria-label="Période">
@@ -79,7 +82,8 @@ export function TopBar() {
           <button type="button" className="o-onglet" aria-current={current("settings")} onClick={() => nav.go("settings")}><Icon d={ICONS.settings} />Réglages</button>
         </nav>
         <button type="button" className="o-bt o-or o-large" aria-current={current("add")} onClick={() => nav.go("add")}><Icon d={ICONS.plus} size={17} width={2.8} />Ajouter</button>
-        <button type="button" className="o-iles" aria-label="Mes îles" title="Mes îles" aria-current={current("islands")} onClick={() => nav.go("islands")}><img src={ile} alt="" width={46} height={46} /></button>
+        {!there && <button type="button" className="o-iles" aria-label="Mes îles" title="Mes îles" onClick={() => nav.go("islands")}><img src={ile} alt="" width={46} height={46} /></button>}
+        {there && island !== MAP && !arriving && <button type="button" className="o-bt o-pale o-nw" disabled={busy} onClick={(e) => nav.showMap?.(e)}><Icon d={ICONS.island} size={20} />Toutes les îles</button>}
       </div>
     </header>
   );

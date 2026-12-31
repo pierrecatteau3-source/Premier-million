@@ -7,7 +7,7 @@ import { isGated, isOpen, nextIsland, openKey, unlockHint, visitKey } from "@/do
 import { PILLARS, type PerPillar } from "@/domain/types";
 import { Ile } from "@/engine";
 import { AMARRES, ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, PILIERS, SECRETS, VOLCAN } from "@/engine/catalogue";
-import { nav, saveImage } from "./nav";
+import { MAP, nav, saveImage } from "./nav";
 
 export const HOME = 0, WEALTH = 1, THEATRE = 3, SETTINGS = 4;
 export const YEARS = [0, 1, 5, 10, 20];
@@ -24,7 +24,6 @@ const DOORS: Record<string, () => void> = { "1:gonfler": () => nav.go("add"), "4
 
 export interface UiState {
   /** L'écran d'arrivée, avant la première image */
-  waiting: boolean;
   /** La carte de l'archipel est affichée */
   map: boolean;
   traveling: boolean;
@@ -103,6 +102,7 @@ class Game extends Store<UiState> {
 
   private engine: Ile | null = null;
   private timers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
+  private frame = 0;
   private toasts: number[] = [];
   private parties: [title: string, text: string, ms: number][] = [];
   /** Pas de nouvelle île avant ce moment : on laisse le temps de visiter la précédente */
@@ -117,14 +117,14 @@ class Game extends Store<UiState> {
 
   constructor() {
     super({
-      waiting: true, map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: -1, film: false, flag: 0, asset: 0, setting: 0, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
+      map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: -1, film: false, flag: 0, asset: 0, setting: 0, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
       thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, book: false,
     });
   }
 
   /* ── Vie de l'île ── */
   mount(): void {
-    this.set({ waiting: true, map: false, traveling: false, island: HOME, spot: "", board: null, story: -1, film: false, ...REAL, trying: -1, book: false });
+    this.set({ map: false, traveling: false, island: HOME, spot: "", board: null, story: -1, film: false, ...REAL, trying: -1, book: false });
     this.veiled = false;
     this.owned = 0;
     this.fresh = -1;
@@ -132,7 +132,13 @@ class Game extends Store<UiState> {
     window.addEventListener("keydown", this.escape);
     this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push())];
     nav.celebrate((ids, quests) => this.celebrate(ids, quests));
+    nav.showMap = (e) => this.showMap(e);
     this.timers.slow = setTimeout(() => this.arrive(false), 14_000);
+    /* Construire les îles fige l'écran un instant : on laisse d'abord s'afficher celui d'attente */
+    this.frame = requestAnimationFrame(() => { this.timers.build = setTimeout(() => this.build(), 0); });
+  }
+
+  private build(): void {
     try {
       this.engine = new Ile(this.canvas.current!, this.view.current!, this.labels, "Normal", this.cloud.current, {
         ile: HOME,
@@ -163,6 +169,7 @@ class Game extends Store<UiState> {
     window.removeEventListener("keydown", this.escape);
     for (const stop of this.stops) stop();
     this.stops = [];
+    cancelAnimationFrame(this.frame);
     for (const id of Object.values(this.timers)) clearTimeout(id);
     this.timers = {};
     this.toasts = [];
@@ -171,6 +178,7 @@ class Game extends Store<UiState> {
     this.engine = null;
     this.sent = "";
     nav.celebrate(null);
+    nav.showMap = null;
     this.state = { ...this.state, toast: -1, party: null, board: null, story: -1, spot: "", film: false };
     if (nav.state.busy) nav.set({ busy: false });
   }
@@ -181,9 +189,10 @@ class Game extends Store<UiState> {
 
   /** L'écran d'arrivée laisse la place à la plongée, puis aux panneaux. */
   private arrive(plunge: boolean): void {
-    if (!this.state.waiting) return;
+    if (!nav.state.arriving) return;
     clearTimeout(this.timers.slow);
-    this.set({ waiting: false, traveling: plunge });
+    nav.set({ arriving: false });
+    this.set({ traveling: plunge });
     if (plunge) this.timers.route = later(this.timers.route, () => this.set({ traveling: false }), 2050);
     this.timers.day = setTimeout(() => {
       const now = new Date();
@@ -197,7 +206,8 @@ class Game extends Store<UiState> {
   private push(): void {
     const s = this.state;
     const busy = s.story >= 0 || s.film || !!s.party;
-    if (nav.state.busy !== busy) return nav.set({ busy });
+    const island = s.map ? MAP : s.island;
+    if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
     /* Un placement effacé : son ballon n'est plus là, sa fiche se ferme */
     const { length } = app.state.facts.assets;
     const gone = length < this.owned && s.island === WEALTH && /^\d+$/.test(s.spot);
@@ -462,7 +472,7 @@ class Game extends Store<UiState> {
   /** Une chose à la fois : une île qui s'ouvre, puis les fêtes en attente. */
   private flow(): void {
     const s = this.state;
-    if (app.state.phase !== "ready" || s.waiting || s.traveling || nav.state.dialog || s.board || s.film || s.book || s.story >= 0) return;
+    if (app.state.phase !== "ready" || nav.state.arriving || s.traveling || nav.state.dialog || s.board || s.film || s.book || s.story >= 0) return;
     const idle = !s.spot && !this.simulate().trying && s.trying < 0 && s.toast < 0 && !s.party;
     const next = nextIsland(app.state.view.context);
     if (next !== null && idle) {

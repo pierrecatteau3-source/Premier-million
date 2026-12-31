@@ -13,7 +13,7 @@ export type DialogState =
   | { type: "asset"; asset: Asset }
   | { type: "noted" | "estimate"; assetId: string }
   | { type: "movement"; assetId: string; kind: Movement["type"]; movement?: Movement }
-  | { type: "bitpanda" | "restore" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" };
+  | { type: "bitpanda" | "restore" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" | "actions" };
 
 export interface NavState {
   view: View;
@@ -30,17 +30,26 @@ export interface NavState {
   period: Period;
   dialog: DialogState | null;
   bubble: string;
+  /** Les îles se préparent : leur écran d'attente est affiché */
+  arriving: boolean;
+  /** L'île sous les yeux, ou MAP pour la carte de l'archipel */
+  island: number;
   /** Pio raconte, un film ou une fête : rien ne s'affiche par-dessus */
   busy: boolean;
 }
 
+/** À la place d'une île : la carte. */
+export const MAP = -1;
+
 type Won = (achievements: string[], quests: string[]) => void;
 
-const START: NavState = { view: "analyse", visit: 0, tab: "sources", source: null, pillar: 0, filter: null, period: "year", dialog: null, bubble: "", busy: false };
+const START: NavState = { view: "analyse", visit: 0, tab: "sources", source: null, pillar: 0, filter: null, period: "year", dialog: null, bubble: "", arriving: false, island: 0, busy: false };
 
 class Nav extends Store<NavState> {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private party: Won | null = null;
+  /** Ramène à la carte. Les îles le donnent en arrivant */
+  showMap: ((e?: { detail: number }) => void) | null = null;
   private missed: [achievements: string[], quests: string[]] = [[], []];
 
   constructor() {
@@ -59,11 +68,13 @@ class Nav extends Store<NavState> {
   /** Un compte vient de s'ouvrir : ses placements d'abord s'il est tout neuf, sinon l'écran choisi dans les réglages. */
   begin(): void {
     const { facts, meta } = app.state;
-    this.set({ ...START, visit: this.state.visit + 1, view: !meta.welcomed && !facts.assets.length ? "start" : meta.opensOn });
+    const view = !meta.welcomed && !facts.assets.length ? "start" : meta.opensOn;
+    this.set({ ...START, visit: this.state.visit + 1, view, arriving: view === "islands" });
   }
 
   go(view: View, more: Partial<Pick<NavState, "tab" | "source" | "pillar" | "filter">> = {}): void {
-    this.set({ source: null, filter: null, ...more, view, visit: this.state.visit + 1, dialog: null });
+    const arriving = view === "islands" && (this.state.view !== "islands" || this.state.arriving);
+    this.set({ source: null, filter: null, ...more, view, visit: this.state.visit + 1, arriving, ...(arriving ? { island: 0 } : {}), dialog: null });
     window.scrollTo(0, 0);
   }
 

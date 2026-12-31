@@ -10,7 +10,7 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 | Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. **En ligne depuis le 30/12/2026**, un push sur `refonte-v2` déploie |
 | Parcours de l'utilisateur | **Refait le 31/12/2026** : compte, placements, Analyse (section 2 ter). Les îles restent derrière un bouton (section 2 bis) |
-| Tests | 249 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
+| Tests | 256 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
 | Ancienne app | Diagnostic fait (annexes 8 et 9), code retiré de `refonte-v2` le 30/12/2026. Elle tourne encore sur Railway depuis `main` |
 
 Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import Bitpanda et celui de Trade Republic **avec un vrai fichier** (celui de XTB est vérifié ; la clé Bitpanda ne dépanne que jusqu'au 31/01/2027), et l'appli **sur un vrai iPhone**.
@@ -87,7 +87,9 @@ un bouton. Cette section l'emporte sur la 2 bis quand elles se contredisent.
 
 **Navigation** (`src/ui/nav.ts`, `src/ui/Shell.tsx`) : l'appli s'ouvre sur **Analyse**. Une barre porte Analyse, Ajouter,
 Réglages et Mes îles. Le titre jaune donne le nom de la partie qu'on lit en défilant, et quatre logos de période
-apparaissent dans la barre quand les boutons sont passés dessous. Le moteur 3D n'est chargé qu'en ouvrant les îles.
+apparaissent dans la barre quand les boutons sont passés dessous. Le moteur 3D n'est chargé qu'en ouvrant les îles : leur écran d'attente s'affiche dès le toucher
+(`nav.arriving`), et le moteur se construit après. Sur les îles, la barre nomme l'île ou « Ton archipel », et le bouton
+« Toutes les îles » y remplace le logo.
 
 **Pas de profils.** Une appli, une personne. Aucun tri par courtier non plus.
 
@@ -111,6 +113,11 @@ apparaissent dans la barre quand les boutons sont passés dessous. Le moteur 3D 
 le fichier n'est pas reconnu. Un achat déjà pris par clé n'est pas compté deux fois.
 
 **Courtier demandé** : le serveur garde le nom du courtier et combien de fois il a été demandé, jamais qui l'a demandé.
+
+**Équilibrer** (`src/domain/actions.ts`) : un bouton dans le bloc Risque ouvre deux ou trois gestes, avec la note de risque
+avant et après. Avec une cible, on la vise : où verser l'épargne du mois, puis quoi déplacer. Sans cible, on propose d'en
+choisir une, et le déplacement d'un dixième du total qui baisse le plus la note. Jamais de vente d'immobilier. Trois mois de
+dépenses de côté sont rappelés si on connaît les dépenses.
 
 **Réglages** : trois onglets, Connexions, Mes infos, Données.
 

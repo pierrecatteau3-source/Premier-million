@@ -59,7 +59,7 @@ export function priceLine(p: PriceInfo | null, today: string): string {
 }
 
 /** « ce mois-ci : 300 € en crypto et 120 € dans l'immobilier » */
-export function planSentence(plan: MonthPlan): string {
+export function planSentence(plan: Pick<MonthPlan, "monthly">): string {
   const parts = [0, 1, 2, 3].filter((i) => plan.monthly[i]! > 0).sort((a, b) => plan.monthly[b]! - plan.monthly[a]!).map((i) => `${eur(plan.monthly[i]!)} ${inPillar[i]}`);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts.at(-1)}` : (parts[0] ?? "");
 }
