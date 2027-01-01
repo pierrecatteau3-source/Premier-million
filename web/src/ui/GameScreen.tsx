@@ -1,6 +1,6 @@
 import { useApp } from "@/data/app";
 import { ILES } from "@/engine/catalogue";
-import { MONDES } from "@/engine/mondes-liste";
+import { MONDES, type Palier } from "@/engine/mondes-liste";
 import { game, useGame } from "./game";
 import { Groups } from "./Groups";
 import { Head } from "./islands/Head";
@@ -13,29 +13,34 @@ import { Party, Toast } from "./Overlays";
 import { Dialog } from "./parts/Dialog";
 import { Stage, WalkHint } from "./Stage";
 
+/** Sur un décor clair ou chargé, le titre prend un contour. */
+const BRIGHT = ["oasis", "banquise", "or"];
+const themeOf = ({ id, niveau }: Palier): string => `sur-${id} niv-${niveau}${niveau || BRIGHT.includes(id) ? " contour" : ""}`;
+
 /** Les îles. Tout le jeu tient dans un écran : l'île, et ce qu'on y touche. */
 export function GameScreen() {
   const s = useGame();
   const { arriving } = useNav();
   const { offline, facts } = useApp();
-  const { id } = game.world();
+  const world = game.world();
+  const arrival = s.veil ?? world;
   const quiet = arriving || s.traveling || s.film || !!s.veil;
   const pose = arriving ? "route attente" : s.film ? "route film" : s.map ? "archi" : s.traveling || s.veil ? "route" : "pose3";
   const name = s.map ? "Ton archipel" : s.guest ? `Chez ${s.guest.pseudo}` : ILES[s.island]!.nom;
   return (
     <>
-      <div className={`app jeu-entier iles sur-${id}${s.storm ? " gros-temps" : ""}`}>
+      <div className={`app jeu-entier iles ${themeOf(world)}${s.storm ? " gros-temps" : ""}`}>
         <main className={pose}>
           <section className="scene" aria-label={name}>
             <h1 className="lu">{name}</h1>
-            <div className={`ciel monde-${id}`} />
+            <div className={`ciel monde-${world.id} niv-${world.niveau}`} />
             <Stage />
             {!quiet && !s.planting && <Head />}
             {!quiet && !s.map && <Panels />}
             {!quiet && !s.planting && !s.guest && !game.nobody && <IslandBar />}
             {!quiet && !s.planting && !s.map && !s.panel && !s.guest && !s.flat && !("marche" in facts.progress.marks) && <WalkHint />}
             {s.film && <button type="button" className="passer-film sombre jeu" onClick={() => game.skipFilm()}>Passer</button>}
-            <div className={`rideau-monde monde-${s.veil ?? id}${s.veil ? " tendu" : ""}`} aria-hidden={!s.veil}><p className="jeu">{MONDES[s.veil ?? id].nom}</p></div>
+            <div className={`rideau-monde monde-${arrival.id} niv-${arrival.niveau}${s.veil ? " tendu" : ""}`} aria-hidden={!s.veil}><p className="jeu">{MONDES[arrival.id].nom}<small>{MONDES[arrival.id].etapes[arrival.niveau]}</small></p></div>
             <Toast />
             {s.book && <Journal />}
             <Party />

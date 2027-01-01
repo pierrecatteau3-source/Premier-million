@@ -2,9 +2,9 @@ import { useEffect, useMemo } from "react";
 import type { Group, GroupMember } from "@shared/api";
 import { useApp } from "@/data/app";
 import { plural } from "@/domain/format";
-import { MONDES, mondeDe } from "@/engine/mondes-liste";
 import { game, useGame, type Friend } from "../game";
 import { groups, useGroups } from "../groupList";
+import { worldName } from "../words";
 import { Card } from "./Card";
 import { ShareSwitch } from "./ShareSwitch";
 
@@ -20,7 +20,7 @@ function about(m: GroupMember): string {
   const look = m.progress?.look;
   if (!look) return "N'a pas encore dessiné son personnage";
   if (look.flags === null) return "Garde ses drapeaux pour soi";
-  return look.flags ? `${plural(look.flags, "drapeau", "drapeaux")}, monde ${MONDES[mondeDe(look.flags).id].nom}` : "Au pied de la montagne";
+  return look.flags ? `${worldName(look.flags)}. ${plural(look.flags, "drapeau planté", "drapeaux plantés")}` : "Au pied de la montagne";
 }
 
 /** Autour du feu : les amis, et le chemin vers leurs îles. */

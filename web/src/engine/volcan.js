@@ -1,5 +1,5 @@
 import { ANALYSE, VOLCAN } from './scene.js';
-import { DESSINS, FAMILLES } from './succes.js';
+import { FAMILLES } from './succes.js';
 import { DEUX_PI, HASARD, bruitL, fondre, lisser, rebond } from './rendu.js';
 import { Ile } from './ile.js';
 
@@ -50,7 +50,7 @@ Object.assign(Ile.prototype, {
     const sombre = at.mat(0x6e5a54, { map: this.galet.map, normalMap: this.galet.normalMap, roughnessMap: this.galet.roughnessMap, roughness: 1 }); for (let i = 0; i < 30; i++) { const a = i / 30 * DEUX_PI + at.h() * 0.16, r = 2.42 + at.h() * 0.16; P(this.boule(0.07 + at.h() * 0.09, i, 1), sombre, C[0] + Math.cos(a) * r, 0.12, C[1] + Math.sin(a) * r).rotation.y = i; }
     /* jungle */
     const PA = [[-5.4, -4.3, 1.5], [5.5, -4.2, 1.5], [-3.9, -5.9, 1.7], [3.9, -5.9, 1.75], [4.9, -5.2, 1.2], [-1.5, -6.9, 1.5], [1.9, -6.8, 1.35], [-1.9, 6.65, 1.1], [1.95, 6.6, 1.15], [-5.9, 4.1, 1.2], [5.95, 4.0, 1.25]], FO = [[-3.3, 6.2], [3.4, 6.15], [-4.7, 5.2], [4.8, 5.1], [6.7, 2.7], [-6.75, 2.6], [-1.35, 6.75], [1.4, 6.7], [5.4, -4.6], [-5.5, -4.5]]; PA.forEach((q) => this.mur(k, q[0], q[1], 0.14 * q[2]));
-    this.parMonde(M, { defaut: (g) => { PA.forEach((q, i) => this.palmier(g, q[0], b.hau(q[0], q[1]) - 0.03, q[1], q[2], i)); FO.forEach((q, i) => this.fougere(g, q[0], b.hau(q[0], q[1]), q[1], 0.4 + (i % 3) * 0.07, i)); }, banquise: (g) => { PA.forEach((q, i) => this.sapinNeige(g, q[0], b.hau(q[0], q[1]) - 0.03, q[1], q[2] * 0.95, i)); FO.forEach((q, i) => this.iceberg(g, q[0], b.hau(q[0], q[1]), q[1], 0.26 + (i % 3) * 0.07, i)); } });
+    this.parMonde(M, (g, m) => { PA.forEach((q, i) => (m.grand || ((I, ...a) => I.palmier(...a)))(this, g, q[0], b.hau(q[0], q[1]) - 0.03, q[1], q[2], i)); FO.forEach((q, i) => (m.petit || ((I, ...a) => I.fougere(...a)))(this, g, q[0], b.hau(q[0], q[1]), q[1], 0.4 + (i % 3) * 0.07, i)); });
     /* fumée, lueur, braises et bombes */
     const fum = at.tex(128, 128, (x) => { for (let i = 0; i < 34; i++) { const a = at.h() * 6.28, r = Math.sqrt(at.h()) * 34, X = 64 + Math.cos(a) * r, Y = 64 + Math.sin(a) * r, R = 12 + at.h() * 17, g = x.createRadialGradient(X, Y - R * 0.25, 0, X, Y, R), v = 175 + Math.floor(at.h() * 80); g.addColorStop(0, 'rgba(' + [v, v, v] + ',.34)'); g.addColorStop(1, 'rgba(' + [v, v, v] + ',0)'); x.fillStyle = g; x.fillRect(X - R, Y - R, R * 2, R * 2); } });
     const bouffee = (i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: fum, transparent: true, depthWrite: false, rotation: i * 1.7 })); s.renderOrder = 4; W.add(s); return s; }, bas = new T.Color(0xc4501a), hautC = new T.Color(0x86705f), panache = Array.from({ length: 9 }, (_, i) => bouffee(i)), nuee = [0, 1, 2, 3, 4].map(bouffee), feu = this.lueur(0xff6a1e, 2.7, W, C[0], H + 0.25, C[1]), pied = this.lueur(0xff5a14, 5.4, W, C[0], 0.7, C[1] + 1.4);

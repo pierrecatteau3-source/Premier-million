@@ -9,7 +9,7 @@ import { YEARS } from "@/domain/future";
 import { PILLARS, type Progress } from "@/domain/types";
 import { Ile } from "@/engine";
 import { ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, VOLCAN } from "@/engine/catalogue";
-import { mondeDe, type WorldId } from "@/engine/mondes-liste";
+import { mondeDe, type Palier } from "@/engine/mondes-liste";
 import { AVATAR, avatar, type Avatar } from "@/engine/visages";
 import { MAP, nav } from "./nav";
 import { pillarName } from "./words";
@@ -50,7 +50,7 @@ export interface UiState {
   planting: boolean;
   raised: boolean;
   /** Le voile tendu pendant que le décor change, aux couleurs du monde qui arrive */
-  veil: WorldId | null;
+  veil: Palier | null;
   guest: Friend | null;
   /** Les indices demandés */
   hints: Record<number, boolean>;
@@ -199,7 +199,7 @@ class Game extends Store<UiState> {
     return this.state.guest ? avatar(this.state.guest.progress.look.avatar) : (this.state.draft?.avatar ?? app.state.facts.progress.avatar ?? avatar(AVATAR));
   }
   /** Le monde autour des îles : le sien, ou celui de l'ami chez qui on est. */
-  world(): ReturnType<typeof mondeDe> {
+  world(): Palier {
     const { guest } = this.state;
     return mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress));
   }
@@ -487,7 +487,7 @@ class Game extends Store<UiState> {
   visit(guest: Friend | null): void {
     if (this.locked) return;
     this.set({ ...PLAIN });
-    const to = mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress)).id;
+    const to = mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress));
     this.curtain(to, () => {
       this.set({ guest });
       this.engine?.regarder(null);
@@ -542,7 +542,7 @@ class Game extends Store<UiState> {
 
   /* ── Les drapeaux ── */
   /** Change de monde derrière un voile : le nouveau décor a le temps d'être prêt. */
-  private curtain(to: WorldId, change: () => void, after?: () => void): void {
+  private curtain(to: Palier, change: () => void, after?: () => void): void {
     this.set({ veil: to });
     const frames = (n: number, then: () => void): void => void (this.frame = requestAnimationFrame(() => (n ? frames(n - 1, then) : then())));
     this.later("veil", () => {
@@ -554,10 +554,9 @@ class Game extends Store<UiState> {
     }, 480);
   }
 
-  /** Le drapeau suivant : la caméra s'approche, il se plante, puis le monde avance. Plusieurs d'un coup font une seule fête. */
+  /** Le drapeau suivant : la caméra s'approche, il se plante, puis le voile se lève sur un autre monde. Plusieurs d'un coup font une seule fête. */
   private plant(): void {
     const { flags } = app.state.facts.progress;
-    const [from, to] = [this.world(), mondeDe(flags)];
     const quick = calme() || !this.engine;
     this.set({ planting: true });
     this.engine?.approcher(`d${flags - 1}`, 0.42);
@@ -574,9 +573,7 @@ class Game extends Store<UiState> {
       this.engine?.celebrer(flags - 1);
       this.later("scene", () => {
         this.engine?.regarder(null);
-        if (from.id !== to.id) return this.curtain(to.id, settle, tell);
-        settle();
-        this.later("scene", tell, quick ? 0 : 500);
+        this.curtain(mondeDe(flags), settle, tell);
       }, quick ? 0 : 2500);
     }, quick ? 0 : 900);
   }

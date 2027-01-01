@@ -51,15 +51,14 @@ function fondre(T, racine, garder) {
 }
 
 /* ───────── Ciel HDR : un panorama calculé, bien plus lumineux que le blanc autour du soleil ───────── */
-function cielHDR(T, id) {
+/* o : 'orage', 'prairie', ou { haut, bord, bas, nuage } (couleurs), soleil et contre (forces et couleurs) */
+function cielHDR(T, o) {
+  const id = typeof o === 'string' ? o : '';
   const W = 256, H = 128, d = new Uint16Array(W * H * 4), hf = T.DataUtils.toHalfFloat, n3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }, S = n3(-9, 10.5, 4.5), B = n3(2.4, 0.4, -8);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const la = ((j + 0.5) / H - 0.5) * Math.PI, lo = ((i + 0.5) / W - 0.5) * Math.PI * 2, x = Math.cos(la) * Math.cos(lo), y = Math.sin(la), z = Math.cos(la) * Math.sin(lo), a = Math.max(0, x * S[0] + y * S[1] + z * S[2]), b = Math.max(0, x * B[0] + y * B[1] + z * B[2]), hz = Math.exp(-Math.abs(y) * 3.4), nu = lisser(0.45, 0.75, bruitL(i * 1.0, j * 2.4)) * lisser(-0.1, 0.25, y); let r, v, c;
     if (id === 'orage') { r = 0.10 + hz * 0.17 + nu * 0.10; v = 0.09 + hz * 0.13 + nu * 0.085; c = 0.085 + hz * 0.10 + nu * 0.075; const e = Math.pow(a, 24) * 1.6; r += e; v += e * 0.92; c += e * 0.8; }
-    else if (id === 'oasis') { const g = y > 0 ? 0 : 1; r = g ? 0.50 : 0.36 + hz * 0.50; v = g ? 0.38 : 0.44 + hz * 0.40; c = g ? 0.24 : 0.56 + hz * 0.16; const e = Math.pow(a, 34) * 1.6 + Math.pow(a, 900) * 26; r += e + nu * 0.4; v += e * 0.9 + nu * 0.36; c += e * 0.7 + nu * 0.28; }
-    else if (id === 'banquise') { const g = y > 0 ? 0 : 1; r = g ? 0.52 : 0.34 + hz * 0.36; v = g ? 0.62 : 0.46 + hz * 0.34; c = g ? 0.74 : 0.66 + hz * 0.26; const e = Math.pow(a, 34) * 1.5 + Math.pow(a, 900) * 24; r += e + nu * 0.4; v += e * 0.93 + nu * 0.42; c += e * 0.82 + nu * 0.44; }
-    else if (id === 'lave') { const g = y > 0 ? 0 : 1, f = Math.pow(b, 5) * 1.3; r = g ? 0.44 : 0.20 + hz * 0.62; v = g ? 0.15 : 0.13 + hz * 0.24; c = g ? 0.07 : 0.11 + hz * 0.08; const e = Math.pow(a, 34) * 1.4 + Math.pow(a, 900) * 22; r += e + f + nu * 0.3; v += e * 0.8 + f * 0.4 + nu * 0.14; c += e * 0.58 + f * 0.14 + nu * 0.08; }
-    else if (id === 'mer') { const g = y > 0 ? 0 : 1; r = g ? 0.16 : 0.30 + hz * 0.34; v = g ? 0.34 : 0.46 + hz * 0.34; c = g ? 0.38 : 0.70 + hz * 0.22; const e = Math.pow(a, 34) * 1.5 + Math.pow(a, 900) * 26; r += e + nu * 0.5; v += e * 0.93 + nu * 0.48; c += e * 0.8 + nu * 0.42; }
+    else if (!id) { const g = y <= 0, q = [0, 1, 2].map((i) => (g ? o.bas[i] : o.haut[i] + hz * o.bord[i]) + o.soleil[i] * (Math.pow(a, 34) * 1.5 + Math.pow(a, 900) * 24) + o.contre[i] * Math.pow(b, 5) + nu * o.nuage[i]); r = q[0]; v = q[1]; c = q[2]; }
     else { const g = y > 0 ? 0 : 1; r = 0.26 + hz * 0.50 + g * 0.18; v = 0.215 + hz * 0.30 + g * 0.09; c = 0.185 + hz * 0.13 + g * 0.03; const e = Math.pow(a, 34) * 1.6 + Math.pow(a, 900) * 26, f = Math.pow(b, 7) * 1.1 + Math.pow(b, 220) * 22; r += e + f; v += e * 0.86 + f * 0.62; c += e * 0.64 + f * 0.28; r += nu * 0.5; v += nu * 0.33; c += nu * 0.18; }
     const q = (j * W + i) * 4; d[q] = hf(r); d[q + 1] = hf(v); d[q + 2] = hf(c); d[q + 3] = hf(1);
   }

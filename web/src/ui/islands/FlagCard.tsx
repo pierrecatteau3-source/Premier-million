@@ -4,26 +4,31 @@ import { monthYear } from "@/domain/dates";
 import { flagMonths, FLAGS } from "@/domain/flags";
 import { eur } from "@/domain/format";
 import { monthsUntil } from "@/domain/future";
-import { DRAPEAUX, MONDES, mondeDe, ORDRE } from "@/engine/mondes-liste";
+import { DRAPEAUX, MONDES, mondeDe, NIVEAUX, ORDRE } from "@/engine/mondes-liste";
 import { game, settled, useGame } from "../game";
 import { nav } from "../nav";
-import { duration } from "../words";
+import { duration, nth, worldName } from "../words";
 import { Card, Part } from "./Card";
 import { baseOf } from "./base";
 
 const color = (tint: number): string => `#${tint.toString(16).padStart(6, "0")}`;
 
-/** Le chemin des mondes : trois drapeaux chacun, puis la couronne. */
+/** Le chemin des mondes : un drapeau ouvre le suivant. Après les cinq, on recommence un niveau plus haut, puis vient le million. */
 function Worlds({ flags }: { flags: number }) {
-  const here = ORDRE.indexOf(mondeDe(flags).id);
+  const here = mondeDe(flags).id;
+  const row = (id: (typeof ORDRE)[number], i: number) => {
+    const next = flags + ((i - (flags % ORDRE.length) + ORDRE.length) % ORDRE.length);
+    if (id === here) return { state: "ici", text: `Tu y es, niveau ${mondeDe(flags).niveau + 1} sur ${NIVEAUX}` };
+    if (flags >= DRAPEAUX || next >= DRAPEAUX) return { state: "fini", text: "Terminé" };
+    return { state: flags > i ? "fini" : "", text: `Niveau ${mondeDe(next).niveau + 1} au ${nth(next)} drapeau` };
+  };
   return (
     <ol className="mondes">
-      {ORDRE.map((id, i) => (
-        <li key={id} className={i === here ? "ici" : i < here ? "fini" : ""} aria-current={i === here}>
-          <i style={{ background: color(MONDES[id].teinte) }} /><b>{MONDES[id].nom}</b>
-          <small>{i < here ? "Traversé" : i === here ? (flags >= DRAPEAUX ? "Terminé" : `Tu y es, niveau ${mondeDe(flags).niveau + 1} sur 3`) : `Au ${i * 3}e drapeau`}</small>
-        </li>
-      ))}
+      {ORDRE.map((id, i) => {
+        const { state, text } = row(id, i);
+        return <li key={id} className={state} aria-current={id === here}><i style={{ background: color(MONDES[id].teinte) }} /><b>{MONDES[id].nom}</b><small>{text}</small></li>;
+      })}
+      <li className={here === "or" ? "ici" : ""} aria-current={here === "or"}><i style={{ background: color(MONDES.or.teinte) }} /><b>{MONDES.or.nom}</b><small>{here === "or" ? "Tu y es" : `Au ${nth(DRAPEAUX)} drapeau`}</small></li>
     </ol>
   );
 }
@@ -53,10 +58,10 @@ function MyFlag({ n }: { n: number }) {
         <>
           <p><b className="jeu grand num">encore {eur(FLAGS[n]! - view.context.wealth)}</b>{saving && (left === null ? "À ce rythme, il te faudra plus de 50 ans." : `À ton rythme, tu y es dans ${duration(left)}.`)}</p>
           {!saving && <button type="button" className="sombre lien" onClick={() => nav.go("settings", { tab: "infos" })}>Dire combien j'épargne par mois</button>}
-          {(n + 1) % 3 === 0 && n < DRAPEAUX - 1 && <p className="petit essaye">Ce drapeau ouvre un nouveau monde : {MONDES[mondeDe(n + 1).id].nom}.</p>}
+          <p className="petit essaye">Il ouvre un autre décor : {worldName(n + 1)}.</p>
         </>
       )}
-      <Part title="Tes mondes" more="3 drapeaux chacun" />
+      <Part title="Tes mondes" more="un par drapeau" />
       <Worlds flags={settled(facts.progress)} />
     </Card>
   );
@@ -71,11 +76,11 @@ export function FlagCard({ n }: { n: number }) {
 export function WorldCard() {
   const flags = settled(useApp().facts.progress);
   const { id, niveau } = mondeDe(flags);
-  const { nom } = MONDES[id];
+  const { nom, etapes } = MONDES[id];
   const end = flags >= DRAPEAUX;
   return (
-    <Card title={end ? "Le million !" : niveau ? `${nom}, niveau ${niveau + 1}` : `Nouveau monde : ${nom}`}>
-      <p>{end ? "Le dernier drapeau est planté, tout en haut. Tu l'as fait." : `${nameOfFlag(flags - 1)}, c'est planté. ${niveau ? "Regarde autour de toi, ton monde vient de s'agrandir." : "Le paysage a changé autour de toi. Tes décors, eux, t'ont suivi."}`}</p>
+    <Card title={end ? "Le million !" : niveau ? worldName(flags) : `Nouveau monde : ${nom}`}>
+      <p>{end ? "Le dernier drapeau est planté, tout en haut. Tu l'as fait. Les cinq mondes sont réunis autour de toi." : `${nameOfFlag(flags - 1)}, c'est planté. Te voilà ailleurs : ${etapes[niveau]!.toLowerCase()}. Tes décors t'ont suivi.`}</p>
       <Worlds flags={flags} />
       <button type="button" className="or lien" onClick={() => game.close()}>Continuer</button>
     </Card>

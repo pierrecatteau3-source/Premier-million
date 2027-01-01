@@ -3,6 +3,7 @@ import { PILLARS } from "@/domain/types";
 import type { PriceInfo } from "@/domain/valuation";
 import { fromIso, longDate } from "@/domain/dates";
 import { eur, price, quantity } from "@/domain/format";
+import { DRAPEAUX, MONDES, mondeDe } from "@/engine/mondes-liste";
 import type { MonthPlan } from "@/domain/quests";
 
 export const pillarOf = (a: Asset): number => PILLARS.indexOf(a.pillar);
@@ -26,6 +27,14 @@ export const inPillar = ["en actions", "en crypto", "dans l'immobilier", "dans A
 
 export const GOALS = [500_000, 1_000_000, 2_000_000];
 export const goalName = (goal: number): string => (goal === 500_000 ? "500 000 €" : goal === 1e6 ? "1 million" : goal === 2e6 ? "2 millions" : eur(goal));
+
+/** « Mer, niveau 2 », pour un nombre de drapeaux plantés. */
+export function worldName(flags: number): string {
+  const { id, niveau } = mondeDe(flags);
+  return flags >= DRAPEAUX ? MONDES[id].nom : `${MONDES[id].nom}, niveau ${niveau + 1}`;
+}
+/** « 1er », « 2e »… */
+export const nth = (n: number): string => (n === 1 ? "1er" : `${n}e`);
 
 export const duration = (months: number): string => (months < 1 ? "moins d'un mois" : months < 24 ? `${Math.round(months)} mois` : `${Math.floor(months / 12)} ans`);
 

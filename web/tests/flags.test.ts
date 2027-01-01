@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FLAGS, flagMonths, keepFlags, planted, toNext } from "@/domain/flags";
 import { DRAPEAUX, mondeDe } from "@/engine/mondes-liste.js";
+import { worldName } from "@/ui/words";
 import { buy, estimate, ledger, manual } from "./helpers";
 
 const none = { flags: 0, aside: 0 };
@@ -14,7 +15,13 @@ describe("Les drapeaux", () => {
     expect([...FLAGS].sort((a, b) => a - b)).toEqual(FLAGS);
   });
   it("se plantent dès la somme atteinte", () => expect([0, 999, 1_000, 2_499, 1e6, 5e6].map(planted)).toEqual([0, 0, 1, 1, 15, 15]));
-  it("font avancer le monde tous les trois drapeaux", () => expect([0, 2, 3, 8, 9, 12, 15].map((n) => mondeDe(n).id)).toEqual(["ciel", "ciel", "mer", "oasis", "banquise", "lave", "lave"]));
+  it("changent de monde à chaque fois, puis recommencent un niveau plus haut", () => {
+    expect([0, 1, 4, 5, 9, 14].map(mondeDe)).toEqual([
+      { id: "ciel", niveau: 0 }, { id: "mer", niveau: 0 }, { id: "lave", niveau: 0 }, { id: "ciel", niveau: 1 }, { id: "lave", niveau: 1 }, { id: "lave", niveau: 2 },
+    ]);
+    expect([15, 16].map(mondeDe)).toEqual([{ id: "or", niveau: 0 }, { id: "or", niveau: 0 }]);
+  });
+  it("disent le monde et son niveau", () => expect([0, 6, 15].map(worldName)).toEqual(["Prairie, niveau 1", "Mer, niveau 2", "Le million"]));
   it("disent où on en est avant le suivant, sans passer sous zéro après une baisse", () => {
     expect(toNext(500, 0)).toBe(0.5);
     expect(toNext(1_750, 1)).toBe(0.5);

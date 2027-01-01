@@ -2,6 +2,7 @@ import { SCENE } from './scene.js';
 import { DEUX_PI, bruitL, fondre, lisser } from './rendu.js';
 import { DRAPEAUX, MONDES, mondeDe } from './mondes-liste.js';
 import { Ile } from './ile.js';
+import { Chantier } from './chantier.js';
 
 /* ───────── La montagne du million : une vis qu'on gravit par son chemin, et quinze drapeaux. Quatorze le long du chemin, tous du côté
    d'où on regarde ; le dernier, c'est la couronne. Sa forme change avec le monde ───────── */
@@ -11,13 +12,11 @@ const long = (t) => t - t * t / (2 * FIN), pour = (s) => FIN - Math.sqrt(FIN * F
 const TF = [[0.4, 2.72, 7], [5.42, 8.95, 6], [12.45, 12.45, 1]].flatMap(([a, b, n]) => Array.from({ length: n }, (_, i) => pour(long(a) + (long(b) - long(a)) * (n > 1 ? i / (n - 1) : 0))));
 /* La coupe : un rond, ou un carré aux coins à peine ronds pour la pyramide */
 const carre = (a) => { const x = Math.abs(Math.cos(a + 0.42)), y = Math.abs(Math.sin(a + 0.42)); return 0.85 / Math.pow(Math.pow(x, 9) + Math.pow(y, 9), 1 / 9); };
-/* net : des marches franches, sans bosses ; pointe : un sommet d'or ; phare : un petit phare sous la couronne */
+/* Un style par monde, ou par palier (« mer1 »). net : des marches franches, sans bosses ; pointe : un sommet d'or ; phare : un petit phare sous la couronne ;
+   orne(I, C, h) : ce qu'on bâtit dessus, avec un chantier. h.pas(t) : un point du chemin (angle, rayon, hauteur), t de 0 à h.FIN. Les drapeaux sont devant :
+   de face, rien ne monte haut */
 const STYLES = {
   defaut: { matiere: (I) => I.at.mat(0xffe6c4, I.roche) },
-  mer: { matiere: (I) => I.strates('#eadcc2', ['255,250,236', '214,190,158', '240,214,190', '196,206,204']), phare: true },
-  oasis: { coupe: carre, net: true, pointe: true, matiere: (I) => I.blocs() },
-  banquise: { matiere: (I) => I.strates('#cfe3f2', ['255,255,255', '150,196,226', '226,240,250', '118,176,214'], { rug: [0.25, 0.8] }), chemin: (I) => I.briques() },
-  lave: { matiere: (I) => I.rocBraise() },
 };
 
 Object.assign(Ile.prototype, {
@@ -49,7 +48,7 @@ Object.assign(Ile.prototype, {
     const P = (g, m, x, y, z) => at.pose(g, m, x, y, z, ma); mo.socle = P(new T.CylinderGeometry(0.2, 0.3, 0.3, 8), this.laiton, 0, H + 0.05, 0); mo.pointe = P(new T.ConeGeometry(0.42, 0.5, 4, 1).rotateY(Math.PI / 4 - 0.42), this.or3, 0, H - 0.02, 0); mo.socle.userData.vivant = mo.pointe.userData.vivant = true; mo.pointe.visible = false;
     const co = this.couronne(0.34); co.position.set(0, H + 0.62, 0); co.userData.vivant = true; ma.add(co); fondre(T, co); const lu = this.lueur(0xffd070, 2.4, ma, 0, H + 0.62, 0), ra = new T.Mesh(this.cone(0.5, 0.2, 1.7), new T.MeshBasicMaterial({ map: this.voile, transparent: true, opacity: 0.35, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })); ra.position.y = H + 1.0; ra.userData.vivant = true; ma.add(ra); this.vie(k, (t) => { co.rotation.y = t * 0.7; co.position.y = H + 0.62 + Math.sin(t * 1.5) * 0.05; lu.material.opacity = 0.5 + Math.sin(t * 2.1) * 0.1; });
     for (let i = 0; i < DRAPEAUX - 1; i++) this.cibler(k, 'd' + i, { r: 0.27, h: 0.98, x: 0, y: 0, z: 0, etiq: 1 }); this.cibler(k, 'd' + (DRAPEAUX - 1), { r: 0.48, h: 1.1, x: C[0], y: H + 0.55, z: C[1], etiq: H + 1.3 });
-    const mats = {}, ph = new T.Group(); ph.userData.vivant = true; ma.add(ph); this.phare(ph, H); this.selon((m) => { const s = STYLES[m.id] || STYLES.defaut, c = s.coupe || (() => 1); if (mo.style === s) return; const refaire = !mo.style || !!mo.style.net !== !!s.net; mo.style = s; mo.coupe = c; if (refaire) { re.geometry.dispose(); ch.geometry.dispose(); re.geometry = relief(!!s.net); ch.geometry = chemin(); } re.material = mats[m.id] || (mats[m.id] = s.matiere(this)); ch.material = s.chemin ? s.chemin(this) : this.mPierre; mo.pointe.visible = !!s.pointe; ph.visible = !!s.phare; mo.socle.visible = !s.pointe && !s.phare; if (mo.dy) mo.refaire(); });
+    const mats = {}, ornes = {}, ph = new T.Group(); ph.userData.vivant = true; ma.add(ph); this.phare(ph, H); this.selon((m) => { const n = STYLES[m.cle] ? m.cle : STYLES[m.id] ? m.id : 'defaut', s = STYLES[n], c = s.coupe || (() => 1); if (mo.style === s) return; const refaire = !mo.style || !!mo.style.net !== !!s.net; mo.style = s; mo.coupe = c; if (refaire) { re.geometry.dispose(); ch.geometry.dispose(); re.geometry = relief(!!s.net); ch.geometry = chemin(); } re.material = mats[n] || (mats[n] = s.matiere(this)); if (s.orne && !ornes[n]) { const g = ornes[n] = new T.Group(), v = this.vies.length; g.userData.vivant = true; ma.add(g); const q = new Chantier(this); s.orne(this, q, { pas, H, Rb, FIN, g }); q.finir(g); for (let i = v; i < this.vies.length; i++) this.vies[i].q = g; } Object.keys(ornes).forEach((i) => { ornes[i].visible = i === n; }); ch.material = s.chemin ? s.chemin(this) : this.mPierre; mo.pointe.visible = !!s.pointe; ph.visible = !!s.phare; mo.socle.visible = !s.pointe && !s.phare; if (mo.dy) mo.refaire(); });
     mo.refaire(); mo.place = (i) => { if (i >= DRAPEAUX - 1) return [C[0], H + 0.8, C[1]]; const q = pied(i); return [C[0] + q[0] + 0.2, q[1] + 0.8, C[1] + q[2]]; };
     /* la montagne se gravit par son chemin : on y entre par le bas, à gauche */
     const bas = 0.16, entree = [C[0] + Math.cos(A0) * (Rb + 0.42), 0, C[1] + Math.sin(A0) * (Rb + 0.42)], reperes = {}; entree[1] = b.hau(entree[0], entree[2]); TF.forEach((t, i) => { reperes['d' + i] = Math.max(bas, t - 0.3 / Math.max(0.5, pas(t).r)); }); reperes['d' + (DRAPEAUX - 1)] = HAUT;
@@ -63,10 +62,9 @@ Object.assign(Ile.prototype, {
   phare(g, H) { const T = this.T, P = (geo, m, y) => this.at.pose(geo, m, 0, y, 0, g), blanc = this.at.lisse(0xfbf4e6, { roughness: 0.6 }), r = (y) => 0.27 - y * 0.16; for (let i = 0; i < 4; i++) P(new T.CylinderGeometry(r(i * 0.13 + 0.13), r(i * 0.13), 0.13, 24), i % 2 ? blanc : this.rouge, H - 0.2 + i * 0.13); P(new T.CylinderGeometry(0.25, 0.22, 0.04, 24), this.laiton, H + 0.28); P(new T.CylinderGeometry(0.11, 0.11, 0.13, 16), this.feu, H + 0.36).castShadow = false; P(new T.ConeGeometry(0.17, 0.11, 20), this.rouge, H + 0.47); },
   /* Une roche en couches, aux couleurs du monde */
   strates(fond, couches, o) { const at = this.at; return at.mat(0xffffff, at.trio(512, 512, (x, w, h) => { x.fillStyle = fond; x.fillRect(0, 0, w, h); for (let y = 0; y < h;) { const e = 12 + at.h() * 34; x.fillStyle = 'rgba(' + couches[Math.floor(at.h() * couches.length)] + ',.6)'; x.beginPath(); x.moveTo(0, y); for (let i = 0; i <= 16; i++) x.lineTo(i * 32, y + Math.sin(i * 0.785 + y) * 7); for (let i = 16; i >= 0; i--) x.lineTo(i * 32, y + e + Math.sin(i * 0.785 + y * 2) * 8); x.fill(); y += e; } at.grain(x, w, h, 1300, ['rgba(255,255,255,.2)', 'rgba(60,40,30,.12)'], 2, 9, 3); }, { force: 5, bruit: 0.5, ech: 2, grainC: 0.18, rug: [0.6, 1], ...o })); },
-  /* La montagne de la Lave : une croûte noire, et du feu dans les fissures */
-  rocBraise() { const t = this.croute(), m = this.at.mat(0xb9a29a, { map: t.map, normalMap: t.normalMap, roughness: 0.85, emissive: 0xffffff, emissiveMap: t.braise, emissiveIntensity: 1.5 }); return this.at.crochet(m, 'roc-braise', '', '{ totalEmissiveRadiance *= .62 + .38 * sin(uT * 1.1 + vUv.y * 9. + vUv.x * 3.); }'); },
   /* De gros blocs de pierre blonde, rang par rang */
-  blocs() { if (this.mBlocs) return this.mBlocs; const at = this.at; return this.mBlocs = at.mat(0xffffff, at.trio(256, 256, (x) => { x.fillStyle = '#c99a58'; x.fillRect(0, 0, 256, 256); for (let j = 0; j < 8; j++) for (let i = -1; i < 7; i++) { x.fillStyle = ['#edcf95', '#e3c084', '#f2d8a4', '#dab374'][Math.floor(at.h() * 4)]; x.fillRect(i * 42 + (j % 2) * 21 + 1.5, j * 32 + 1.5, 39, 29); } at.grain(x, 256, 256, 500, ['rgba(140,92,40,.16)', 'rgba(255,246,216,.3)'], 2, 9, 1.6); }, { fois: 2, force: 3, bruit: 0.3, ech: 2, grainC: 0.14, rug: [0.78, 1] })); },
+  blocs() { return this.moellons('blond', '#c99a58', ['#edcf95', '#e3c084', '#f2d8a4', '#dab374']); },
+  moellons(cle, joint, tons, o) { const M = this.mMoellons || (this.mMoellons = {}), at = this.at; return M[cle] || (M[cle] = at.mat(0xffffff, { ...at.trio(256, 256, (x) => { x.fillStyle = joint; x.fillRect(0, 0, 256, 256); for (let j = 0; j < 8; j++) for (let i = -1; i < 7; i++) { x.fillStyle = tons[Math.floor(at.h() * tons.length)]; x.fillRect(i * 42 + (j % 2) * 21 + 1.5, j * 32 + 1.5, 39, 29); } at.grain(x, 256, 256, 500, ['rgba(60,40,30,.13)', 'rgba(255,250,236,.26)'], 2, 9, 1.6); }, { fois: 2, force: 3, bruit: 0.3, ech: 2, grainC: 0.14, rug: [0.78, 1] }), ...o })); },
 });
 
-export { C as MONT };
+export { C as MONT, STYLES, carre };

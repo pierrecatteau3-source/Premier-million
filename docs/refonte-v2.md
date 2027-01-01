@@ -134,6 +134,9 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
 | Accueil | Trois chiffres : total, hausse en % depuis le début, gain du jour. Dessus : montagne, journal, quêtes, maison, feu de camp |
 | Drapeaux | Quinze, de 1 000 € à 1 000 000 €. Un drapeau planté le reste, même si le marché baisse |
 | Mondes | Cinq mondes de trois niveaux : Prairie, Mer, Oasis, Banquise, Lave. Le monde avance tout seul à chaque drapeau |
+| Parcours | Un niveau de chaque monde, puis on repart à la Prairie un niveau plus haut. Le quinzième drapeau ouvre « Le million », un monde à part |
+| Niveaux | D'un niveau à l'autre, tout change : sol, ciel, montagne, maison, plantes, animaux, navette. Restent en place : journal, quêtes, feu de camp, décors |
+| Remplissage | Un niveau garde le précédent en le transformant. Au niveau 3, cinq zones sont occupées : l'île, son bord, entre les îles, l'horizon et le ciel. Au niveau 2, trois au moins |
 | Décors | Seuls les objets gagnés se choisissent, depuis la maison. Les gros objets (montagne, maison, volcan, rideau) suivent le monde |
 | Quêtes | Utiles seulement, tirées du vrai portefeuille : deux au plus par semaine et par mois, aucune s'il n'y a rien d'utile |
 | Maison | Les douze derniers mois, gagnants et perdants, le meilleur et le pire. C'est là qu'on décore l'île |
@@ -142,7 +145,7 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
 | Personnage | On le nomme et on le dessine à la première visite des îles, à la façon des personnages de Wii. Modifiable au Théâtre |
 | Théâtre | Ouvert dès le début. Toucher un objet le met tout de suite, même pas encore gagné : dans ce cas, c'est à l'essai |
 | Déplacement | Clic droit pour marcher, clic gauche pour toucher. Au doigt, toucher suffit. Il contourne les objets |
-| Amis | On visite leur île depuis le feu de camp : monde, personnage, tenue, décors, trophées, drapeaux. Leur monde montre leur niveau |
+| Amis | On visite leur île depuis le feu de camp : monde, personnage, tenue, décors, trophées, drapeaux. Leur monde montre leur niveau : « Mer, niveau 2 » |
 | Partage | Une case, cochée par défaut, montre les drapeaux et les trophées. Décochée, on garde le monde de départ, sans drapeau. Jamais un montant |
 | Bord des îles | Dans l'Oasis, la Banquise et la Lave, un fossé d'eau ou de lave entoure chaque île : on voit d'un coup d'œil où elle finit |
 | Avertissements | Aucun texte du genre « rien n'est garanti » ou « pas un conseil » |
@@ -162,7 +165,12 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
   court chemin. `engine/places.js` : où se pose chaque décor. `engine/mondes-liste.js` : les mondes et leur ordre.
   `engine/paysages.js` : le jour et la lumière de chaque monde, la Mer, et le passage de l'un à l'autre.
 - `engine/terres.js` : le socle des mondes posés au sol (relief, fossés, objets semés autour). `oasis.js`, `banquise.js` et `lave.js`
-  s'y décrivent chacun dans `TERRES`. Un nouveau monde de ce genre : un fichier, une ligne dans `mondes-liste.js`, un jour dans `paysages.js`.
+  y décrivent leurs sols dans `TERRES`.
+- `engine/paliers.js` : un palier, c'est un monde à un niveau donné. Seize en tout, décrits dans `PALIERS` (`ciel0`, `ciel1`…, `or0`) par le
+  fichier de leur monde : `prairie.js`, `mer.js`, `oasis.js`, `banquise.js`, `lave.js`, `million.js`. Chacun donne son ciel, sa lumière, son sol,
+  sa maison, ses plantes et tout ce qui entoure les îles. Le haut du fichier explique chaque réglage.
+- `mondes-liste.js` : l'ordre des mondes, le nom de chaque étape et sa navette, sans 3D, lus aussi par l'appli. `mondeDe(drapeaux)` donne le palier.
+- Les pièces communes : `chantier.js` (formes et matières), `batiments.js`, `faune.js`, `flotte.js` et `etendues.js` (mer, lave, nuages).
 - `ui/islands/` : une fiche par objet touché. `ui/game.ts` tient l'état des îles et parle au moteur.
 
 ## 3. Comment ça marche (codé)

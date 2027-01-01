@@ -10,7 +10,6 @@ import { game, HOME, ISLANDS, nameOf, SIMULATION, THEATRE, useGame } from "./gam
 /** Un objet de l'île : son nom, et un mot de plus. */
 type Spot = [spot: string, name: string, text?: string | undefined];
 
-const SHUTTLES: Record<string, string> = { roquette: "La fusée", barque: "Le bateau", tapis: "Le tapis volant", traineau: "Le traîneau", ptero: "Le ptérodactyle" };
 const ABOUT: Record<number, string> = {
   [HOME]: "la montagne aux quinze drapeaux, la maison, le feu de camp, le journal et le panneau des quêtes",
   [THEATRE]: "ton personnage sur sa scène, entouré d'objets à lui mettre",
@@ -30,7 +29,8 @@ export function Stage() {
     return () => game.unmount();
   }, []);
 
-  const shuttle = SHUTTLES[MONDES[game.world().id].navette]!;
+  const { id, niveau } = game.world();
+  const shuttle = MONDES[id].navettes[niveau]![1];
   const spots = (): Spot[] => {
     if (s.map) return [];
     const me: Spot = ["pio", s.guest ? s.guest.progress.look.name : nameOf(progress)];

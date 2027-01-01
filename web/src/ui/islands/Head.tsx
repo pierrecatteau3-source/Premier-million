@@ -5,11 +5,11 @@ import { recentNeeds, result } from "@/domain/evolution";
 import { about, eur, percent, plural, signed } from "@/domain/format";
 import { afterStorm, grow, YEARS } from "@/domain/future";
 import { SUCCES, VOLCAN } from "@/engine/catalogue";
-import { MONDES, mondeDe } from "@/engine/mondes-liste";
 import { game, HOME, nameOf, SIMULATION, THEATRE, useGame } from "../game";
 import { nav } from "../nav";
 import { baseOf } from "./base";
 import { winsToWake } from "./Medals";
+import { worldName } from "../words";
 
 /** Le total, et ce qu'il a fait : depuis le début, et aujourd'hui. */
 function HomeHead() {
@@ -75,7 +75,7 @@ function GuestHead() {
     <>
       <p className="surtitre">Tu es chez</p>
       <div className="tresor jeu">{pseudo}</div>
-      <p className="verdict jeu">{flags === null ? `Niveau ${progress.level}` : flags ? `${flags > 1 ? `${plural(flags, "drapeau", "drapeaux")} plantés` : "Premier drapeau planté"}, monde ${MONDES[mondeDe(flags).id].nom}` : "Au pied de la montagne"}</p>
+      <p className="verdict jeu">{flags === null ? `Niveau ${progress.level}` : flags ? `${worldName(flags)}. ${flags > 1 ? `${plural(flags, "drapeau", "drapeaux")} plantés` : "Premier drapeau planté"}` : "Au pied de la montagne"}</p>
       <div className="boutons"><button type="button" className="or choix" onClick={() => game.visit(null)}>Rentrer chez toi</button></div>
     </>
   );
