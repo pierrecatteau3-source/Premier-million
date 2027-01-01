@@ -5,7 +5,6 @@ export const ICONS = {
   chart: "M4 4v16h16M8 15l4-5 3 3 5-7",
   settings: `M4 7h9M19 7h1M4 17h1M11 17h9${circle(16, 7, 2.6)}${circle(8, 17, 2.6)}`,
   plus: "M12 5v14M5 12h14",
-  island: "M3 11h18l-4 5-5 5-5-5zM8 11c0-3.500 1.500-7 4-7s4 3.500 4 7",
   pencil: "M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4",
   cross: "M6 6l12 12M18 6L6 18",
   check: "M5 13l4 4L19 7",

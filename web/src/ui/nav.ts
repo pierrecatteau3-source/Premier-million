@@ -34,7 +34,7 @@ export interface NavState {
   arriving: boolean;
   /** L'île sous les yeux, ou MAP pour la carte de l'archipel */
   island: number;
-  /** Pio raconte, un film ou une fête : rien ne s'affiche par-dessus */
+  /** Un film, une fête ou un personnage en cours : rien ne s'affiche par-dessus */
   busy: boolean;
 }
 
@@ -48,8 +48,6 @@ const START: NavState = { view: "analyse", visit: 0, tab: "sources", source: nul
 class Nav extends Store<NavState> {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private party: Won | null = null;
-  /** Ramène à la carte. Les îles le donnent en arrivant */
-  showMap: ((e?: { detail: number }) => void) | null = null;
   private missed: [achievements: string[], quests: string[]] = [[], []];
 
   constructor() {

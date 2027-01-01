@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evolution, result, priceEvolution, recentNeeds, usualSaving, yearlyReturn } from "@/domain/evolution";
+import { evolution, lastYear, result, recentNeeds, usualSaving, yearlyReturn } from "@/domain/evolution";
 import type { Recent } from "@/domain/types";
 import { asset, buy, estimate, income, ledger, manual, market, quote, sell, series } from "./helpers";
 
@@ -139,23 +139,13 @@ describe("les frais, le rendement par an et l'épargne habituelle", () => {
   });
 });
 
-describe("le cours d'une part", () => {
-  it("se lit à côté du prix moyen payé, avec les achats et les ventes", () => {
-    const a = asset();
-    const l = ledger({ assets: [a], movements: [buy(a, "2026-11-27", 980, 10), buy(a, "2026-12-22", 1020, 10), sell(a, "2026-12-24", 530, 5)] }, market({ series: [series(CW8, days)] }), TODAY);
-    const e = priceEvolution(l, a, "all", NOW)!;
-    expect(e.points[0]).toMatchObject({ value: 98, base: 98 });
-    expect(e.points.at(-1)).toMatchObject({ value: 110, base: 100 });
-    expect(e.ratio).toBeCloseTo(110 / 98 - 1);
-    expect(e.marks.map((m) => [m.type, m.value])).toEqual([["buy", 98], ["buy", 102], ["sell", 106]]);
+describe("les douze derniers mois", () => {
+  const month = (m: string, value: number, net: number, gain: number) => ({ month: m, net, sells: 0, income: 0, value, gain });
+  it("rapportent le gain à ce qui était placé, versement compris", () => {
+    const year = lastYear([month("2026-10", 1_000, 1_000, 0), month("2026-11", 1_650, 500, 150), month("2026-12", 1_485, 0, -165)], TODAY);
+    expect(year).toHaveLength(12);
+    expect([year[0]!.month, year[11]!.month]).toEqual(["2026-01", "2026-12"]);
+    expect(year.slice(9).map((m) => m.ratio)).toEqual([0, 0.1, -0.1]);
   });
-
-  it("compte en parts d'aujourd'hui après une division", () => {
-    const a = asset({ instrument: "equity:NVDA" });
-    const s = series("equity:NVDA", [["2024-06-03", 100], ["2024-06-11", 120]], { splits: [["2024-06-10", 10]] });
-    const l = ledger({ assets: [a], movements: [buy(a, "2024-05-01", 900, 1)] }, market({ series: [s] }), "2024-06-12");
-    const e = priceEvolution(l, a, "all", time("2024-06-12T15:00"))!;
-    expect(e.points.at(-1)).toMatchObject({ value: 120, base: 90 });
-    expect(e.marks[0]!.value).toBe(90);
-  });
+  it("laissent vides les mois où rien n'était placé", () => expect(lastYear([], TODAY).every((m) => m.ratio === null)).toBe(true));
 });

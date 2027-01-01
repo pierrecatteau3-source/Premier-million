@@ -1,7 +1,6 @@
 import type { IsoDate } from "@shared/api";
-import { addDays, addMonths, daysBetween, fromIso, monthOf, monthsBefore, startOfDay } from "./dates";
-import type { Asset } from "./types";
-import type { CurvePoint, Ledger } from "./valuation";
+import { addDays, addMonths, daysBetween, monthOf, monthsBefore, startOfDay } from "./dates";
+import type { CurvePoint, Ledger, MonthSummary } from "./valuation";
 
 /** Comment un compte a évolué : une période, sa courbe, et ce qu'elle a rapporté sans confondre versement et gain. */
 export type Period = "day" | "month" | "year" | "all";
@@ -43,11 +42,6 @@ export interface Result {
 
 export interface Evolution extends Read, Result {}
 
-export interface PriceEvolution extends Read {
-  ratio: number;
-  marks: { id: string; at: number; value: number; type: "buy" | "sell" }[];
-}
-
 interface Span {
   from: number;
   start: IsoDate;
@@ -58,7 +52,7 @@ interface Span {
 }
 
 /** D'où part la courbe. Sur un jour, ou quand tout a moins d'une semaine, on la lit à l'heure près. */
-export function spanOf(ledger: Ledger, period: Period, now: number): Span | null {
+function spanOf(ledger: Ledger, period: Period, now: number): Span | null {
   const { firstDate: first, today } = ledger;
   if (!first || first > today) return null;
   const born = startOfDay(first);
@@ -112,28 +106,6 @@ export function result(ledger: Ledger, period: Period, now: number): Result | nu
   return ends.length < 2 ? null : resultOf(ledger, span.whole, ends[0]!, ends.at(-1)!);
 }
 
-/** Le cours d'une part, à côté de ton prix moyen, avec tes achats et tes ventes. */
-export function priceEvolution(ledger: Ledger, asset: Asset, period: Period, now: number): PriceEvolution | null {
-  const span = spanOf(ledger, period, now);
-  if (!span) return null;
-  let paid = 0;
-  const points: Point[] = [];
-  for (const p of curveOf(ledger, span, now)) {
-    const { quantity, cost } = ledger.booksOf(asset, p.date);
-    const value = p.at === now ? ledger.priceAt(asset, ledger.today)?.value : span.hourly ? ledger.priceAtTime(asset, p.at) : ledger.priceAt(asset, p.date)?.value;
-    /* Tout vendu puis racheté : entre les deux, on garde le dernier prix moyen */
-    if (quantity > 0) paid = cost / quantity;
-    if (value) points.push({ date: p.date, at: p.at, value, base: paid, gain: value - paid });
-  }
-  if (points.length < 2) return null;
-  const [first, last] = [points[0]!, points.at(-1)!];
-  const marks = ledger.movementsOf(asset.id).flatMap((m) => {
-    const value = ledger.unitPrice(asset, m);
-    return m.type === "income" || !value || m.date < first.date || m.date > last.date ? [] : [{ id: m.id, at: Math.min(last.at, Math.max(first.at, fromIso(m.date).getTime())), value, type: m.type }];
-  });
-  return { ...read(points, span), ratio: last.value / first.value - 1, marks };
-}
-
 /** Les cours à l'heure qu'il faut pour cette courbe : seulement ce qui a été détenu pendant la semaine. */
 export function recentNeeds(ledger: Ledger): string[] {
   const since = addDays(ledger.today, -WEEK - 1);
@@ -174,4 +146,22 @@ export function usualSaving(ledger: Ledger): number | null {
   const middle = bought.length >> 1;
   const usual = bought.length % 2 ? bought[middle]! : (bought[middle - 1]! + bought[middle]!) / 2;
   return Math.round(usual / 10) * 10 || null;
+}
+
+export interface MonthReturn {
+  month: string;
+  /** Gagné ou perdu, rapporté à ce qui était placé. null : rien n'était placé ce mois-là */
+  ratio: number | null;
+}
+
+/** Les douze derniers mois, celui en cours compris. */
+export function lastYear(months: MonthSummary[], today: IsoDate): MonthReturn[] {
+  const known = new Map(months.map((m) => [m.month, m]));
+  const now = monthOf(today);
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = addMonths(now, i - 11);
+    const m = known.get(month);
+    const placed = m ? (known.get(addMonths(month, -1))?.value ?? 0) + Math.max(0, m.net) : 0;
+    return { month, ratio: m && placed > 0 ? m.gain / placed : null };
+  });
 }

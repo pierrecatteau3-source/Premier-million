@@ -1,6 +1,6 @@
 /**
  * Les identifiants des 75 succès, vus par le serveur.
- * Ceux de PRIVATE_IDS trahissent un montant : ils restent sur l'appareil et ne donnent aucun point.
+ * Ceux de PRIVATE_IDS trahissent un montant : ils ne donnent aucun point, et ne partent que si la personne montre ses trophées.
  */
 export const PRIVATE_IDS = [
   "borne", "de", "medaille", "marches", "barres", "casque", "mallette", "etoile", "sablier", "lunettes", "trophee",

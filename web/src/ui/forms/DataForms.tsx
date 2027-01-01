@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { app, newId, useApp } from "@/data/app";
 import { readBackup } from "@/data/backup";
+import { bothOf } from "@/data/progress";
 import { addTrades, fetchTrades } from "@/data/bitpanda";
 import { plural } from "@/domain/format";
 import type { Facts } from "@/domain/types";
@@ -60,10 +61,7 @@ export function RestoreForm({ onClose }: { onClose: () => void }) {
   const restore = (): void => {
     if (!found) return;
     /* Ce qui a été gagné ici depuis la sauvegarde reste gagné */
-    app.commit((now) => {
-      const [a, b] = [found.facts.progress, now.progress];
-      return { ...found.facts, progress: { ...a, unlocked: { ...b.unlocked, ...a.unlocked }, marks: { ...b.marks, ...a.marks }, quests: { ...b.quests, ...a.quests }, hatched: [...new Set([...a.hatched, ...b.hatched])] } };
-    });
+    app.commit((now) => ({ ...found.facts, progress: bothOf(found.facts.progress, now.progress) }));
     app.setMeta({ welcomed: true });
     nav.go("analyse");
     nav.say("Tes placements sont de retour");

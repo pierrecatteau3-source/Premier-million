@@ -1,4 +1,5 @@
 import type { IsoDate } from "@shared/api";
+import type { Avatar } from "@/engine/visages";
 
 export const PILLARS = ["stocks", "crypto", "realEstate", "other"] as const;
 export type Pillar = (typeof PILLARS)[number];
@@ -111,6 +112,17 @@ export interface Progress {
   worn: string[];
   hatched: number[];
   image: 0 | 1 | 2;
+  /** Le personnage : son nom, et son apparence une fois dessiné */
+  name: string;
+  avatar: Avatar | null;
+  outfits: { name: string; ids: string[] }[];
+  /** Drapeaux plantés sur la montagne, et ceux déjà fêtés */
+  flags: number;
+  cheered: number;
+  /** Le plus haut de l'argent de côté, qui n'a pas d'historique */
+  aside: number;
+  /** Les amis voient les drapeaux et les trophées */
+  shares: boolean;
 }
 
 /** Tout ce que l'appli sait. Rien de calculé n'est enregistré. */
@@ -132,4 +144,4 @@ export interface Market {
 
 export const DEFAULT_TARGETS: PerPillar = [45, 15, 30, 10];
 
-export const emptyProgress = (): Progress => ({ unlocked: {}, marks: {}, quests: {}, worn: [], hatched: [], image: 0 });
+export const emptyProgress = (): Progress => ({ unlocked: {}, marks: {}, quests: {}, worn: [], hatched: [], image: 0, name: "", avatar: null, outfits: [], flags: 0, cheered: 0, aside: 0, shares: true });

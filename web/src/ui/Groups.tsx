@@ -84,7 +84,7 @@ function GroupCard({ group }: { group: Group }) {
   );
 }
 
-/** Autour du feu : les groupes d'amis. */
+/** Les groupes d'amis : inviter, rejoindre, gérer. */
 export function Groups() {
   const { list, error } = useGroups();
   const { me } = useApp();
@@ -92,7 +92,7 @@ export function Groups() {
   return (
     <section>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "18px 40px", marginBottom: 28 }}>
-        <p className="doux">Tes amis voient ton pseudo, ton niveau et tes succès. Jamais tes montants.</p>
+        <p className="doux">Tes amis voient ton pseudo, ton niveau, tes succès et ton personnage. Jamais tes montants.</p>
         <div className="boutons"><button type="button" className="or lien" onClick={() => nav.open({ type: "newGroup" })}>Créer un groupe</button><button type="button" className="sombre lien" onClick={() => nav.open({ type: "joinGroup" })}>J'ai un code</button></div>
       </div>
       {error && <div className="alerte" role="status"><p>{error}</p><button type="button" className="sombre choix" onClick={() => void groups.load(true)}>Réessayer</button></div>}

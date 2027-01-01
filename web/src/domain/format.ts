@@ -5,6 +5,8 @@ export const num = (n: number, digits = 0): string =>
   clean((Object.is(n, -0) ? 0 : n).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits }));
 export const whole = (n: number): string => num(Math.round(n) || 0);
 export const eur = (n: number): string => `${whole(n)}${NBSP}€`;
+/** Une somme lointaine : trois chiffres suffisent, le reste serait faux. */
+export const about = (n: number): string => eur(Number(n.toPrecision(3)));
 /** Un prix unitaire garde ses centimes, et plus de décimales s'il est minuscule. */
 export const price = (n: number): string => `${num(n, n !== 0 && Math.abs(n) < 1 ? 4 : 2)}${NBSP}€`;
 export const signed = (n: number): string => `${Math.round(n) < 0 ? "−" : "+"}${eur(Math.abs(n))}`;

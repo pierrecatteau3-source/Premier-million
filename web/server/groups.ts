@@ -52,7 +52,7 @@ groups.use(requireSession);
 groups.get("/", async (c) => {
   const { id } = c.get("user");
   const { results } = await c.env.DB.prepare(
-    `SELECT g.id AS group_id, g.name, g.code, g.owner_id, u.id, u.pseudo, m.joined_at, u.level, u.points, u.achievements
+    `SELECT g.id AS group_id, g.name, g.code, g.owner_id, u.id, u.pseudo, m.joined_at, u.level, u.points, u.achievements, u.look
      FROM groups g JOIN members m ON m.group_id = g.id JOIN users u ON u.id = m.user_id
      WHERE g.id IN (SELECT group_id FROM members WHERE user_id = ?) ORDER BY g.created_at, g.id, m.joined_at, u.id`,
   )

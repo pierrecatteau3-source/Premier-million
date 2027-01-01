@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { adminResetSchema, deleteAccountSchema, loginSchema, passwordSchema, progressSchema, resetSchema, signupSchema, type AdminUser, type Me, type PublicProgress } from "@shared/api";
+import { adminResetSchema, deleteAccountSchema, loginSchema, passwordSchema, progressSchema, resetSchema, signupSchema, type AdminUser, type Me, type PublicLook, type PublicProgress } from "@shared/api";
 import { cleanCode } from "@shared/codes";
 import { readBody, UserError, type AppEnv, type Ctx } from "./env";
 import { addMember, findGroupByCode, handOver } from "./groups";
@@ -14,12 +14,15 @@ export interface ProgressRow {
   level: number | null;
   points: number | null;
   achievements: string | null;
+  look: string | null;
 }
 export const readProgress = (row: ProgressRow): PublicProgress | null =>
-  row.level === null || row.points === null ? null : { level: row.level, points: row.points, achievements: JSON.parse(row.achievements ?? "[]") as PublicProgress["achievements"] };
+  row.level === null || row.points === null
+    ? null
+    : { level: row.level, points: row.points, achievements: JSON.parse(row.achievements ?? "[]") as PublicProgress["achievements"], ...(row.look && { look: JSON.parse(row.look) as PublicLook }) };
 
 async function me(c: Ctx, id: string): Promise<Me> {
-  const row = await c.env.DB.prepare("SELECT id, pseudo, is_admin, created_at, level, points, achievements FROM users WHERE id = ?")
+  const row = await c.env.DB.prepare("SELECT id, pseudo, is_admin, created_at, level, points, achievements, look FROM users WHERE id = ?")
     .bind(id)
     .first<{ id: string; pseudo: string; is_admin: number; created_at: number } & ProgressRow>();
   if (!row) throw new UserError(401, "Connecte-toi d'abord");
@@ -128,8 +131,9 @@ account.post("/account/delete", requireSession, async (c) => {
 
 account.put("/progress", requireSession, async (c) => {
   const p = await readBody(c, progressSchema);
-  await c.env.DB.prepare("UPDATE users SET level = ?, points = ?, achievements = ?, progress_at = ? WHERE id = ?")
-    .bind(p.level, p.points, JSON.stringify([...new Set(p.achievements)]), Date.now(), c.get("user").id)
+  /* Une appli pas encore à jour n'envoie pas le personnage : on garde celui qu'on connaît */
+  await c.env.DB.prepare("UPDATE users SET level = ?, points = ?, achievements = ?, look = COALESCE(?, look), progress_at = ? WHERE id = ?")
+    .bind(p.level, p.points, JSON.stringify([...new Set(p.achievements)]), p.look ? JSON.stringify(p.look) : null, Date.now(), c.get("user").id)
     .run();
   return c.body(null, 204);
 });

@@ -1,14 +1,13 @@
-import { monthsTo } from "@/domain/analysis";
-import type { Asset, AssetKind, Movement, PerPillar, Pillar, Profile } from "@/domain/types";
+import type { Asset, AssetKind, Movement, PerPillar, Pillar } from "@/domain/types";
 import { PILLARS } from "@/domain/types";
 import type { PriceInfo } from "@/domain/valuation";
-import { fromIso, longDate, monthName } from "@/domain/dates";
+import { fromIso, longDate } from "@/domain/dates";
 import { eur, price, quantity } from "@/domain/format";
 import type { MonthPlan } from "@/domain/quests";
-import { PILIERS } from "@/engine/catalogue";
 
 export const pillarOf = (a: Asset): number => PILLARS.indexOf(a.pillar);
-export const pillarName = (i: number): string => PILIERS[i]!.nom;
+const PILLAR_NAMES = ["Actions", "Crypto", "Immobilier", "Autre"];
+export const pillarName = (i: number): string => PILLAR_NAMES[i]!;
 
 export const KINDS: { value: AssetKind; name: string; pillar: Pillar }[] = [
   { value: "fund", name: "Fonds ou ETF", pillar: "stocks" },
@@ -22,31 +21,13 @@ export const KINDS: { value: AssetKind; name: string; pillar: Pillar }[] = [
   { value: "other", name: "Autre", pillar: "other" },
 ];
 
-/** « l'immobilier », « les actions »… dans une phrase. */
+/** « en actions », « dans l'immobilier »… dans une phrase. */
 export const inPillar = ["en actions", "en crypto", "dans l'immobilier", "dans Autre"];
-export const onPillar = ["les actions", "la crypto", "l'immobilier", "le pilier Autre"];
-export const QUEST_TITLES = ["Renforce les actions", "Renforce la crypto", "Complète l'immobilier", "Garnis le pilier Autre"];
-export const FOUND_TITLES = ["Fonde le pilier Actions", "Fonde le pilier Crypto", "Fonde le pilier Immobilier", "Fonde le pilier Autre"];
 
 export const GOALS = [500_000, 1_000_000, 2_000_000];
 export const goalName = (goal: number): string => (goal === 500_000 ? "500 000 €" : goal === 1e6 ? "1 million" : goal === 2e6 ? "2 millions" : eur(goal));
-export const goalTitle = (goal: number): string => (goal === 1e6 ? "Le million" : goal === 2e6 ? "Les 2 millions" : `Les ${goalName(goal)}`);
 
 export const duration = (months: number): string => (months < 1 ? "moins d'un mois" : months < 24 ? `${Math.round(months)} mois` : `${Math.floor(months / 12)} ans`);
-/** « Dans 7 mois », puis « À 42 ans » quand on connaît ton âge. */
-export function whenReached(months: number | null, birthYear: number, today: string): string {
-  if (months === null) return "Pas à ce rythme";
-  if (months < 24) return `Dans ${Math.max(1, months)} mois`;
-  const year = Number(today.slice(0, 4)) + Math.floor((Number(today.slice(5, 7)) - 1 + months) / 12);
-  return birthYear ? `À ${year - birthYear} ans` : `En ${year}`;
-}
-
-/** Quand une étape est atteinte. Sans épargne notée, pas de date inventée : seulement ce qu'il reste. */
-export function arrival(target: number, wealth: number, profile: Profile, today: string): string {
-  if (wealth >= target) return "Atteint";
-  if (profile.monthlySaving <= 0) return `Encore ${eur(target - wealth)}`;
-  return whenReached(monthsTo(target, wealth, profile), profile.birthYear, today);
-}
 
 const hour = (d: Date): string => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
 
@@ -65,7 +46,6 @@ export function planSentence(plan: Pick<MonthPlan, "monthly">): string {
 }
 
 export const heaviest = (share: PerPillar): number => share.indexOf(Math.max(...share));
-export const thisMonth = (today: string): string => monthName(today);
 /** « Amundi Index Solutions - Amundi MSCI World Swap UCITS ETF EUR Acc » devient « Amundi MSCI World Swap ». */
 export function shortName(name: string): string {
   const fund = /\b(UCITS|ETF)\b/i.test(name);

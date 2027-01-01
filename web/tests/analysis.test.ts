@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balance, climb, monthsTo, monthsUntil, pathTo, project, risk, weights } from "@/domain/analysis";
+import { balance, pathTo, risk, weights } from "@/domain/analysis";
 import { addDays, endOfMonth, isIsoDate, longDate, monthsBefore } from "@/domain/dates";
 import { eur, percent, readNumber, signed } from "@/domain/format";
 import { monthPlan } from "@/domain/quests";
@@ -30,14 +30,6 @@ describe("analyse", () => {
     expect(b.balanced).toBe(false);
   });
   it("ignore un pilier dont la cible est zéro", () => expect(balance([100, 50, 0, 0], [100, 0, 0, 0], 100).missing).toEqual([0, 0, 0, 0]));
-  it("projette comme l'ancienne appli, et avoue quand on n'arrive jamais", () => {
-    expect(Math.round(project(0, 100, 1))).toBe(1245);
-    expect(monthsUntil(1000, 1000, 0)).toBe(0);
-    expect(monthsUntil(1e6, 0, 0)).toBeNull();
-    /* L'argent de côté rapproche du but, sans rapporter : 8 000 € de côté, il reste 2 000 € à placer */
-    expect(monthsTo(10_000, 8_000, { emergencyFund: 8_000, monthlySaving: 500 })).toBe(monthsUntil(2_000, 0, 500));
-    expect(monthsTo(10_000, 10_000, { emergencyFund: 10_000, monthlySaving: 0 })).toBe(0);
-  });
   it("trace la route avec l'épargne et le rendement choisis", () => {
     const flat = pathTo(12_000, 0, 1000, 0);
     expect(flat).toMatchObject({ months: 12, grown: flat.saved });
@@ -46,11 +38,6 @@ describe("analyse", () => {
     const never = pathTo(1e6, 0, 0, 0.06);
     expect([never.months, never.grown.length]).toEqual([null, 41]);
     expect(pathTo(20_000, 10_000, 0, 0.12).grown[1]).toBeCloseTo(10_000 * 1.01 ** 12);
-  });
-  it("place les drapeaux", () => {
-    expect(climb(0, 1e6)).toMatchObject({ previous: null, next: 1000, part: 0 });
-    expect(climb(37_500, 1e6)).toMatchObject({ previous: 25_000, next: 50_000, part: 0.5 });
-    expect(climb(2e6, 1e6)).toMatchObject({ previous: 1e6, next: null, part: 1 });
   });
 });
 

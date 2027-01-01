@@ -14,7 +14,7 @@ const bruitL = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X
 
 /* ───────── Outils 3D partagés ───────── */
 class Atelier {
-  constructor(T) { this.T = T; this.graine = 1; this.mats = []; this.U = { uT: { value: 0 }, uO: { value: 0 }, uF: { value: 0 }, uL: { value: 0 } }; }
+  constructor(T) { this.T = T; this.graine = 1; this.mats = []; this.U = { uT: { value: 0 }, uO: { value: 0 }, uF: { value: 0 }, uL: { value: 0 }, uV: { value: 1 } }; }
   h() { return HASARD(this.graine++); }
   mat(c, o) { const m = new this.T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, metalness: 0.02, flatShading: true }, o || {})); m.userData.r = m.roughness; this.mats.push(m); return m; }
   lisse(c, o) { return this.mat(c, Object.assign({ flatShading: false }, o || {})); }
@@ -35,7 +35,7 @@ class Atelier {
     return { map: this.carte(c, o.rx, o.ry), normalMap: cv(L), roughnessMap: cv(R), roughness: 1 };
   }
   /* Ajoute du code aux matières standard sans les réécrire */
-  crochet(m, cle, vs, fs) { const U = this.U; m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.uniforms.uO = U.uO; s.uniforms.uF = U.uF; s.uniforms.uL = U.uL; const e = 'uniform float uT, uO, uF, uL;\n'; if (vs) s.vertexShader = e + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vs); if (fs) s.fragmentShader = e + s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + fs); }; m.customProgramCacheKey = () => cle; return m; }
+  crochet(m, cle, vs, fs) { const U = this.U; m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.uniforms.uO = U.uO; s.uniforms.uF = U.uF; s.uniforms.uL = U.uL; s.uniforms.uV = U.uV; const e = 'uniform float uT, uO, uF, uL, uV;\n'; if (vs) s.vertexShader = e + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vs); if (fs) s.fragmentShader = e + s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + fs); }; m.customProgramCacheKey = () => cle; return m; }
   /* Translucidité : la lumière de derrière traverse la matière */
   translucide(m, r, v, b, vs) { const f = (x) => x.toFixed(3); return this.crochet(m, 'trl' + [r, v, b].join() + (vs ? 'v' : ''), vs, '{ vec3 cT = vec3(0.); vec3 vT = normalize(vViewPosition);\n#if NUM_DIR_LIGHTS > 0\nfor (int i = 0; i < NUM_DIR_LIGHTS; i++) { vec3 lT = directionalLights[i].direction; float tT = pow(saturate(dot(vT, -normalize(lT + normal * .45))), 3.) * 1.2 + saturate(dot(-normal, lT)) * .3; cT += directionalLights[i].color * tT; }\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * cT * vec3(' + f(r) + ',' + f(v) + ',' + f(b) + '); }'); }
 }
@@ -51,11 +51,15 @@ function fondre(T, racine, garder) {
 }
 
 /* ───────── Ciel HDR : un panorama calculé, bien plus lumineux que le blanc autour du soleil ───────── */
-function cielHDR(T, tempete) {
+function cielHDR(T, id) {
   const W = 256, H = 128, d = new Uint16Array(W * H * 4), hf = T.DataUtils.toHalfFloat, n3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }, S = n3(-9, 10.5, 4.5), B = n3(2.4, 0.4, -8);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const la = ((j + 0.5) / H - 0.5) * Math.PI, lo = ((i + 0.5) / W - 0.5) * Math.PI * 2, x = Math.cos(la) * Math.cos(lo), y = Math.sin(la), z = Math.cos(la) * Math.sin(lo), a = Math.max(0, x * S[0] + y * S[1] + z * S[2]), b = Math.max(0, x * B[0] + y * B[1] + z * B[2]), hz = Math.exp(-Math.abs(y) * 3.4), nu = lisser(0.45, 0.75, bruitL(i * 1.0, j * 2.4)) * lisser(-0.1, 0.25, y); let r, v, c;
-    if (tempete) { r = 0.10 + hz * 0.17 + nu * 0.10; v = 0.09 + hz * 0.13 + nu * 0.085; c = 0.085 + hz * 0.10 + nu * 0.075; const e = Math.pow(a, 24) * 1.6; r += e; v += e * 0.92; c += e * 0.8; }
+    if (id === 'orage') { r = 0.10 + hz * 0.17 + nu * 0.10; v = 0.09 + hz * 0.13 + nu * 0.085; c = 0.085 + hz * 0.10 + nu * 0.075; const e = Math.pow(a, 24) * 1.6; r += e; v += e * 0.92; c += e * 0.8; }
+    else if (id === 'oasis') { const g = y > 0 ? 0 : 1; r = g ? 0.50 : 0.36 + hz * 0.50; v = g ? 0.38 : 0.44 + hz * 0.40; c = g ? 0.24 : 0.56 + hz * 0.16; const e = Math.pow(a, 34) * 1.6 + Math.pow(a, 900) * 26; r += e + nu * 0.4; v += e * 0.9 + nu * 0.36; c += e * 0.7 + nu * 0.28; }
+    else if (id === 'banquise') { const g = y > 0 ? 0 : 1; r = g ? 0.52 : 0.34 + hz * 0.36; v = g ? 0.62 : 0.46 + hz * 0.34; c = g ? 0.74 : 0.66 + hz * 0.26; const e = Math.pow(a, 34) * 1.5 + Math.pow(a, 900) * 24; r += e + nu * 0.4; v += e * 0.93 + nu * 0.42; c += e * 0.82 + nu * 0.44; }
+    else if (id === 'lave') { const g = y > 0 ? 0 : 1, f = Math.pow(b, 5) * 1.3; r = g ? 0.44 : 0.20 + hz * 0.62; v = g ? 0.15 : 0.13 + hz * 0.24; c = g ? 0.07 : 0.11 + hz * 0.08; const e = Math.pow(a, 34) * 1.4 + Math.pow(a, 900) * 22; r += e + f + nu * 0.3; v += e * 0.8 + f * 0.4 + nu * 0.14; c += e * 0.58 + f * 0.14 + nu * 0.08; }
+    else if (id === 'mer') { const g = y > 0 ? 0 : 1; r = g ? 0.16 : 0.30 + hz * 0.34; v = g ? 0.34 : 0.46 + hz * 0.34; c = g ? 0.38 : 0.70 + hz * 0.22; const e = Math.pow(a, 34) * 1.5 + Math.pow(a, 900) * 26; r += e + nu * 0.5; v += e * 0.93 + nu * 0.48; c += e * 0.8 + nu * 0.42; }
     else { const g = y > 0 ? 0 : 1; r = 0.26 + hz * 0.50 + g * 0.18; v = 0.215 + hz * 0.30 + g * 0.09; c = 0.185 + hz * 0.13 + g * 0.03; const e = Math.pow(a, 34) * 1.6 + Math.pow(a, 900) * 26, f = Math.pow(b, 7) * 1.1 + Math.pow(b, 220) * 22; r += e + f; v += e * 0.86 + f * 0.62; c += e * 0.64 + f * 0.28; r += nu * 0.5; v += nu * 0.33; c += nu * 0.18; }
     const q = (j * W + i) * 4; d[q] = hf(r); d[q + 1] = hf(v); d[q + 2] = hf(c); d[q + 3] = hf(1);
   }
@@ -86,7 +90,7 @@ class Rendu {
         gl_FragColor = vec4(clamp(1. - o * .29, 0., 1.), clamp(-p.z / 60., 0., 1.), 0., 1.); }`);
     this.mFlou = mk({ tA: v(null), px: v(new T.Vector2()) }, `uniform sampler2D tA; uniform vec2 px; void main(){ vec2 c = texture2D(tA, vUv).xy; float s = c.x, w = 1.; for (int j = -2; j < 2; j++) for (int i = -2; i < 2; i++) { vec2 t = texture2D(tA, vUv + (vec2(float(i), float(j)) + .5) * px).xy; float k = exp(-abs(t.y - c.y) * 420.); s += t.x * k; w += k; } gl_FragColor = vec4(vec3(s / w), 1.); }`);
     this.mRai = mk({ tC: v(null), tD: v(null), tB: v(null), L: v(new T.Vector2(0.5, 0.2)), k: v(1), asp: v(1.6), t: v(0) }, `uniform sampler2D tC, tD, tB; uniform vec2 L; uniform float k, asp, t; void main(){ vec2 d = (L - vUv) / 22. * .92, u = vUv + d * ign(gl_FragCoord.xy); vec3 s = vec3(0.); float w = 1.; for (int i = 0; i < 22; i++) { float m = step(.99999, texture2D(tD, u).x); vec3 c = min(texture2D(tC, u).rgb, vec3(6.)); s += c * m * w * max(0., dot(c, vec3(.3, .59, .11)) - .2); w *= .955; u += d; } vec2 q = vUv - L; float an = atan(q.y, q.x * asp), po = texture2D(tB, vec2(an * .32 + t * .006, .3 + t * .004)).r; gl_FragColor = vec4(s / 22. * k * (.35 + 1.5 * po * po), 1.); }`);
-    this.mFin = mk({ tC: v(null), tD: v(null), tA: v(null), tR: v(null), I: v(new T.Matrix4()), Q: v(new T.Matrix4()), pio: v(new T.Vector4(0, -99, 0, 0)), pv: v(new T.Vector3()), VP: v(new T.Matrix4()), flou: v(0), ao: v(1), rai: v(1), orage: v(0), futur: v(0), flash: v(0), t: v(0), fondu: v(0), px: v(new T.Vector2()) }, `uniform sampler2D tC, tD, tA, tR; uniform mat4 I, Q, VP; uniform vec4 pio; uniform vec3 pv; uniform float flou, ao, rai, orage, futur, flash, t, fondu; uniform vec2 px;
+    this.mFin = mk({ tC: v(null), tD: v(null), tA: v(null), tR: v(null), I: v(new T.Matrix4()), Q: v(new T.Matrix4()), pio: v(new T.Vector4(0, -99, 0, 0)), pv: v(new T.Vector3()), VP: v(new T.Matrix4()), flou: v(0), ao: v(1), rai: v(1), orage: v(0), futur: v(0), flash: v(0), t: v(0), fondu: v(0), mer: v(0), px: v(new T.Vector2()) }, `uniform float mer; uniform sampler2D tC, tD, tA, tR; uniform mat4 I, Q, VP; uniform vec4 pio; uniform vec3 pv; uniform float flou, ao, rai, orage, futur, flash, t, fondu; uniform vec2 px;
       vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main(){ float z = texture2D(tD, vUv).x, g = ign(gl_FragCoord.xy + fract(t) * 61.); vec3 c = texture2D(tC, vUv).rgb;
         /* flou de mouvement : on rejoue la position de chaque pixel à l'image précédente */
@@ -96,8 +100,8 @@ class Rendu {
         c += (texture2D(tR, vUv + px * vec2(.7, .7)).rgb + texture2D(tR, vUv + px * vec2(-.7, .7)).rgb + texture2D(tR, vUv + px * vec2(.7, -.7)).rgb + texture2D(tR, vUv - px * .7).rgb) * .25 * rai;
         /* étalonnage : exposition, courbe filmique, teintes d'ombre et de lumière, saturation, vignettage */
         c *= mix(1.0, 1.10, orage) + flash * .12; c = c * (1. + c * .16) / (1. + c * .52); lu = dot(c, vec3(.2126, .7152, .0722)); float so = 1. - smoothstep(0., .34, lu), ha = smoothstep(.32, .95, lu);
-        c *= mix(vec3(1.), mix(vec3(1.05, .97, .90), vec3(.90, .97, 1.10), orage), so * .8); c *= mix(vec3(1.), mix(mix(vec3(1.05, 1.0, .90), vec3(1.08, .99, .82), futur), vec3(1.02, 1., .95), orage), ha * .8);
-        lu = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(lu), c, mix(1.06, .80, orage)); c = clamp(mix(c, vec3(max(c.r, max(c.g, c.b))), smoothstep(.95, 2.2, max(c.r, c.g)) * .3), 0., 1.); c = mix(c, c * c * (3. - 2. * c), .34); vec2 q = vUv - .5; c *= 1. - dot(q, q) * mix(.42, .72, orage);
+        c *= mix(vec3(1.), mix(mix(vec3(1.05, .97, .90), vec3(.96, .99, 1.05), mer), vec3(.90, .97, 1.10), orage), so * .8); c *= mix(vec3(1.), mix(mix(mix(vec3(1.05, 1.0, .90), vec3(1.03, 1.0, .95), mer), vec3(1.08, .99, .82), futur), vec3(1.02, 1., .95), orage), ha * .8);
+        lu = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(lu), c, mix(1.06 + mer * .06, .80, orage)); c = clamp(mix(c, vec3(max(c.r, max(c.g, c.b))), smoothstep(.95, 2.2, max(c.r, c.g)) * .3), 0., 1.); c = mix(c, c * c * (3. - 2. * c), .34); vec2 q = vUv - .5; c *= 1. - dot(q, q) * mix(.42, .72, orage);
         c = srgb(clamp(c, 0., 1.)); float f = mix(1., smoothstep(0., .14, vUv.y) * smoothstep(1., .86, vUv.y), fondu); gl_FragColor = vec4(c * f, f); }`);
     /* renfort de netteté adaptatif : fort sur les textures, retenu sur les bords déjà contrastés */
     this.mLis = mk({ tL: v(null), px: v(new T.Vector2()), f: v(0.6) }, `uniform sampler2D tL; uniform vec2 px; uniform float f; void main(){ vec4 m = texture2D(tL, vUv); vec3 a = texture2D(tL, vUv + vec2(0., px.y)).rgb, b = texture2D(tL, vUv - vec2(0., px.y)).rgb, c = texture2D(tL, vUv + vec2(px.x, 0.)).rgb, d = texture2D(tL, vUv - vec2(px.x, 0.)).rgb, e = m.rgb, mi = min(e, min(min(a, b), min(c, d))), ma = max(e, max(max(a, b), max(c, d)));
@@ -118,7 +122,7 @@ class Rendu {
     R.tC.value = s.lux || C; R.tD.value = D; R.tB.value = s.bruit; R.L.value.set(s.lx, s.ly); R.k.value = s.lk; R.asp.value = this.w / this.h; R.t.value = s.t; this.passe(this.mRai, this.ra);
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const M = monde.matrixWorld; if (!this.mo0) { this.mo0 = M.clone(); this.vp0.copy(this.vp); }
     U.I.value.copy(this.vp).invert(); U.Q.value.copy(this.vp0).multiply(this.mo0).multiply(this.m2.copy(M).invert()); U.VP.value.copy(this.vp0); U.tC.value = C; U.tD.value = D; U.tA.value = this.ao2.texture; U.tR.value = this.ra.texture; U.px.value.set(1 / this.ra.width, 1 / this.ra.height); U.ao.value = this.niveau < 3 ? 1 : 0; U.flou.value = this.niveau < 3 && s.dt ? Math.min(2, 0.0125 / s.dt) * s.flou : 0;
-    U.orage.value = s.orage; U.futur.value = s.futur; U.flash.value = s.flash; U.t.value = s.t; U.fondu.value = s.fondu; U.pio.value.copy(s.pio); U.pv.value.copy(s.pv); this.passe(this.mFin, this.li); this.mLis.uniforms.tL.value = this.li.texture; this.mLis.uniforms.px.value.set(1 / this.w, 1 / this.h); this.passe(this.mLis, null); this.mo0.copy(M); this.vp0.copy(this.vp); gl.shadowMap.autoUpdate = true;
+    U.orage.value = s.orage; U.mer.value = s.mer; U.futur.value = s.futur; U.flash.value = s.flash; U.t.value = s.t; U.fondu.value = s.fondu; U.pio.value.copy(s.pio); U.pv.value.copy(s.pv); this.passe(this.mFin, this.li); this.mLis.uniforms.tL.value = this.li.texture; this.mLis.uniforms.px.value.set(1 / this.w, 1 / this.h); this.passe(this.mLis, null); this.mo0.copy(M); this.vp0.copy(this.vp); gl.shadowMap.autoUpdate = true;
   }
   liberer() { this.lib(); [this.mAO, this.mFlou, this.mRai, this.mFin, this.mLis].forEach((m) => m.dispose()); }
 }

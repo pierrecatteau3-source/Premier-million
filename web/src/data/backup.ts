@@ -1,13 +1,16 @@
 import * as z from "zod/mini";
+import { NAME_LENGTH } from "@shared/api";
 import { parseInstrument } from "@shared/instruments";
 import { isIsoDate } from "@/domain/dates";
-import { PILLARS, type Facts } from "@/domain/types";
+import { FLAGS } from "@/domain/flags";
+import { emptyProgress, PILLARS, type Facts } from "@/domain/types";
 import type { AssetState } from "@/domain/valuation";
 
 /* ── Sauvegarde : un fichier que toi seul gardes ── */
 const date = z.string().check(z.refine(isIsoDate));
 const id = z.string().check(z.minLength(1), z.maxLength(80));
 const amount = z.number().check(z.minimum(0), z.maximum(1e12));
+const rank = z.int().check(z.minimum(0), z.maximum(FLAGS.length));
 const dated = z.record(z.string().check(z.maxLength(40)), date);
 
 const assetSchema = z
@@ -30,7 +33,12 @@ const factsSchema = z.object({
   estimates: z.array(z.object({ id, assetId: id, date, value: amount })),
   decisions: z.array(z.object({ id, date, text: z.string().check(z.maxLength(2000)), verdict: z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2)]) })),
   profile: z.object({ goal: amount, monthlySaving: amount, birthYear: amount, emergencyFund: amount, monthlyExpenses: amount, targets: z.tuple([amount, amount, amount, amount]), targetsChosen: z.boolean(), createdAt: date }),
-  progress: z.object({ unlocked: dated, marks: dated, quests: dated, worn: z.array(z.string()), hatched: z.array(z.number()), image: z.union([z.literal(0), z.literal(1), z.literal(2)]) }),
+  progress: z.object({
+    unlocked: dated, marks: dated, quests: dated, worn: z.array(z.string()), hatched: z.array(z.number()), image: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+    /* Absents des sauvegardes d'avant les personnages */
+    name: z.optional(z.string().check(z.maxLength(NAME_LENGTH))), avatar: z.optional(z.nullable(z.record(z.string(), z.number()))), outfits: z.optional(z.array(z.object({ name: z.string().check(z.maxLength(40)), ids: z.array(z.string()) }))),
+    flags: z.optional(rank), cheered: z.optional(rank), aside: z.optional(amount), shares: z.optional(z.boolean()),
+  }),
 });
 const backupSchema = z.object({ app: z.literal("premier-million"), version: z.literal(2), savedAt: z.string(), facts: factsSchema });
 
@@ -49,7 +57,7 @@ export function readBackup(text: string): { facts: Facts; savedAt: string } | nu
   const { facts, savedAt } = parsed.data;
   const known = new Set(facts.assets.map((a) => a.id));
   if (known.size !== facts.assets.length || [...facts.movements, ...facts.estimates].some((x) => !known.has(x.assetId))) return null;
-  return { facts: facts as Facts, savedAt };
+  return { facts: { ...facts, progress: { ...emptyProgress(), ...facts.progress } } as Facts, savedAt };
 }
 
 /* ── Export pour Excel ── */

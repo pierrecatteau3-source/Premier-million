@@ -1,0 +1,102 @@
+import { DEUX_PI, HASARD, bruitL, lisser } from './rendu.js';
+import { Ile } from './ile.js';
+import { NIVEAU } from './navettes.js';
+import { LAC, TAILLE, TERRES, rond } from './terres.js';
+
+/* ───────── L'Oasis : le sable des îles, ce qui y pousse, la maison à coupole, et les dunes tout autour.
+   Trois niveaux : les palmiers ; puis la source et les dromadaires ; puis les tentes et les obélisques ───────── */
+const TONS = { 0: 0xfff6e6, 2: 0xfff0dc, 3: 0xffe6d2, 5: 0xf8dcc0 };
+Object.assign(Ile.prototype, {
+  /* Le même sable partout : sur les îles, les plages et les dunes */
+  sable() {
+    if (this.tSable) return this.tSable; const at = this.at; return this.tSable = at.trio(512, 512, (x, w, H) => {
+      x.fillStyle = '#ead4aa'; x.fillRect(0, 0, w, H); for (let i = 0; i < 60; i++) { const X = at.h() * w, Y = at.h() * H, R = 30 + at.h() * 90, g = x.createRadialGradient(X, Y, 0, X, Y, R), c = at.h() > 0.5 ? '255,243,214' : '214,180,130'; g.addColorStop(0, 'rgba(' + c + ',.26)'); g.addColorStop(1, 'rgba(' + c + ',0)'); x.fillStyle = g; x.fillRect(X - R, Y - R, R * 2, R * 2); }
+      for (let j = 0; j < 30; j++) { const Y = (j + 0.5) * H / 30; x.strokeStyle = j % 2 ? 'rgba(178,140,92,.15)' : 'rgba(255,248,226,.22)'; x.lineWidth = 5; x.beginPath(); for (let i = -1; i <= 33; i++) { const X = i * 16, y = Y + Math.sin(i / 32 * DEUX_PI * 2 + j * 0.5) * 7 + Math.sin(i / 32 * DEUX_PI * 5 + j * 1.9) * 2.5; x[i < 0 ? 'moveTo' : 'lineTo'](X, y); } x.stroke(); }
+      at.grain(x, w, H, 5200, ['rgba(255,250,232,.34)', 'rgba(150,112,68,.16)'], 1, 2.5, 1.3);
+    }, { force: 1.7, bruit: 0.3, ech: 3, grainC: 0.07, rug: [0.84, 1] });
+  },
+  solOasis(k) { const t = this.sable(), c = (m) => { const q = m.clone(); q.repeat.set(3.1, 3.1); q.needsUpdate = true; return q; }; return this.at.lisse(TONS[k] || 0xfff6e6, { map: c(t.map), normalMap: c(t.normalMap), roughnessMap: c(t.roughnessMap), roughness: 1 }); },
+
+  /* ── Ce qui pousse ── */
+  /* Une palme : une nervure courbe, et des folioles des deux côtés */
+  palme() {
+    if (this.gPalme) return this.gPalme; const T = this.T, P = [], U = [], L = 1.0, n = 15, os = (s) => [0, 0.34 * Math.sin(s * 2.0) - s * s * 0.72, s * L * (1 - s * 0.16)], tri = (a, b, c) => [[a, b, c], [a, c, b]].forEach((t) => t.forEach((v) => { P.push(...v); U.push(v[2] * 2, v[0] * 4); }));
+    for (let i = 0; i < n; i++) { const s = 0.14 + i / n * 0.86, b = os(s), l = 0.34 * Math.pow(Math.sin(Math.PI * (0.14 + 0.8 * s)), 0.8) + 0.03; [-1, 1].forEach((c) => { const m = [c * l * 0.5, b[1] - l * 0.10, b[2] + l * 0.3], f = [c * l * 0.92, b[1] - l * 0.52, b[2] + l * 0.66]; tri(b, [m[0], m[1], m[2] - 0.03], f); tri(b, f, [m[0], m[1], m[2] + 0.035]); }); }
+    for (let i = 0; i < 8; i++) { const a = os(i / 8), b = os((i + 1) / 8), e = 0.016 * (1 - i / 9); tri([-e, a[1], a[2]], [e, a[1], a[2]], [0, b[1], b[2]]); tri([0, a[1] - e * 1.6, a[2]], [e, a[1], a[2]], [0, b[1], b[2]]); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return this.gPalme = g;
+  },
+  dattier(M, x, y, z, s, n) {
+    const T = this.T, at = this.at, g = new T.Group(), pe = 0.10 + HASARD(n + 3) * 0.26, H = 1.15 + HASARD(n + 8) * 0.5, N = 9; g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = n * 2.3; M.add(g); const c = (u) => [pe * u * u * 1.4, H * u]; for (let i = 0; i < N; i++) { const a = c(i / N), b = c((i + 1) / N), r = 0.088 - i * 0.0042, m = at.pose(new T.CylinderGeometry(r * 1.16, r * 0.86, H / N * 1.16, 8), this.ecorce, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, g); m.rotation.z = -Math.atan2(b[0] - a[0], b[1] - a[1]); m.rotation.y = i * 0.5; }
+    const t = c(1), G = this.palme(); for (let i = 0; i < 13; i++) { const r = i % 3, m = at.pose(G, this.verts()[(i + n) % 2], t[0], t[1] - 0.02 + (r === 2 ? 0.05 : 0), 0, g); m.rotation.set([0.24, -0.06, -0.5][r], i * 2.399 + n, 0, 'YXZ'); m.scale.setScalar([0.94, 1.0, 0.72][r]); }
+    for (let i = 0; i < 9; i++) { const a = i * 2.4; at.pose(new T.SphereGeometry(0.042, 8, 6), this.cuivre, t[0] + Math.cos(a) * (0.06 + (i % 3) * 0.025), t[1] - 0.1 - (i % 4) * 0.035, Math.sin(a) * (0.06 + (i % 3) * 0.025), g); }
+  },
+  verts() { if (this.mVerts) return this.mVerts; const F = this.F[0], o = { map: F.map, normalMap: F.normalMap, roughnessMap: F.roughnessMap, roughness: 1 }; return this.mVerts = [0x6f9a3a, 0x8aae46].map((c) => this.at.translucide(this.at.mat(c, o), 1.1, 1.0, 0.35, this.ventF)); },
+  /* Un cierge à côtes, avec un bras ou deux, et parfois une fleur */
+  cactus(M, x, y, z, s, n) {
+    const T = this.T, at = this.at, g = new T.Group(); this.mCactus = this.mCactus || at.lisse(0xffffff, at.trio(128, 128, (x) => { x.fillStyle = '#6d9a52'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 10; i++) { x.fillStyle = 'rgba(40,74,32,.42)'; x.fillRect(i * 12.8 + 7, 0, 5, 128); x.fillStyle = 'rgba(190,220,140,.35)'; x.fillRect(i * 12.8 + 1, 0, 3, 128); for (let j = 0; j < 10; j++) { x.fillStyle = '#f6eccb'; x.fillRect(i * 12.8 + 1.4, j * 12.8 + (i % 2) * 6, 2, 3); } } }, { force: 2.4, bruit: 0.15, rug: [0.7, 0.95] }));
+    g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.y = n * 1.9; M.add(g); const cote = (q) => { const p = q.attributes.position, N = q.attributes.normal; for (let i = 0; i < p.count; i++) { const nx = N.getX(i), nz = N.getZ(i), a = Math.atan2(nz, nx), k = Math.cos(a * 10) * 0.014 * Math.hypot(nx, nz); p.setX(i, p.getX(i) + Math.cos(a) * k); p.setZ(i, p.getZ(i) + Math.sin(a) * k); } q.computeVertexNormals(); return q; }, tige = (r, h, X, Y, Z) => at.pose(cote(new T.CapsuleGeometry(r, h, 4, 20)), this.mCactus, X, Y, Z, g);
+    tige(0.15, 0.95, 0, 0.58, 0); const bras = (c, Y, h, a) => { const o = new T.Group(); o.rotation.y = a; g.add(o); const m = at.pose(new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(0.08, Y, 0), new T.Vector3(0.36, Y - 0.02, 0), new T.Vector3(0.36, Y + 0.2, 0)), 6, 0.085, 8), this.mCactus, 0, 0, 0, o); m.castShadow = true; const q = at.pose(cote(new T.CapsuleGeometry(0.088, h, 3, 20)), this.mCactus, 0.36, Y + 0.16 + h / 2, 0, o); if (c) at.pose(this.boule(0.06, n, 1), this.corail(), 0.36, Y + 0.26 + h, 0, o); return q; }; bras(n % 2, 0.5, 0.24, 0); if (n % 3) bras((n + 1) % 2, 0.72, 0.14, Math.PI + 0.3); if (!(n % 2)) at.pose(this.boule(0.075, n + 2, 1), this.corail(), 0, 1.2, 0, g);
+  },
+  corail() { return this.mCorail || (this.mCorail = this.at.lisse(0xe8607a, { roughness: 0.6 })); },
+  /* Une rosette de feuilles grasses */
+  agave(M, x, y, z, s, n) { const T = this.T, g = new T.Group(); g.position.set(x, y - 0.02, z); g.scale.setScalar(s); g.rotation.y = n; M.add(g); this.mAgave = this.mAgave || this.at.lisse(0x8db08a, { roughness: 0.7 }); for (let i = 0; i < 13; i++) { const r = i < 7 ? 0 : 1, c = new T.ConeGeometry(0.055, 0.42 - r * 0.1, 5); c.scale(1, 1, 0.42); c.translate(0, 0.2 - r * 0.05, 0); const m = this.at.pose(c, this.mAgave, 0, 0.02, 0, g); m.rotation.set([1.02, 0.42][r], i * (r ? 1.047 : 0.898) + r * 0.4, 0, 'YXZ'); } },
+  /* À la place d'un arbre de la prairie */
+  planteOasis(M, x, y, z, t, n) { if (n % 3 === 0 || (z > 2.4 && n % 2)) this.cactus(M, x, y, z, 0.5 + t * 0.36, n); else this.dattier(M, x, y, z, 0.58 + t * 0.42, n); },
+
+  /* ── La maison : des murs à la chaux, une coupole, une terrasse, un store ── */
+  maisonOasis(g) {
+    const T = this.T, at = this.at, P = (geo, m, x, y, z, pa) => at.pose(geo, m, x, y, z, pa || g), chaux = at.lisse(0xffffff, at.trio(128, 128, (x) => { x.fillStyle = '#f6ead2'; x.fillRect(0, 0, 128, 128); at.grain(x, 128, 128, 200, ['rgba(206,170,116,.22)', 'rgba(255,255,250,.5)'], 4, 22, 3); }, { fois: 2, force: 1.8, bruit: 0.6, ech: 2, grainC: 0.08, rug: [0.8, 1] })), bleu = at.lisse(0x2f7fa6, { roughness: 0.5 }), nuit = at.lisse(0x3a2a22, { roughness: 0.8 });
+    const arche = (l, h, e) => { const s = new T.Shape(), r = l / 2; s.moveTo(-r, 0); s.lineTo(-r, h - r); s.absarc(0, h - r, r, Math.PI, 0, true); s.lineTo(r, 0); s.closePath(); return new T.ExtrudeGeometry(s, { depth: e, bevelEnabled: false, curveSegments: 14 }); }, arrondi = (l, h, p) => { const e = 0.035, s = new T.Shape(), a = l / 2 - e, b = p / 2 - e; s.moveTo(-a, -b - e); s.lineTo(a, -b - e); s.absarc(a, -b, e, -Math.PI / 2, 0); s.lineTo(a + e, b); s.absarc(a, b, e, 0, Math.PI / 2); s.lineTo(-a, b + e); s.absarc(-a, b, e, Math.PI / 2, Math.PI); s.lineTo(-a - e, -b); s.absarc(-a, -b, e, Math.PI, Math.PI * 1.5); const q = new T.ExtrudeGeometry(s, { depth: h - 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 5 }); q.rotateX(-Math.PI / 2); q.translate(0, 0.02, 0); return q; };
+    P(new T.CylinderGeometry(0.98, 1.02, 0.07, 40), this.mPierre, 0, 0.0, 0.05); P(arrondi(1.12, 0.72, 0.86), chaux, 0, 0.03, -0.04); P(arrondi(0.58, 1.12, 0.6), chaux, -0.34, 0.03, -0.16);
+    /* le muret de la terrasse, percé de petits jours */
+    [[0.56, 0.11, 0.05, 0.27, 0.8, 0.37], [0.05, 0.11, 0.8, 0.545, 0.8, -0.04], [0.56, 0.11, 0.05, 0.27, 0.8, -0.45]].forEach((q) => P(new T.BoxGeometry(q[0], q[1], q[2]), chaux, q[3], q[4], q[5])); for (let i = 0; i < 4; i++) P(new T.BoxGeometry(0.07, 0.06, 0.055), chaux, 0.06 + i * 0.145, 0.885, 0.37);
+    /* la coupole et sa pointe d'or */
+    P(new T.CylinderGeometry(0.27, 0.275, 0.07, 32), chaux, -0.34, 1.19, -0.16); P(new T.SphereGeometry(0.265, 32, 14, 0, DEUX_PI, 0, Math.PI / 2), bleu, -0.34, 1.22, -0.16).scale.y = 1.12; P(new T.TorusGeometry(0.268, 0.016, 8, 40), this.laiton, -0.34, 1.225, -0.16).rotation.x = Math.PI / 2; P(new T.SphereGeometry(0.035, 12, 8), this.or3, -0.34, 1.54, -0.16); P(new T.ConeGeometry(0.016, 0.13, 8), this.or3, -0.34, 1.62, -0.16);
+    /* porte, fenêtres, poutres */
+    P(arche(0.34, 0.56, 0.03), chaux, 0.2, 0.03, 0.385); P(arche(0.26, 0.5, 0.03), bleu, 0.2, 0.03, 0.4); P(new T.SphereGeometry(0.018, 10, 8), this.or3, 0.28, 0.25, 0.44); [[-0.34, 0.66, 0.135], [-0.34, 0.24, 0.385]].forEach((q, i) => { P(arche(i ? 0.19 : 0.17, i ? 0.3 : 0.27, 0.02), nuit, q[0], q[1], q[2]); P(arche(i ? 0.14 : 0.12, i ? 0.25 : 0.22, 0.03), this.feu, q[0], q[1] + 0.02, q[2] + 0.002).castShadow = false; P(new T.BoxGeometry(i ? 0.26 : 0.23, 0.03, 0.07), this.bois, q[0], q[1] - 0.015, q[2] + 0.03); }); for (let i = 0; i < 5; i++) P(new T.CylinderGeometry(0.024, 0.024, 0.12, 8), this.bois, -0.04 + i * 0.14, 0.655, 0.42).rotation.x = Math.PI / 2;
+    /* le store rayé, sur deux perches, et deux jarres */
+    const raie = at.lisse(0xffffff, { map: at.tex(128, 32, (x) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#fbeed2' : '#d2542f'; x.fillRect(i * 16, 0, 16, 32); } }), side: T.DoubleSide, roughness: 0.9 }), st = new T.PlaneGeometry(0.72, 0.5, 10, 8), sp = st.attributes.position; for (let i = 0; i < sp.count; i++) { const v = sp.getY(i) / 0.5 + 0.5; sp.setXYZ(i, sp.getX(i), -Math.sin(v * Math.PI) * 0.035 - (1 - v) * 0.1, (0.5 - v) * 0.5); } st.computeVertexNormals(); P(st, raie, 0.2, 0.64, 0.66); [-0.15, 0.55].forEach((x) => P(new T.CylinderGeometry(0.014, 0.018, 0.56, 7), this.bois, x, 0.27, 0.9)); const jarre = new T.LatheGeometry([[0.001, 0], [0.06, 0], [0.105, 0.09], [0.11, 0.16], [0.06, 0.25], [0.045, 0.28], [0.065, 0.3]].map((q) => new T.Vector2(q[0], q[1])), 18); P(jarre, at.lisse(0xc4703c, { roughness: 0.8, side: T.DoubleSide }), -0.12, 0.04, 0.56); P(jarre, this.cuivre, -0.3, 0.04, 0.64).scale.setScalar(0.78); this.agave(g, 0.68, 0.04, 0.42, 0.55, 2);
+  },
+  /* Le rideau du théâtre : une nuit bleue semée d'étoiles d'or */
+  nuitEtoilee() { return this.tNuit || (this.tNuit = this.at.tex(256, 256, (x) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#1b2f63'); g.addColorStop(1, '#2a4a86'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 26; i++) { const X = HASARD(i + 4) * 240 + 8, Y = HASARD(i + 40) * 240 + 8, r = 4 + HASARD(i + 80) * 8; x.fillStyle = i % 3 ? '#f2c14e' : '#ffe9ad'; x.beginPath(); for (let n = 0; n < 10; n++) { const a = n * Math.PI / 5 - Math.PI / 2, q = n % 2 ? r * 0.42 : r; x[n ? 'lineTo' : 'moveTo'](X + Math.cos(a) * q * 0.72, Y + Math.sin(a) * q); } x.fill(); } }, 3, 2)); },
+
+  /* Un palmier des dunes, avec son ombre. Trop petit, il devient une touffe */
+  hautPalmier(g, x, y, z, s, n, niv) { const e = Math.min(s, this.tailleMax(x, z)); if (e < 0.62) { this.agave(g, x, y, z, 1.5, n); return; } this.dattier(g, x, y, z, e, n); this.tache(niv, x + 1.45 * e, z - 0.72 * e, 1.15 * e, 0.8 * e); },
+  gresRose() { return this.mGres || (this.mGres = this.at.mat(0xd99a68, { map: this.galet.map, normalMap: this.galet.normalMap, roughness: 1 })); },
+  tente(M, x, y, z, s, tour, n) {
+    const T = this.T, at = this.at, g = new T.Group(), c = [[0xd2542f, 0xfbeed2], [0x2f7fa6, 0xfbeed2], [0xe0a030, 0xfbeed2]][n % 3], mats = this.mTente || (this.mTente = new Map()), m = (v) => { if (!mats.has(v)) mats.set(v, at.lisse(v, { side: T.DoubleSide, roughness: 0.9 })); return mats.get(v); }; g.position.set(x, y, z); g.rotation.y = tour; g.scale.setScalar(s); M.add(g);
+    const N = 12, pan = DEUX_PI / N; for (let i = 0; i < N; i++) { const a = (i + 0.5) * pan - Math.PI / 2; at.pose(new T.ConeGeometry(0.92, 0.62, 3, 4, true, a, pan), m(c[i % 2]), 0, 1.02, 0, g); if (i === 6 || i === 5) continue; at.pose(new T.CylinderGeometry(0.84, 0.95, 0.74, 3, 1, true, a, pan), m(i % 2 ? 0xf0dcb4 : 0xfbeed2), 0, 0.36, 0, g); } for (let i = 0; i < N * 2; i++) { const a = (i + 0.5) / N / 2 * DEUX_PI; at.pose(new T.SphereGeometry(0.06, 8, 6), m(c[i % 2]), Math.cos(a) * 0.91, 0.7, Math.sin(a) * 0.91, g); } at.pose(new T.CylinderGeometry(0.02, 0.02, 0.5, 7), this.bois, 0, 1.5, 0, g); const f = new T.Shape(); f.moveTo(0, 0); f.lineTo(0.34, 0.08); f.lineTo(0, 0.17); at.pose(new T.ShapeGeometry(f), m(c[0]), 0.01, 1.56, 0, g); at.pose(new T.CircleGeometry(0.8, 24).rotateX(-Math.PI / 2), m(0xa8402a), 0, 0.03, 0, g);
+  },
+  /* Un dromadaire sellé : un corps fixe, et un cou qui se penche */
+  dromadaire(n) {
+    const T = this.T, S = (r) => new T.SphereGeometry(r, r > 0.15 ? 16 : 8, r > 0.15 ? 11 : 6), K = (a, b, h) => new T.CylinderGeometry(a, b, h, 7), p = [0xd9a566, 0xc98f52, 0xe6bb80][n % 3], c = 0xf2d7a4, s = 0x6b4526, mat = this.mBete || (this.mBete = this.at.lisse(0xffffff, { vertexColors: true, roughness: 0.85 })), tapis = [0xc8372a, 0x2f7fa6, 0xe0a030][n % 3], g = new T.Group(), corps = [[S(0.3), p, 0, 0.92, 0, 0, 0, 0, 0.86, 0.92, 1.5], [S(0.19), p, 0, 1.2, -0.03, 0, 0, 0, 0.8, 1.05, 1.15], [new T.CapsuleGeometry(0.262, 0.14, 4, 20), tapis, 0, 1.0, -0.03, 0, 0, 0, 1.05, 1.02, 0.88], [new T.CapsuleGeometry(0.266, 0.14, 4, 20), 0xf2c14e, 0, 0.985, -0.03, 0, 0, 0, 1.05, 1, 0.72], [new T.CapsuleGeometry(0.27, 0.14, 4, 20), tapis, 0, 0.98, -0.03, 0, 0, 0, 1.05, 1, 0.58], [S(0.12), tapis, 0, 1.38, -0.05, 0, 0, 0, 1.25, 0.5, 1.3], [K(0.016, 0.012, 0.34), p, 0, 0.84, -0.47, 0.35, 0, 0], [S(0.035), s, 0, 0.67, -0.53]]; [[-0.14, 0.28], [0.14, 0.28], [-0.14, -0.27], [0.14, -0.27]].forEach(([x, z]) => corps.push([K(0.075, 0.05, 0.46), p, x, 0.64, z], [S(0.056), p, x, 0.42, z], [K(0.042, 0.036, 0.4), p, x, 0.21, z], [S(0.062), s, x, 0.035, z + 0.02, 0, 0, 0, 1, 0.6, 1.25]));
+    const m = this.at.pose(this.souder(corps), mat, 0, 0, 0, g); m.userData.vivant = true; const cou = new T.Group(); cou.position.set(0, 0.98, 0.36); g.add(cou); const tige = (a, b, r0, r1) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), q = new T.CylinderGeometry(r1, r0, A.distanceTo(B) + 0.03, 10); q.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize())); q.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return q; };
+    const t = [[tige([0, -0.05, -0.05], [0, 0.0, 0.2], 0.13, 0.1), p], [S(0.1), p, 0, 0.0, 0.2], [tige([0, 0.0, 0.2], [0, 0.48, 0.3], 0.1, 0.072), p], [S(0.1), p, 0, 0.53, 0.34, 0.2, 0, 0, 0.88, 0.9, 1.25], [S(0.072), c, 0, 0.49, 0.47, 0.25, 0, 0, 0.9, 0.82, 1.15], [S(0.05), s, 0, 0.64, 0.28, 0, 0, 0, 1.1, 0.7, 1]]; [-1, 1].forEach((q) => t.push([S(0.03), p, q * 0.085, 0.62, 0.27, 0, 0, -q * 0.6, 0.7, 1.4, 0.6], [S(0.019), 0x1c120c, q * 0.075, 0.565, 0.4], [S(0.01), 0x1c120c, q * 0.03, 0.51, 0.545], [K(0.012, 0.012, 0.13), tapis, q * 0.07, 0.49, 0.42, 0.9, 0, 0])); const m2 = this.at.pose(this.souder(t), mat, 0, 0, 0, cou); m2.userData.vivant = true; return { g: g, cou: cou };
+  },
+});
+
+TERRES.oasis = {
+  ombre: 0x462812, source: 1.1, touffes: [0xb4b862, 0xd2c070, 0x95a852],
+  sol: (I, k) => I.solOasis(k), plage: (I) => I.at.lisse(0xe9bf86, I.sable()), rideau: (I) => I.nuitEtoilee(),
+  pays: (I) => I.matierePays('dune', 0xfff0da, I.sable(), { loin: [[0.84, 0.70, 0.52], [0.10, 0.085, 0.08]] }),
+  /* des dunes : plates contre les îles, hautes au loin, une pente douce au vent et une pente raide derrière */
+  relief(x, z, d) { const w = bruitL(x * 2.1 + 300, z * 2.1 + 80) * 2.6, a = (x * 0.5 + z * 0.86) * 0.135 + w, f = a - Math.floor(a), p = f < 0.7 ? f / 0.7 : (1 - f) / 0.3, q = p * p * (3 - 2 * p), n = bruitL(x * 3.3 + 40, z * 3.3 + 160), A = 0.12 + 2.5 * lisser(0.8, 8, d) + 3.2 * lisser(12, 50, d); return 0.24 * lisser(0.6, 2.4, d) * lisser(14, 5, d) - 0.02 + (q * (0.45 + n * 0.75) - 0.12) * A * lisser(-1, 2.4, d) + (bruitL(x * 14, z * 14) - 0.5) * 0.05; },
+  rive: [[0.2, -1.0, 0], [0.9, -0.5, 0], [1.25, -0.02, 0], [1.55, 0.2, 0.05], [2.0, 0.28, 0.4], [2.6, 0.3, 1]],
+  fosse: { bords: [0.24, 0.70, 0.60], fond: [0.03, 0.36, 0.40], ciel: [0.80, 0.86, 0.84] },
+  plante: (I, ...a) => I.planteOasis(...a), buisson: (I, g, x, y, z, t, n) => I.agave(g, x, y, z, 0.55 + t * 3, n),
+  peupler: [
+    /* palmiers, cactus et rochers */
+    (I, g) => I.semerAutour(g, 9, HASARD, (q, x, y, z, i, k, h) => {
+      if (i % 3 === 0) { I.cactus(q, x, y, z, 1.0 + h * 0.5, i + k); I.tache(0, x + 0.45, z - 0.22, 0.75, 0.24); return; } if (i % 3 === 1) { I.hautPalmier(q, x, y, z, 1.35 + h * 0.5, i + k, 0); return; }
+      [0, 1, 2].forEach((n) => { I.at.pose(I.boule(0.34 - n * 0.08, i + n * 3 + k, 2), I.gresRose(), x + n * 0.42 - 0.3, y + 0.05, z + (n % 2) * 0.34, q).scale.y = 0.7; }); I.tache(0, x + 0.3, z - 0.02, 0.95, 0.5);
+    }),
+    /* la source, ses palmiers et ses dromadaires */
+    (I, g, y, A) => {
+      const T = I.T, at = I.at, X = A.x + LAC[0], Z = A.z + LAC[1], eau = new T.Mesh(rond(T, 4.4 * TAILLE), I.terre.eau); eau.position.set(X, NIVEAU - 0.2, Z); eau.scale.x = 1.15; eau.userData.vivant = true; g.add(eau);
+      [[-3.9, 1.6, 1.9], [-4.4, -0.8, 1.6], [-2.6, -3.5, 2.0], [0.6, -4.1, 1.7], [-3.0, 3.6, 1.7], [0.9, 4.1, 1.5]].forEach((q, i) => I.hautPalmier(g, X + q[0] * TAILLE, y(X + q[0] * TAILLE, Z + q[1] * TAILLE) - 0.05, Z + q[1] * TAILLE, q[2], i * 3 + 1, 1)); for (let i = 0; i < 46; i++) { const a = HASARD(i + 2) * DEUX_PI, r = (3.05 + HASARD(i + 60) * 0.7) * TAILLE, x = X + Math.cos(a) * r * 1.15, z = Z + Math.sin(a) * r, m = at.pose(new T.ConeGeometry(0.03, 0.5 + HASARD(i + 9) * 0.5, 4), I.verts()[i % 2], x, y(x, z) + 0.16, z, g); m.rotation.set((HASARD(i) - 0.5) * 0.35, i, (HASARD(i + 30) - 0.5) * 0.35); }
+      [[3.7, 3.4, -2.3, 1.0], [-1.7, 4.5, 2.7, 0.92], [4.1, -2.7, -0.9, 0.82]].forEach((q, i) => { const c = I.dromadaire(i), x = X + q[0] * TAILLE, z = Z + q[1] * TAILLE; c.g.position.set(x, y(x, z) - 0.02, z); c.g.rotation.y = q[2]; c.g.scale.setScalar(q[3] * 1.35); g.add(c.g); I.tache(1, x + 0.5, z - 0.25, 1.25, 0.55); I.vie(0, (t) => { const w = Math.sin(t * 0.45 + i * 2.1), b = lisser(0.25, 0.75, w); c.cou.rotation.x = b * (i === 1 ? 0.95 : 0.5) + Math.sin(t * 1.3 + i) * 0.03; c.cou.rotation.y = Math.sin(t * 0.37 + i * 3) * 0.25 * (1 - b); }, 'terre'); });
+    },
+    /* un camp de tentes et deux obélisques */
+    (I, g, y, A) => { const T2 = [[-7.5, -9.5, 0.95, 0.5], [-7.7, -12.9, 0.82, 0.3], [7.8, -9.7, 1.0, -0.5]]; T2.forEach((q, i) => { I.tache(2, A.x + q[0] + 0.9, A.z + q[1] - 0.45, 2.5, 1.8); I.tente(g, A.x + q[0], y(A.x + q[0], A.z + q[1]) - 0.03, A.z + q[1], q[2] * 1.7, q[3], i); }); [[-4.3, -10.2], [4.5, -10.4]].forEach((q) => { const x = A.x + q[0], z = A.z + q[1], Y = y(x, z) - 0.1, o = new I.T.Group(); o.position.set(x, Y, z); o.rotation.y = 0.5; g.add(o); I.tache(2, x + 1.5, z - 0.75, 2.0, 0.5); I.at.pose(new I.T.BoxGeometry(1.4, 0.44, 1.4), I.blocs(), 0, 0.16, 0, o); I.at.pose(new I.T.CylinderGeometry(0.36, 0.56, 3.5, 4).rotateY(Math.PI / 4), I.blocs(), 0, 2.1, 0, o); I.at.pose(new I.T.ConeGeometry(0.37, 0.52, 4).rotateY(Math.PI / 4), I.or3, 0, 4.1, 0, o); }); },
+  ],
+};

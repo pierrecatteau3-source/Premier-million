@@ -68,7 +68,6 @@ export function ActionsDialog({ onClose }: { onClose: () => void }) {
         </ul>
       ) : <p>Rien à changer pour l'instant.</p>}
       {targetsChosen && <button type="button" className="o-lien" style={{ textAlign: "center" }} onClick={toTargets}>Changer ma cible</button>}
-      <p className="o-doux" style={{ fontSize: 13 }}>Des calculs, pas des conseils d'investissement.</p>
     </Dialog>
   );
 }

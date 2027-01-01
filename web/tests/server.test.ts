@@ -112,6 +112,22 @@ describe("avancée", () => {
     expect((await alice.put("/progress", progress)).status).toBe(204);
     expect((await alice.get<Me>("/me")).body.progress).toEqual(progress);
   });
+  const look = { name: "Léo", avatar: { teint: 2, coupe: 5 }, worn: ["borne", "pas"], flags: 4, trophies: ["borne"] };
+  it("garde le personnage, et une vieille appli ne l'efface pas", async () => {
+    expect((await alice.put("/progress", { ...progress, look })).status).toBe(204);
+    expect((await alice.get<Me>("/me")).body.progress).toEqual({ ...progress, look });
+    await alice.put("/progress", progress);
+    expect((await alice.get<Me>("/me")).body.progress).toEqual({ ...progress, look });
+  });
+  it("case décochée, refuse un drapeau, un trophée ou un objet qui trahit un montant", async () => {
+    const hidden = { ...look, flags: null, worn: ["pas"], trophies: [] };
+    for (const bad of [{ worn: ["borne"] }, { trophies: ["borne"] }]) expect((await alice.put("/progress", { ...progress, look: { ...hidden, ...bad } })).status).toBe(400);
+    expect((await alice.put("/progress", { ...progress, look: hidden })).status).toBe(204);
+    expect((await alice.get<Me>("/me")).body.progress!.look).toEqual(hidden);
+  });
+  it("refuse un nom ou une apparence farfelus", async () => {
+    for (const bad of [{ name: "<b>" }, { name: "" }, { name: "x".repeat(15) }, { avatar: { teint: 9999 } }, { avatar: { "a b": 1 } }, { flags: 16 }]) expect((await alice.put("/progress", { ...progress, look: { ...look, ...bad } })).status).toBe(400);
+  });
   it("refuse un succès qui trahit un montant", async () => {
     expect((await alice.put("/progress", { ...progress, achievements: ["pas", "casque"] })).status).toBe(400);
   });

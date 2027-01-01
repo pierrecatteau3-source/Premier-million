@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { registerSW } from "virtual:pwa-register";
+import happy from "@/assets/pio-joie.webp";
 import { app } from "@/data/app";
 import { useNav } from "./nav";
-import { PioFace } from "./parts/PioFace";
 
 const CHECK_EVERY = 60 * 60_000;
 
-/** Une nouvelle version est prête : on la propose, sans jamais couper une saisie, le récit de Pio ou une fête. */
+/** Une nouvelle version est prête : on la propose, sans jamais couper une saisie, un film ou une fête. */
 export function UpdateBar() {
   const { busy } = useNav();
   const [ready, setReady] = useState(false);
@@ -27,7 +27,7 @@ export function UpdateBar() {
   };
   return (
     <div className="app nouvelle" role="status">
-      <PioFace mood="happy" />
+      <img className="portrait" src={happy} alt="" />
       <div>
         <p className="jeu t21">Nouvelle version</p>
         <p className="petit">Elle s'installe en un instant. Tes données restent là.</p>

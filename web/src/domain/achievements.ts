@@ -86,12 +86,12 @@ const bestMonth = (c: Context): number => Math.max(0, ...c.lived.map((m) => m.ne
 /** L'argent de côté, en mois de dépenses. */
 const monthsAside = (goal: number): Rule => ({ facts: { profile: p } }) => {
   const months = p.monthlyExpenses > 0 ? p.emergencyFund / p.monthlyExpenses : 0;
-  return { ok: months >= goal, part: months / goal, text: p.monthlyExpenses > 0 ? "" : "Donne d'abord tes dépenses du mois, sur l'île Réglages" };
+  return { ok: months >= goal, part: months / goal, text: p.monthlyExpenses > 0 ? "" : "Donne d'abord tes dépenses du mois, dans tes infos" };
 };
 /** Verser un mois une part de l'épargne prévue. */
 const planned = (times: number): Rule => (c) => {
   const goal = c.facts.profile.monthlySaving * times;
-  return { ok: goal > 0 && bestMonth(c) >= goal - 0.5, part: goal > 0 ? bestMonth(c) / goal : 0, text: goal > 0 ? "" : "Dis d'abord ce que tu prévois chaque mois, sur l'île Réglages" };
+  return { ok: goal > 0 && bestMonth(c) >= goal - 0.5, part: goal > 0 ? bestMonth(c) / goal : 0, text: goal > 0 ? "" : "Dis d'abord ce que tu prévois chaque mois, dans tes infos" };
 };
 const bestRatio = (c: Context): number => Math.max(0, ...c.holdings.map((h) => h.gainRatio));
 const sells = (c: Context) => c.facts.movements.filter((m) => m.type === "sell");
@@ -145,8 +145,8 @@ const RULES: Record<string, Rule> = {
   maison: is((c) => c.facts.assets.some((a) => a.pillar === "realEstate")),
   cochon: planned(1),
   euro: monthsAside(1),
-  carte: is(({ facts: { profile: p } }) => p.monthlySaving > 0 && p.emergencyFund > 0 && p.monthlyExpenses > 0 && p.birthYear > 0, "Épargne, argent de côté et dépenses du mois, sur l'île Réglages"),
-  avion: is((c) => c.facts.profile.targetsChosen, "Sur l'île Réglages"),
+  carte: is(({ facts: { profile: p } }) => p.monthlySaving > 0 && p.emergencyFund > 0 && p.monthlyExpenses > 0 && p.birthYear > 0, "Année de naissance, épargne, argent de côté et dépenses du mois, dans tes infos"),
+  avion: is((c) => c.facts.profile.targetsChosen, "Dans tes infos"),
   /* Les caps */
   borne: cap(1e3), de: cap(5e3), medaille: cap(1e4), marches: cap(25e3), barres: cap(5e4), casque: cap(1e5),
   mallette: cap(145e3), etoile: cap(25e4), sablier: cap(5e5), lunettes: cap(9e5), trophee: cap(1e6),
@@ -163,7 +163,7 @@ const RULES: Record<string, Rule> = {
   marteau: reach((c) => c.holdings.length, 10, count),
   tabouret: reach(founded(0.1), 3, (h, g) => `${plural(h, "pilier")} sur ${g}`),
   epees: reach(founded(0.05), 4, (h, g) => `${plural(h, "pilier")} sur ${g}`),
-  pouce: is((c) => Object.keys(c.facts.progress.quests).length > 0, "Sur l'île Analyse"),
+  pouce: is((c) => Object.keys(c.facts.progress.quests).length > 0, "Le panneau des quêtes est sur l'île d'accueil"),
   cerises: (c) => {
     const have = [c.holdings.some((h) => h.asset.kind === "fund"), c.holdings.some((h) => h.asset.kind === "stock"), c.holdings.some((h) => h.asset.pillar === "crypto"), c.holdings.some((h) => h.asset.pillar === "realEstate")].filter(Boolean).length;
     return { ok: have === 4, part: have / 4, text: count(have, 4) };
@@ -171,7 +171,7 @@ const RULES: Record<string, Rule> = {
   panier: is((c) => c.value > 0 && c.holdings.every((h) => h.value < c.value / 4)),
   vagues: is((c) => c.value > 0 && c.riskScore < 25),
   /* Au moins trois piliers visés : tout miser sur un seul n'est pas un équilibre */
-  balance: is((c) => c.balanced && c.facts.profile.targets.filter((t) => t > 0).length >= 3, "Suis les quêtes de l'île Analyse"),
+  balance: is((c) => c.balanced && c.facts.profile.targets.filter((t) => t > 0).length >= 3, "Suis tes quêtes, sur l'île d'accueil"),
   /* Sang-froid */
   lit: reach((c) => c.facts.profile.emergencyFund, 1e3, euros),
   parapluie: monthsAside(3),
@@ -194,14 +194,14 @@ const RULES: Record<string, Rule> = {
   /* Le journal */
   registre: notes(3), plume: notes(10), parchemin: notes(25),
   ampoule: is((c) => c.facts.decisions.some((d) => /\bachat|\bachet/i.test(d.text) || c.facts.movements.some((m) => m.type === "buy" && Math.abs(daysBetween(m.date, d.date)) <= 1))),
-  retour: mark("retour", "Ouvre le livre, sur l'île Réglages"),
+  retour: mark("retour", "Ouvre ton journal, sur l'île d'accueil"),
   oeil: is((c) => c.facts.decisions.some((d) => d.verdict >= 0)),
   gomme: is((c) => c.facts.decisions.some((d) => d.verdict === 2), "Ça arrive à tout le monde"),
   /* Secrets */
   boussole: mark("boussole"), volcan: mark("volcan"), spirale: mark("spirale"), loupe: mark("loupe"), eclair: mark("eclair"),
   fusee: mark("fusee"), ptero: mark("ptero"), lune: mark("lune"), feux: mark("feux"),
   cintre: reach((c) => c.wornSlots, 8, count),
-  pinceau: reach((c) => c.decoratedIslands, 5, count),
+  pinceau: reach((c) => c.decoratedIslands, 4, count),
   zeros: is((c) => c.value >= 1000 && Math.round(c.value) % 1000 === 0),
 };
 
@@ -220,6 +220,10 @@ export function status(id: string, c: Context): Status {
 const PRICE_BASED = new Set(["borne", "de", "medaille", "marches", "barres", "casque", "mallette", "etoile", "sablier", "lunettes", "trophee", "panier", "vagues", "balance", "pluie", "ancre", "coq", "germe", "pot", "pomme", "raisin", "grange", "feuille", "pieces", "flocon", "moitie", "zeros", "tabouret", "epees"]);
 
 export const newlyUnlocked = (c: Context, priced = true): string[] => RULE_IDS.filter((id) => !(id in c.facts.progress.unlocked) && (priced || !PRICE_BASED.has(id)) && RULES[id]!(c).ok);
+
+/** Le volcan dort jusqu'à ce nombre de succès. Une fois réveillé, il le reste. */
+export const WINS_TO_WAKE = 15;
+export const isAwake = ({ unlocked, marks }: Facts["progress"]): boolean => "boussole" in marks || Object.keys(unlocked).length >= WINS_TO_WAKE;
 
 /** Une décision se juge après six mois. */
 export const isOldDecision = (date: string, today: string): boolean => date <= monthsBefore(today, 6);

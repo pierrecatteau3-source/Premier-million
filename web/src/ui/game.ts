@@ -1,150 +1,136 @@
+import { NAME_LENGTH, type GroupMember, type PublicLook } from "@shared/api";
 import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
-import { climb, isBalanced, project, STORM_DROP, sum, weights } from "@/domain/analysis";
+import { isAwake } from "@/domain/achievements";
+import { toNext } from "@/domain/flags";
 import { plural } from "@/domain/format";
-import { isGated, isOpen, nextIsland, openKey, unlockHint, visitKey } from "@/domain/unlocks";
-import { PILLARS, type PerPillar } from "@/domain/types";
+import { YEARS } from "@/domain/future";
+import { PILLARS, type Progress } from "@/domain/types";
 import { Ile } from "@/engine";
-import { AMARRES, ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, PILIERS, SECRETS, VOLCAN } from "@/engine/catalogue";
-import { MAP, nav, saveImage } from "./nav";
+import { ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, VOLCAN } from "@/engine/catalogue";
+import { mondeDe, type WorldId } from "@/engine/mondes-liste";
+import { AVATAR, avatar, type Avatar } from "@/engine/visages";
+import { MAP, nav } from "./nav";
+import { pillarName } from "./words";
 
-export const HOME = 0, WEALTH = 1, THEATRE = 3, SETTINGS = 4;
-export const YEARS = [0, 1, 5, 10, 20];
+export const HOME = 0, THEATRE = 3, SIMULATION = ANALYSE;
+/** Les îles, dans l'ordre de la barre. */
+export const ISLANDS = [HOME, THEATRE, SIMULATION, VOLCAN];
 
-/** Les grands panneaux, ouverts par un objet de l'île. */
-export type Board = "friends" | "history" | "portfolio" | "analysis" | "collection" | "trophies";
+export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "house" | "quests" | "camp" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
+/** La fiche ouverte. `n` : le drapeau, la médaille ou la catégorie dont elle parle. */
+export interface Panel {
+  id: PanelId;
+  n: number;
+}
 
-/** Ces objets ouvrent un grand panneau. */
-const BOARDS: Record<string, Board> = { "0:camp": "friends", "1:coffre": "history", "1:tableau": "portfolio", "2:pancarte": "analysis", "3:rideau": "collection" };
-/** Ceux-là mènent à un autre écran. */
-const DOORS: Record<string, () => void> = { "1:gonfler": () => nav.go("add"), "4:coffre": () => nav.go("settings", { tab: "data" }) };
+/** Un ami dont le personnage se visite. */
+export type Friend = GroupMember & { progress: { look: PublicLook } };
 
 export interface UiState {
-  /** L'écran d'arrivée, avant la première image */
   /** La carte de l'archipel est affichée */
   map: boolean;
   traveling: boolean;
   island: number;
   /** Sans 3D, les repères sont rangés en grille */
   flat: boolean;
-  /** L'objet touché : sa fiche est ouverte et la caméra est dessus. Vide : tout est fermé */
-  spot: string;
-  board: Board | null;
-  /** L'île qui sort de la brume, racontée par Pio. -1 : il se tait */
-  story: number;
-  /** Le film du volcan tourne */
-  film: boolean;
-  /* Accueil, Patrimoine, Réglages : le repère choisi */
-  flag: number;
-  asset: number;
-  setting: number;
-  /** Le portefeuille : un placement par ligne, ou rangé par pilier */
-  portfolio: "each" | "pillars";
-  /** Les piliers et les placements dépliés dans le portefeuille */
-  unfolded: string[];
-  /* Analyse */
-  pillar: number;
+  panel: Panel | null;
+  /** Le personnage en train d'être dessiné, pas encore gardé */
+  draft: { avatar: Avatar; name: string } | null;
+  /** Les objets à l'essai : il les porte sans les avoir gagnés, et les rend en partant */
+  tries: number[];
+  slot: number;
+  /** Simulation : le rang dans YEARS, ou la tempête */
   time: number;
   storm: boolean;
-  /** Quêtes essayées sur l'île, pour voir. Rien n'est versé. */
-  trials: [boolean, boolean, boolean, boolean];
-  /* Théâtre */
-  thing: number;
-  place: number;
-  places: [number, number];
-  trying: number;
-  /* Volcan */
-  family: number;
-  medal: number;
+  /** Le film du volcan tourne */
+  film: boolean;
+  /** Un drapeau se plante : les confettis, puis le monde avance */
+  planting: boolean;
+  raised: boolean;
+  /** Le voile tendu pendant que le décor change, aux couleurs du monde qui arrive */
+  veil: WorldId | null;
+  guest: Friend | null;
+  /** Les indices demandés */
   hints: Record<number, boolean>;
+  /** Les visages : le sien, sous « me », et ceux des amis */
+  faces: Record<string, string>;
   /* Par-dessus tout */
   toast: number;
   party: { title: string; text: string } | null;
   book: boolean;
+  groups: boolean;
 }
 
-export interface Simulation {
-  /** Un essai est en cours : quêtes, voyage dans le temps ou tempête. Sinon, ce sont les vrais chiffres */
-  trying: boolean;
-  before: PerPillar;
-  after: PerPillar;
-  total: number;
-  left: number;
-  share: PerPillar;
-  years: number;
-  balanced: boolean;
-}
-
-/** Rien d'essayé : l'île montre les vrais chiffres. */
-const REAL: Pick<UiState, "storm" | "time" | "trials"> = { storm: false, time: 0, trials: [false, false, false, false] };
+/** Rien n'est regardé de plus que l'île : ni essai, ni futur, ni tempête. */
+const PLAIN: Pick<UiState, "panel" | "draft" | "tries" | "time" | "storm" | "book" | "groups"> = { panel: null, draft: null, tries: [], time: 0, storm: false, book: false, groups: false };
 
 type Ref<T extends HTMLElement = HTMLElement> = { current: T | null };
 const ref = <T extends HTMLElement = HTMLElement>(): Ref<T> => ({ current: null });
-const later = (id: ReturnType<typeof setTimeout> | undefined, run: () => void, ms: number): ReturnType<typeof setTimeout> => {
-  clearTimeout(id);
-  return setTimeout(run, ms);
-};
-const fromKeyboard = (e?: { detail: number }): boolean => e?.detail === 0;
+type Timer = "slow" | "build" | "route" | "day" | "flow" | "toast" | "party" | "scene" | "veil" | "face" | "faces";
 
-/** Tient ensemble l'écran et l'île en 3D : les gestes entrent ici, l'île et les panneaux en sortent. */
+/** Ce qui manque pour que le serveur accepte le nom : on retire le reste pendant la frappe. */
+export const cleanName = (text: string): string => text.normalize("NFC").replace(/[^\p{L}\p{N} '’.-]/gu, "").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, NAME_LENGTH);
+/** Le nom de départ, pour qui n'en choisit pas. */
+const NAMELESS = "Pio";
+export const nameOf = (p: Pick<Progress, "name">): string => p.name || NAMELESS;
+
+/** Les drapeaux dont le monde est déjà en place. Avant d'avoir un personnage, rien n'attend d'être fêté. */
+export const settled = ({ avatar: look, flags, cheered }: Progress): number => (look ? Math.min(flags, cheered) : flags);
+
+/** Tient ensemble l'écran et l'île en 3D : les gestes entrent ici, l'île et les fiches en sortent. */
 class Game extends Store<UiState> {
   readonly canvas = ref<HTMLCanvasElement>();
   readonly view = ref();
-  readonly cloud = ref<HTMLButtonElement>();
-  readonly labels = [ref(), ref(), ref(), ref()];
   readonly markers = ref();
   readonly pennants = ref();
-  readonly title = ref();
-  readonly sign = ref();
 
   private engine: Ile | null = null;
-  private timers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
+  private timers: Partial<Record<Timer, ReturnType<typeof setTimeout>>> = {};
   private frame = 0;
   private toasts: number[] = [];
   private parties: [title: string, text: string, ms: number][] = [];
-  /** Pas de nouvelle île avant ce moment : on laisse le temps de visiter la précédente */
-  private calmUntil = 0;
-  private fresh = -1;
-  private veiled = false;
-  private owned = 0;
   private touchedAt = 0;
   private storms = 0;
   private eruptions = 0;
+  /** Le dernier réglage envoyé au moteur, par sujet : il ne refait que ce qui a changé */
+  private sent: Record<string, string> = {};
+  /** À qui est chaque visage déjà dessiné */
+  private drawn: Record<string, string> = {};
   private stops: (() => void)[] = [];
 
   constructor() {
-    super({
-      map: false, traveling: false, island: HOME, flat: false, spot: "", board: null, story: -1, film: false, flag: 0, asset: 0, setting: 0, portfolio: "each", unfolded: [], pillar: 0, ...REAL,
-      thing: PAR_ID.pas!, place: 6, places: [6, CORPS], trying: -1, family: 0, medal: 0, hints: {}, toast: -1, party: null, book: false,
-    });
+    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, guest: null, hints: {}, faces: {}, toast: -1, party: null });
   }
 
   /* ── Vie de l'île ── */
+  /** La première fois, on arrive au théâtre, devant son personnage : il reste à le dessiner. */
   mount(): void {
-    this.set({ map: false, traveling: false, island: HOME, spot: "", board: null, story: -1, film: false, ...REAL, trying: -1, book: false });
-    this.veiled = false;
-    this.owned = 0;
-    this.fresh = -1;
-    this.calmUntil = 0;
+    const first = this.nobody;
+    this.drawn = {};
+    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
     window.addEventListener("keydown", this.escape);
     this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push())];
     nav.celebrate((ids, quests) => this.celebrate(ids, quests));
-    nav.showMap = (e) => this.showMap(e);
-    this.timers.slow = setTimeout(() => this.arrive(false), 14_000);
+    this.later("slow", () => this.arrive(false), 14_000);
     /* Construire les îles fige l'écran un instant : on laisse d'abord s'afficher celui d'attente */
-    this.frame = requestAnimationFrame(() => { this.timers.build = setTimeout(() => this.build(), 0); });
+    this.frame = requestAnimationFrame(() => this.later("build", () => this.build(first), 0));
   }
 
-  private build(): void {
+  private build(first: boolean): void {
     try {
-      this.engine = new Ile(this.canvas.current!, this.view.current!, this.labels, "Normal", this.cloud.current, {
-        ile: HOME,
+      const world = mondeDe(settled(app.state.facts.progress));
+      this.engine = new Ile(this.canvas.current!, this.view.current!, "Normal", {
+        ile: this.state.island,
+        monde: world.id,
+        niveau: world.niveau,
+        ...(first && { depart: 0.24 }),
+        avatar: this.look,
         fanions: () => this.buttons(this.pennants),
         reperes: () => this.buttons(this.markers),
         versIle: (k) => this.goTo(k),
         versCarte: () => this.showMap(),
-        trouve: () => isOpen(app.state.facts.progress.marks, VOLCAN),
         secret: (id) => this.mark(id),
         toucher: (spot) => this.touch(spot),
         vide: () => this.touchNothing(),
@@ -164,6 +150,7 @@ class Game extends Store<UiState> {
   }
 
   unmount(): void {
+    if (app.state.phase === "ready" && !this.nobody) this.keepDraft();
     window.removeEventListener("keydown", this.escape);
     for (const stop of this.stops) stop();
     this.stops = [];
@@ -174,454 +161,440 @@ class Game extends Store<UiState> {
     this.parties = [];
     this.engine?.arreter();
     this.engine = null;
-    this.sent = "";
+    this.sent = {};
     nav.celebrate(null);
-    nav.showMap = null;
-    this.state = { ...this.state, toast: -1, party: null, board: null, story: -1, spot: "", film: false };
+    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, guest: null };
     if (nav.state.busy) nav.set({ busy: false });
+  }
+
+  private later(name: Timer, run: () => void, ms: number): void {
+    clearTimeout(this.timers[name]);
+    this.timers[name] = setTimeout(run, ms);
   }
 
   private buttons({ current }: Ref): ArrayLike<HTMLElement> {
     return current ? current.getElementsByTagName("button") : [];
   }
 
-  /** L'écran d'arrivée laisse la place à la plongée, puis aux panneaux. */
+  /** L'écran d'arrivée laisse la place à la plongée, puis aux fiches. */
   private arrive(plunge: boolean): void {
     if (!nav.state.arriving) return;
     clearTimeout(this.timers.slow);
     nav.set({ arriving: false });
     this.set({ traveling: plunge });
-    if (plunge) this.timers.route = later(this.timers.route, () => this.set({ traveling: false }), 2050);
-    this.timers.day = setTimeout(() => {
+    if (plunge) this.later("route", () => this.set({ traveling: false }), 2050);
+    this.later("day", () => {
       const now = new Date();
       if (now.getHours() < 5) this.mark("lune");
       if (now.getMonth() === 0 && now.getDate() === 1) this.mark("feux");
     }, 4200);
   }
 
-  /** Envoie au moteur des tailles et des parts. Il ne s'en sert que si elles ont changé. */
-  private sent = "";
-  private push(): void {
-    const s = this.state;
-    const busy = s.story >= 0 || s.film || !!s.party;
-    const island = s.map ? MAP : s.island;
-    if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
-    /* Un placement effacé : son ballon n'est plus là, sa fiche se ferme */
-    const { length } = app.state.facts.assets;
-    const gone = length < this.owned && s.island === WEALTH && /^\d+$/.test(s.spot);
-    this.owned = length;
-    if (gone) return this.closeSpot();
-    if (s.flat) this.lay();
-    if (app.state.phase !== "ready") return;
-    this.timers.flow = later(this.timers.flow, () => this.flow(), 350);
-    if (!this.engine) return;
-    const { facts, view } = app.state;
-    const { value, holdings } = view.context;
-    const sim = this.simulate();
-    const nests = this.nests();
-    const owned = ownedFlags(facts);
-    const worn = OBJETS.map((o) => facts.progress.worn.includes(o.id));
-    const way = climb(view.context.wealth, facts.profile.goal);
-    const { marks } = facts.progress;
-    const closed = [WEALTH, ANALYSE, THEATRE].filter((i) => !isOpen(marks, i));
-    const smoke = isOpen(marks, VOLCAN);
-    const message = JSON.stringify([closed, smoke, sim, s.storm, s.time, nests, owned, worn, s.place, s.thing, s.trying, way, facts.profile, holdings.map((h) => [h.asset.id, h.value, h.gainRatio])]);
-    if (message === this.sent) return;
-    this.sent = message;
-    this.engine.voiler(closed, smoke, !this.veiled);
-    this.veiled = true;
-    /* L'anneau d'un quartier se remplit jusqu'à sa cible. Sans répartition choisie, il montre sa part de l'île */
-    PILIERS.forEach((p, i) => { p.cible = view.plan.chosen ? Math.max(1, facts.profile.targets[i]!) : 100; });
-    this.engine.afficher(weights(view.context.pillars));
-    /* Les bâtiments sont dessinés pour environ 45 000 € : on ramène chaque île à une taille voisine, plus petite au début, plus grande ensuite */
-    const size = sim.total > 0 ? (45_557 * Math.max(0.55, Math.min(1.5, (sim.total / 45_557) ** 0.2))) / sim.total : 0;
-    const scale = (values: PerPillar): number[] => values.map((v) => v * size);
-    this.engine.vitesse = Math.max(0.3, Math.min(2.6, facts.profile.monthlySaving / 1200));
-    this.engine.regler(scale(sim.after), Math.max(1, sim.total * size), s.storm, s.storm ? scale(sim.before) : null, sim.balanced, !s.storm && sim.years ? 0.35 + s.time * 0.13 : 0);
-    this.engine.montrer({ passee: way.previous !== null, part: way.part }, holdings.slice(0, AMARRES.length).map((h) => ({ p: PILLARS.indexOf(h.asset.pillar), taille: value > 0 ? h.value / value : 0, gain: h.gainRatio })));
-    this.engine.habiller(worn, owned, this.shelf(), s.trying);
-    this.engine.eclore(nests);
+  /* ── Ce que l'île montre ── */
+  /** Personne n'est encore dessiné. */
+  get nobody(): boolean {
+    return !app.state.facts.progress.avatar;
   }
-
-  /** Sans 3D : les étiquettes en grille, sous le ciel. */
-  private lay(): void {
-    const { map, island } = this.state;
-    const wide = window.innerWidth > 1080;
-    /* `from` : la première ligne libre. Une ligne fait deux étiquettes */
-    const place = (list: ArrayLike<HTMLElement>, shown: boolean, from = 0): void => {
-      for (let i = 0; i < list.length; i++) Object.assign(list[i]!.style, { transform: `translate(${wide ? 430 + (i % 2) * 260 : 18 + (i % 2) * 175}px, ${(wide ? 130 : 260) + (from + (i >> 1)) * (wide ? 84 : 58)}px)`, visibility: shown ? "visible" : "hidden", opacity: "1" });
-    };
-    const districts = !map && island === ANALYSE;
-    queueMicrotask(() => {
-      place(this.labels.map((r) => r.current).filter((el): el is HTMLElement => !!el), districts);
-      place(this.buttons(this.pennants), map);
-      place(this.buttons(this.markers), !map, districts ? 2 : 0);
+  private get look(): Avatar {
+    return this.state.guest ? avatar(this.state.guest.progress.look.avatar) : (this.state.draft?.avatar ?? app.state.facts.progress.avatar ?? avatar(AVATAR));
+  }
+  /** Le monde autour des îles : le sien, ou celui de l'ami chez qui on est. */
+  world(): ReturnType<typeof mondeDe> {
+    const { guest } = this.state;
+    return mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress));
+  }
+  /** Les objets gagnés, puis ceux qu'on voit sur lui et sur les îles. */
+  things(): { owned: boolean[]; worn: boolean[] } {
+    const { guest } = this.state;
+    if (!guest) return { owned: ownedFlags(app.state.facts), worn: OBJETS.map((o) => app.state.facts.progress.worn.includes(o.id)) };
+    const { achievements, look } = guest.progress;
+    const has = new Set<string>([...achievements, ...look.trophies]);
+    const on = new Set<string>(look.worn);
+    return { owned: OBJETS.map((o) => has.has(o.id)), worn: OBJETS.map((o) => on.has(o.id)) };
+  }
+  /** Un présentoir par emplacement : un objet qu'il ne porte pas encore. Un secret ne s'y montre qu'une fois trouvé. */
+  shelf(): number[] {
+    const { owned, worn } = this.things();
+    const { tries } = this.state;
+    return Array.from({ length: CORPS }, (_, place) => {
+      const list = PAR_LIEU[place]!.filter((o) => o.rare !== "Secret" || owned[o.n]);
+      const on = list.findIndex((o) => worn[o.n] || tries.includes(o.n));
+      return list[(on + 1) % list.length]?.n ?? -1;
     });
   }
-
-  /* ── Voyages ── */
-  get foundVolcano(): boolean {
-    return "boussole" in app.state.facts.progress.marks;
-  }
-
-  showMap(e?: { detail: number }): void {
-    if (this.state.map || this.state.film) return;
-    clearTimeout(this.timers.route);
-    clearTimeout(this.timers.board);
-    this.leave();
-    this.set({ map: true, spot: "", traveling: false, ...REAL, trying: -1, book: false });
-    this.focus(this.sign, e);
-    this.engine?.aller(-1);
-  }
-
-  /** Va sur une île. `then` : l'objet à ouvrir une fois arrivé. */
-  goTo(island: number, e?: { detail: number }, then = ""): void {
-    const s = this.state;
-    if (s.film) return;
-    if (!isOpen(app.state.facts.progress.marks, island)) {
-      const hint = unlockHint(app.state.view.context, island);
-      if (hint) nav.say(`Encore dans la brume. ${hint}.`, 3200);
-      return;
-    }
-    if (!s.map && s.island === island) return then ? this.openSpot(then) : undefined;
-    const quick = calme() || !this.engine;
-    clearTimeout(this.timers.route);
-    clearTimeout(this.timers.board);
-    if (!s.map) this.leave();
-    const first = isGated(island) && !(visitKey(island) in app.state.facts.progress.marks);
-    if (island === this.fresh) this.calmUntil = Date.now() + 25_000;
-    const next = { map: false, book: false, spot: "", island, ...REAL, trying: s.trying >= 0 && OBJETS[s.trying]!.ile === island ? s.trying : -1 };
-    if (island === VOLCAN && !this.foundVolcano) {
-      /* Il ne se montre qu'une fois comme ça */
-      this.engine?.montrerCible("");
-      if (this.engine?.filmer()) return this.set({ ...next, story: -1, traveling: false, film: true });
-      this.timers.found = later(this.timers.found, () => this.discoverVolcano(), 300);
-    }
-    this.set({ ...next, traveling: !quick });
-    this.focus(this.title, e);
-    this.engine?.aller(island);
-    const arrived = (): void => {
-      this.set({ traveling: false });
-      if (then) this.openSpot(then);
-      if (first) this.mark(visitKey(island));
-    };
-    if (quick) arrived();
-    else this.timers.route = setTimeout(arrived, s.map ? 1250 : 1750);
-  }
-
-  /** On quitte l'île tout juste ouverte : la suivante peut arriver bientôt. */
-  private leave(): void {
-    if (this.state.island === this.fresh && !this.state.map) this.calmUntil = Math.min(this.calmUntil, Date.now() + 1500);
-  }
-
-  skipFilm(): void {
-    this.engine?.couperFilm();
-  }
-  private endFilm(): void {
-    this.set({ film: false });
-    this.discoverVolcano();
-  }
-  private discoverVolcano(): void {
-    this.set({ family: SECRETS, medal: PAR_ID.boussole! });
-    this.mark("boussole");
-    this.mark(visitKey(VOLCAN));
-    this.celebrateWith("Île cachée trouvée", "Un arc-en-ciel à poser sur l'île Patrimoine", 4600);
-    this.engine?.eruption(1.5);
-  }
-
-  private focus(target: Ref, e?: { detail: number }): void {
-    if (fromKeyboard(e)) requestAnimationFrame(() => target.current?.focus({ preventScroll: true }));
-  }
-
-  /* ── Toucher l'île ── */
-  /** Un objet touché : la caméra s'approche et sa fiche s'ouvre. Touché encore : on revient. */
-  touch(spot: string): void {
-    const s = this.state;
-    if (s.story >= 0 || s.map || s.film || s.traveling) return;
-    const now = Date.now();
-    const again = now - this.touchedAt < 350;
-    this.touchedAt = now;
-    if (again) return;
-    if (spot === s.spot) return this.closeSpot();
-    const i = /^\d+$/.test(spot) ? Number(spot) : -1;
-    if (s.island === VOLCAN && i >= FAMILLES.length) {
-      this.engine?.eruption(1.25);
-      if (++this.eruptions >= 10) this.mark("volcan");
-      return;
-    }
-    this.openSpot(spot);
-    if (s.island === VOLCAN && i >= 0) this.hatch(i);
-  }
-
-  openSpot(spot: string): void {
-    const { island } = this.state;
-    const i = /^\d+$/.test(spot) ? Number(spot) : -1;
-    clearTimeout(this.timers.board);
-    if (i >= 0) {
-      if (island === HOME) this.set({ flag: i });
-      else if (island === WEALTH) this.set({ asset: i });
-      else if (island === ANALYSE) this.choosePillar(i);
-      else if (island === THEATRE) this.openPlace(i);
-      else if (island === SETTINGS) this.set({ setting: i });
-      else if (island === VOLCAN) this.openFamily(i);
-      if (island !== ANALYSE && island !== THEATRE && (island !== WEALTH || i < AMARRES.length)) this.engine?.viser2(i);
-    }
-    this.set({ spot, storm: false });
-    this.engine?.approcher(this.focusOf(island, spot, i));
-    if (island === SETTINGS && i === 3) return this.openBook();
-    const board = BOARDS[`${island}:${spot}`];
-    if (board === "analysis") this.backToReal();
-    const open = board ? () => this.set({ board }) : DOORS[`${island}:${spot}`];
-    if (!open) return;
-    /* On voit d'abord la caméra s'approcher */
-    if (calme() || !this.engine) open();
-    else this.timers.board = setTimeout(open, 620);
-  }
-
-  /** Où regarde la caméra quand un objet est ouvert. */
-  private focusOf(island: number, spot: string, i: number): string | null {
-    /* La machine à voyager change toute l'île : on la garde en entier sous les yeux */
-    if (island === ANALYSE && spot === "machine") return null;
-    if (island === WEALTH && i >= AMARRES.length) return null;
-    /* Un socle sert à habiller Pio : c'est lui qu'on regarde */
-    return island === THEATRE && i >= 0 ? "pio" : spot;
-  }
-
-  closeSpot(): void {
-    clearTimeout(this.timers.board);
-    if (this.state.spot === "nuage") this.set({ storm: false });
-    this.set({ spot: "" });
-    this.engine?.approcher(null);
-  }
-
-  openBoard(board: Board): void {
-    if (board === "analysis") this.backToReal();
-    this.set({ board });
-  }
-  closeBoard(): void {
-    this.set({ board: null });
-    if (this.state.spot && this.state.spot !== "pio") this.closeSpot();
-  }
-  /** D'un grand panneau à un objet de l'île. */
-  fromBoard(spot: string): void {
-    this.set({ board: null });
-    this.openSpot(spot);
-  }
-  closeBook(): void {
-    this.set({ book: false });
-    if (this.state.spot === "3") this.closeSpot();
-  }
-
-  /** Un toucher dans le vide : la fiche se ferme, la caméra revient. */
-  private touchNothing(): void {
-    const { story, spot, traveling, film, map } = this.state;
-    if (story >= 0 || traveling || film || map) return;
-    if (spot) return this.closeSpot();
-    this.engine?.approcher(null);
-  }
-
-  private escape = (e: KeyboardEvent): void => {
-    const { board, book, spot, film } = this.state;
-    if (e.key !== "Escape" || nav.state.dialog || board || book) return;
-    if (film) this.skipFilm();
-    else if (spot) this.closeSpot();
-  };
-
-  wholeIsland(): void {
-    this.closeSpot();
-  }
-
-  /** La place prise par une fiche, à droite ou en bas : l'île se décale pour rester visible. */
-  footprint(right: number, bottom: number): void {
-    this.engine?.caler(right, bottom);
-  }
-
-  /* ── Pio raconte ── */
-  private reveal(island: number): void {
-    this.fresh = island;
-    this.calmUntil = Date.now() + 25_000;
-    this.closeSpot();
-    this.set({ story: island });
-    this.showMap();
-    /* La brume se lève une fois la carte en vue */
-    this.timers.mist = setTimeout(() => this.mark(openKey(island)), calme() || !this.engine ? 0 : 1500);
-  }
-
-  /** Après une île présentée : on y va, ou on reste sur la carte. */
-  endReveal(go: boolean): void {
-    const { story } = this.state;
-    if (story < 0) return;
-    clearTimeout(this.timers.mist);
-    this.mark(openKey(story));
-    this.set({ story: -1 });
-    if (go) this.goTo(story);
-  }
-
-  /** Une chose à la fois : une île qui s'ouvre, puis les fêtes en attente. */
-  private flow(): void {
-    const s = this.state;
-    if (app.state.phase !== "ready" || nav.state.arriving || s.traveling || nav.state.dialog || s.board || s.film || s.book || s.story >= 0) return;
-    const idle = !s.spot && !this.simulate().trying && s.trying < 0 && s.toast < 0 && !s.party;
-    const next = nextIsland(app.state.view.context);
-    if (next !== null && idle) {
-      const wait = this.calmUntil - Date.now();
-      if (wait <= 0) return this.reveal(next);
-      this.timers.flow = later(this.timers.flow, () => this.flow(), wait + 50);
-    }
-    if (s.toast < 0) this.nextToast();
-    if (!s.party) this.nextParty();
-  }
-
-  /* ── Île Analyse ── */
-  simulate(): Simulation {
-    const { pillars } = app.state.view.context;
-    const { plan } = app.state.view;
-    const { trials, time, storm } = this.state;
-    const grown = pillars.map((v, i) => v + (trials[i] ? plan.missing[i]! : 0)) as PerPillar;
-    const base = sum(grown);
-    const years = YEARS[time]!;
-    const total = years ? project(base, app.state.facts.profile.monthlySaving, years) : base;
-    const before = grown.map((v) => (base > 0 ? (v / base) * total : 0)) as PerPillar;
-    const after = before.map((v, i) => (storm ? v * (1 - STORM_DROP[i]!) : v)) as PerPillar;
-    const left = sum(after);
-    return { trying: storm || years > 0 || trials.some(Boolean), before, after, total, left, share: weights(after), years, balanced: plan.chosen && isBalanced(after, app.state.facts.profile.targets) };
-  }
-
-  /** Fin des essais : l'île reprend ses vrais chiffres. */
-  backToReal(): void {
-    if (!this.simulate().trying) return;
-    this.set({ ...REAL, spot: this.state.spot === "nuage" ? "" : this.state.spot });
-  }
-
-  choosePillar(i: number): void {
-    this.set({ pillar: i });
-    this.engine?.choisir(i);
-  }
-
-  tryQuest(i: number): void {
-    const trials = [...this.state.trials] as UiState["trials"];
-    trials[i] = !trials[i];
-    this.set({ trials, time: 0, storm: false });
-    this.engine?.approcher(null);
-    this.choosePillar(i);
-    if (trials[i] && this.simulate().balanced) {
-      if (!calme()) this.engine?.gerbe();
-      this.celebrateWith("Voilà l'île droite", "Reste à verser pour de vrai", 3200);
-    }
-  }
-
-  toggleStorm(): void {
-    if (!(app.state.view.context.value > 0)) return nav.say("Rien à secouer : ton île est encore vide");
-    const storm = !this.state.storm;
-    this.set({ storm, spot: storm ? "nuage" : "", time: 0 });
-    this.engine?.approcher(null);
-    if (!storm) return;
-    this.mark("orage");
-    if (++this.storms >= 10) this.mark("eclair");
-  }
-
-  travel(time: number): void {
-    if (YEARS[time] === 20) this.mark("fusee");
-    this.set({ time, storm: false });
-  }
-
-  /* ── Théâtre ── */
-  /** Un socle par emplacement de Pio : l'objet qu'il y porte, ou -1. */
-  shelf(trying = this.state.trying): number[] {
-    const { worn, unlocked } = app.state.facts.progress;
-    return Array.from({ length: CORPS }, (_, place) => (trying >= 0 && OBJETS[trying]!.lieu === place ? trying : (PAR_LIEU[place]!.find((o) => worn.includes(o.id) && o.id in unlocked)?.n ?? -1)));
-  }
-
-  show(n: number): void {
-    const place = OBJETS[n]!.lieu;
-    const places = [...this.state.places] as UiState["places"];
-    places[place < CORPS ? 0 : 1] = place;
-    this.set({ place, places, thing: n });
-    if (this.engine && place < CORPS) this.engine.choixI[THEATRE] = place;
-  }
-
-  toTheatre(n: number, e?: { detail: number }): void {
-    this.show(n);
-    const place = OBJETS[n]!.lieu;
-    this.goTo(THEATRE, e, place < CORPS ? String(place) : "pio");
-  }
-
-  openPlace(place: number): void {
-    if (place === this.state.place) return;
-    const list = PAR_LIEU[place]!;
-    const { worn, unlocked } = app.state.facts.progress;
-    this.show((list.find((o) => worn.includes(o.id)) ?? list.find((o) => o.id in unlocked) ?? list[0]!).n);
-    this.set({ trying: -1 });
-  }
-
-  /** Un objet choisi dans une liste : on le regarde, rien ne change sur Pio. */
-  pick(n: number): void {
-    this.show(n);
-    if (this.state.trying !== n) this.set({ trying: -1 });
-  }
-
-  /** Met un objet gagné, ou le retire. */
-  wear(n: number): void {
-    const { id, lieu } = OBJETS[n]!;
-    if (!(id in app.state.facts.progress.unlocked)) return;
-    app.commit((f) => {
-      const { worn } = f.progress;
-      const on = !worn.includes(id);
-      /* Un seul objet par emplacement de Pio */
-      const others = worn.filter((w) => w !== id && !(on && lieu < CORPS && OBJETS[PAR_ID[w]!]!.lieu === lieu));
-      return { ...f, progress: { ...f.progress, worn: on ? [...others, id] : others } };
-    });
-    this.pick(n);
-  }
-
-  /** Montrer un objet pas encore gagné : Pio le porte un moment, ou on va voir le décor sur son île. */
-  preview(n: number, e?: { detail: number }): void {
-    const on = this.state.trying !== n;
-    const { ile } = OBJETS[n]!;
-    this.set({ trying: on ? n : -1 });
-    if (!on) return;
-    nav.say("Aperçu : pas encore gagné");
-    if (ile !== THEATRE) this.goTo(ile, e);
-  }
-
-  /* ── Volcan ── */
   /** Un nid : 0 vide, 1 un œuf attend, 2 éclos. */
   nests(): number[] {
     const { hatched, unlocked } = app.state.facts.progress;
     return FAMILLES.map((_, i) => (hatched.includes(i) ? 2 : PAR_FAMILLE[i]!.every((q) => q.id in unlocked) ? 1 : 0));
   }
 
-  openFamily(family: number): void {
-    const { unlocked } = app.state.facts.progress;
-    const list = PAR_FAMILLE[family]!;
-    this.set({ family, medal: (list.find((q) => !(q.id in unlocked)) ?? list.at(-1)!).n });
+  private tell(subject: string, value: unknown, run: (engine: Ile) => void): void {
+    const message = JSON.stringify(value);
+    if (!this.engine || this.sent[subject] === message) return;
+    this.sent[subject] = message;
+    run(this.engine);
   }
 
+  private push(): void {
+    const s = this.state;
+    const busy = s.film || s.planting || !!s.veil || !!s.party || !!s.draft;
+    const island = s.map ? MAP : s.island;
+    if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
+    if (s.flat) this.lay();
+    if (app.state.phase !== "ready") return;
+    this.later("flow", () => this.flow(), 350);
+    const { facts, view } = app.state;
+    const { progress } = facts;
+    const { guest } = s;
+    const world = this.world();
+    const weather = { orage: s.storm, annees: s.storm ? 0 : YEARS[s.time]!, futur: s.storm ? 0 : s.time * 0.15 };
+    this.tell("world", world, (e) => e.changerMonde(world.id, world.niveau));
+    this.tell("look", this.look, (e) => e.pio.refaire(this.look));
+    this.tell("awake", isAwake(progress), (e) => e.reveiller(isAwake(progress)));
+    this.tell("weather", weather, (e) => e.regler(weather));
+    const shown = s.raised ? progress.flags : settled(progress);
+    const climb = guest ? { n: guest.progress.look.flags ?? 0, part: 0, cache: guest.progress.look.flags === null } : { n: shown, part: shown < progress.flags ? 1 : toNext(view.context.wealth, shown) };
+    this.tell("climb", climb, (e) => e.montrer(climb));
+    const { owned, worn } = this.things();
+    const shelf = s.island === THEATRE && !guest && !s.draft ? this.shelf() : Array<number>(CORPS).fill(-1);
+    this.tell("things", [owned, worn, shelf, s.tries], (e) => e.habiller(worn, owned, shelf, s.tries));
+    const nests = this.nests();
+    this.tell("nests", nests, (e) => e.eclore(nests));
+    const board = guest ? { semaine: [], mois: [] } : { semaine: view.quests.week.map((q) => q.done), mois: view.quests.month.map((q) => q.done) };
+    this.tell("quests", board, (e) => e.afficherQuetes(board));
+    /* Son visage dans la barre : celui du moment, mais jamais avec un objet à l'essai */
+    const mine = JSON.stringify([progress.avatar, progress.worn]);
+    if (!this.engine || nav.state.arriving || guest || s.draft || s.tries.length || !progress.avatar || this.drawn.me === mine) return;
+    this.later("face", () => {
+      if (this.state.guest || this.state.draft || this.state.tries.length || !this.engine) return;
+      this.drawn.me = mine;
+      this.set({ faces: { ...this.state.faces, me: this.engine.portrait(128) } });
+    }, 600);
+  }
+
+  /** Dessine les visages des amis, un par un. Il leur prête sa tête le temps d'une image que personne ne voit. */
+  drawFaces(friends: Friend[]): void {
+    const next = friends.find((f) => this.drawn[f.id] !== JSON.stringify(f.progress.look));
+    if (!next || !this.engine) return;
+    this.later("faces", () => {
+      const e = this.engine;
+      const { look } = next.progress;
+      if (!e || this.state.guest) return;
+      this.drawn[next.id] = JSON.stringify(look);
+      const mine = this.things();
+      e.pio.refaire(avatar(look.avatar));
+      e.habiller(mine.worn.map((on, n) => on && OBJETS[n]!.lieu >= CORPS), mine.owned, Array<number>(CORPS).fill(-1), look.worn.map((id) => PAR_ID[id]!).filter((n) => OBJETS[n]!.lieu < CORPS));
+      const face = e.portrait(128);
+      delete this.sent.look;
+      delete this.sent.things;
+      this.set({ faces: { ...this.state.faces, [next.id]: face } });
+      this.drawFaces(friends);
+    }, 90);
+  }
+
+  /** Sans 3D : les étiquettes en grille, sous le ciel. */
+  private lay(): void {
+    const { map } = this.state;
+    const wide = window.innerWidth > 1080;
+    const place = (list: ArrayLike<HTMLElement>, shown: boolean): void => {
+      for (let i = 0; i < list.length; i++) Object.assign(list[i]!.style, { transform: `translate(${wide ? 430 + (i % 2) * 260 : 18 + (i % 2) * 175}px, ${(wide ? 130 : 260) + (i >> 1) * (wide ? 84 : 58)}px)`, visibility: shown ? "visible" : "hidden", opacity: "1" });
+    };
+    queueMicrotask(() => {
+      place(this.buttons(this.pennants), map);
+      place(this.buttons(this.markers), !map);
+    });
+  }
+
+  /* ── Voyages ── */
+  /** Rien ne se touche pendant un film, une fête ou un changement de décor. */
+  private get locked(): boolean {
+    const { film, planting, veil } = this.state;
+    return film || planting || !!veil || this.nobody;
+  }
+
+  showMap(): void {
+    if (this.state.map || this.locked || this.state.guest) return;
+    this.keepDraft();
+    clearTimeout(this.timers.route);
+    this.set({ ...PLAIN, map: true, traveling: false });
+    this.engine?.aller(MAP);
+  }
+
+  /** Va sur une île. `then` : ce qu'on y fait une fois arrivé. */
+  goTo(island: number, then?: () => void): void {
+    const s = this.state;
+    if (this.locked || s.guest) return;
+    this.keepDraft();
+    const near = !s.map && s.island === island;
+    const arrived = (): void => {
+      this.set({ traveling: false });
+      then?.();
+    };
+    this.set({ ...PLAIN, map: false, island, traveling: !near && !calme() && !!this.engine });
+    if (near) this.engine?.regarder(null);
+    else this.engine?.aller(island);
+    clearTimeout(this.timers.route);
+    if (!this.state.traveling) arrived();
+    else this.later("route", arrived, s.map && s.island === island ? 900 : 2900);
+  }
+
+  /* ── Toucher l'île ── */
+  touch(spot: string): void {
+    const s = this.state;
+    if (s.map || s.traveling || s.draft || this.locked) return;
+    const now = Date.now();
+    if (now - this.touchedAt < 350) return void (this.touchedAt = now);
+    this.touchedAt = now;
+    const n = Number(spot.replace(/^[ds]/, ""));
+    if (spot === "navette") return s.guest ? this.visit(null) : this.showMap();
+    if (spot === "pio") return this.open("me");
+    if (/^d\d+$/.test(spot)) return this.open("flag", n, spot);
+    if (s.guest) return;
+    if (s.island === HOME) {
+      if (spot === "journal") return this.openBook(spot);
+      if (spot === "maison") this.open("house", 0, spot);
+      if (spot === "quetes") this.open("quests", 0, spot);
+      if (spot === "camp") this.open("camp", 0, spot);
+    } else if (s.island === THEATRE) {
+      const thing = Number.isInteger(n) ? this.shelf()[n]! : -1;
+      if (s.panel?.id !== "wardrobe") this.open("wardrobe");
+      if (thing < 0) return;
+      this.set({ slot: n });
+      this.pick(thing);
+    } else if (s.island === SIMULATION) this.open(spot === "tempete" ? "storm" : spot === "tableau" ? "whatIf" : "time");
+    else if (spot.startsWith("s")) this.open("medal", n);
+    else if (n < FAMILLES.length) this.open("family", n, spot);
+    else this.touchVolcano(spot);
+  }
+
+  /** Ouvre une fiche. `spot` : l'objet dont la caméra s'approche. */
+  open(id: PanelId, n = 0, spot?: string): void {
+    this.set({ panel: { id, n }, draft: id === "face" ? { avatar: this.look, name: app.state.facts.progress.name } : null, tries: id === "wardrobe" ? this.state.tries : [] });
+    if (id === "face") this.engine?.regarder(0.24);
+    else if (id === "wardrobe") this.engine?.regarder(0.36);
+    else if (spot) this.engine?.approcher(spot);
+  }
+  /** La même fiche, ouverte depuis une autre île. */
+  openAtTheatre(id: "face" | "wardrobe"): void {
+    this.goTo(THEATRE, () => this.open(id));
+  }
+
+  close(): void {
+    this.set({ panel: null, tries: [], storm: false });
+    this.engine?.regarder(null);
+  }
+
+  /** Un toucher dans le vide ferme la fiche. Devant son personnage, le doigt glisse souvent : rien ne se ferme. */
+  private touchNothing(): void {
+    const { traveling, map, panel, draft } = this.state;
+    if (traveling || map || this.locked || draft || panel?.id === "wardrobe") return;
+    this.close();
+  }
+
+  private escape = (e: KeyboardEvent): void => {
+    const { film, panel, draft, book, groups } = this.state;
+    if (e.key !== "Escape" || nav.state.dialog || book || groups) return;
+    if (film) this.skipFilm();
+    else if (draft && !this.nobody) this.keep();
+    else if (panel && !draft) this.close();
+  };
+
+  /** La place prise par une fiche, à droite ou en bas : l'île se décale pour rester visible. */
+  footprint(right: number, bottom: number): void {
+    this.engine?.caler(right, bottom);
+  }
+
+  /** On a trouvé comment marcher : l'astuce ne sert plus. */
+  walked(): void {
+    this.mark("marche");
+  }
+
+  /* ── Journal ── */
+  openBook(spot?: string): void {
+    this.set({ panel: null, book: true });
+    if (spot) this.engine?.approcher(spot);
+    this.engine?.feuilleter();
+  }
+  closeBook(): void {
+    this.set({ book: false });
+    this.engine?.regarder(null);
+  }
+
+  /* ── Le personnage ── */
+  drawing(change: Partial<NonNullable<UiState["draft"]>>): void {
+    const { draft } = this.state;
+    if (draft) this.set({ draft: { ...draft, ...change } });
+  }
+
+  private keepDraft(): void {
+    const { draft } = this.state;
+    if (!draft) return;
+    app.commit((f) => ({ ...f, progress: { ...f.progress, avatar: draft.avatar, name: cleanName(draft.name).trim() || NAMELESS, ...(!f.progress.avatar && { cheered: f.progress.flags }) } }));
+  }
+
+  /** Le personnage est prêt. La première fois, il part découvrir son île. */
+  keep(): void {
+    const first = this.nobody;
+    this.keepDraft();
+    this.set({ draft: null });
+    if (first) this.goTo(HOME);
+    else this.close();
+  }
+
+  /** Un objet touché : il le met. Pas encore gagné, il l'essaie. */
+  pick(n: number): void {
+    const { id, lieu } = OBJETS[n]!;
+    const { tries } = this.state;
+    const { unlocked, worn } = app.state.facts.progress;
+    const others = tries.filter((x) => OBJETS[x]!.lieu !== lieu);
+    if (tries.includes(n)) return this.set({ tries: others });
+    if (!(id in unlocked)) return this.set({ tries: [...others, n] });
+    this.set({ tries: others });
+    /* Il le portait déjà, sous celui qu'il essayait */
+    if (others.length === tries.length || !worn.includes(id)) this.wear(n);
+  }
+
+  /** Met un objet gagné, ou le retire. Un seul par emplacement du corps ; les décors, eux, se posent tous. */
+  wear(n: number): void {
+    const { id, lieu } = OBJETS[n]!;
+    if (!(id in app.state.facts.progress.unlocked)) return;
+    app.commit((f) => {
+      const { worn } = f.progress;
+      const on = !worn.includes(id);
+      const others = worn.filter((w) => w !== id && !(on && lieu < CORPS && OBJETS[PAR_ID[w]!]!.lieu === lieu));
+      return { ...f, progress: { ...f.progress, worn: on ? [...others, id] : others } };
+    });
+  }
+
+  /** Garde ce qu'il porte sous un nom. Les décors des îles n'en font pas partie. */
+  keepOutfit(): void {
+    app.commit((f) => {
+      const { outfits, worn } = f.progress;
+      const taken = outfits.map((o) => Number(/\d+$/.exec(o.name)?.[0] ?? 0));
+      return { ...f, progress: { ...f.progress, outfits: [...outfits, { name: `Tenue ${Math.max(0, ...taken) + 1}`, ids: worn.filter((id) => OBJETS[PAR_ID[id]!]!.lieu < CORPS) }] } };
+    });
+  }
+  putOn(ids: string[]): void {
+    this.set({ tries: [] });
+    app.commit((f) => ({ ...f, progress: { ...f.progress, worn: [...f.progress.worn.filter((id) => OBJETS[PAR_ID[id]!]!.lieu >= CORPS), ...ids.filter((id) => id in f.progress.unlocked)] } }));
+  }
+  dropOutfit(name: string): void {
+    app.commit((f) => ({ ...f, progress: { ...f.progress, outfits: f.progress.outfits.filter((o) => o.name !== name) } }));
+  }
+
+  /* ── Les amis ── */
+  /** Chez un ami, ou de retour chez soi avec null. */
+  visit(guest: Friend | null): void {
+    if (this.locked) return;
+    this.set({ ...PLAIN });
+    const to = mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress)).id;
+    this.curtain(to, () => {
+      this.set({ guest });
+      this.engine?.regarder(null);
+    });
+  }
+
+  /* ── Simulation ── */
+  toggleStorm(): void {
+    const storm = !this.state.storm;
+    this.set({ storm, time: 0 });
+    if (!storm) return;
+    this.mark("orage");
+    if (++this.storms >= 10) this.mark("eclair");
+  }
+  travel(time: number): void {
+    if (YEARS[time]! >= 20) this.mark("fusee");
+    this.set({ time, storm: false });
+  }
+
+  /* ── Volcan ── */
+  private touchVolcano(spot: string): void {
+    if (isAwake(app.state.facts.progress)) {
+      this.engine?.eruption(1.25);
+      if (++this.eruptions >= 10) this.mark("volcan");
+    }
+    if (this.state.panel?.id !== "volcano") this.open("volcano", 0, spot);
+  }
   hatch(family: number): void {
     if (this.nests()[family] !== 1) return;
     app.commit((f) => ({ ...f, progress: { ...f.progress, hatched: [...f.progress.hatched, family] } }));
-    this.set({ family });
-    this.celebrateWith("L'œuf a éclos", `${FAMILLES[family]!.nom} : un bébé dinosaure de plus au volcan`, 3400);
+    this.celebrateWith("L'œuf a éclos", `${FAMILLES[family]!.nom} : un bébé dinosaure de plus sur l'île`, 3400);
+  }
+  /** Le film de l'éruption. La première fois, c'est son réveil. */
+  watch(): void {
+    this.set({ panel: null });
+    this.engine?.regarder(null);
+    if (this.engine?.filmer()) this.set({ film: true });
+    else this.wake();
+  }
+  skipFilm(): void {
+    this.engine?.couperFilm();
+  }
+  private endFilm(): void {
+    this.set({ film: false });
+    this.wake();
+  }
+  private wake(): void {
+    if ("boussole" in app.state.facts.progress.marks) return;
+    this.mark("boussole");
+    this.celebrateWith("Le volcan se réveille", `Ton objet : ${OBJETS[PAR_ID.boussole!]!.nom}`, 4600);
   }
 
-  openMedal(n: number, family: number): void {
-    this.set({ medal: n, family });
-    this.engine?.viser2(family);
+  /* ── Les drapeaux ── */
+  /** Change de monde derrière un voile : le nouveau décor a le temps d'être prêt. */
+  private curtain(to: WorldId, change: () => void, after?: () => void): void {
+    this.set({ veil: to });
+    const frames = (n: number, then: () => void): void => void (this.frame = requestAnimationFrame(() => (n ? frames(n - 1, then) : then())));
+    this.later("veil", () => {
+      change();
+      frames(5, () => this.later("veil", () => {
+        this.set({ veil: null });
+        after?.();
+      }, 350));
+    }, 480);
   }
 
-  /* ── Réglages ── */
-  setImage(image: 0 | 1 | 2): void {
-    saveImage(image);
-    this.engine?.imager(image);
-  }
-
-  openBook(): void {
-    this.set({ book: true });
-    this.engine?.feuilleter();
+  /** Le drapeau suivant : la caméra s'approche, il se plante, puis le monde avance. Plusieurs d'un coup font une seule fête. */
+  private plant(): void {
+    const { flags } = app.state.facts.progress;
+    const [from, to] = [this.world(), mondeDe(flags)];
+    const quick = calme() || !this.engine;
+    this.set({ planting: true });
+    this.engine?.approcher(`d${flags - 1}`, 0.42);
+    const settle = (): void => {
+      app.commit((f) => ({ ...f, progress: { ...f.progress, cheered: f.progress.flags } }));
+      this.set({ raised: false });
+    };
+    const tell = (): void => {
+      this.set({ planting: false });
+      this.open("world");
+    };
+    this.later("scene", () => {
+      this.set({ raised: true });
+      this.engine?.celebrer(flags - 1);
+      this.later("scene", () => {
+        this.engine?.regarder(null);
+        if (from.id !== to.id) return this.curtain(to.id, settle, tell);
+        settle();
+        this.later("scene", tell, quick ? 0 : 500);
+      }, quick ? 0 : 2500);
+    }, quick ? 0 : 900);
   }
 
   /* ── Fêtes ── */
-  /** Un secret découvert, retenu une fois pour toutes. */
+  /** Une chose à la fois : le réveil du volcan, un drapeau, puis les fêtes en attente. */
+  private flow(): void {
+    const s = this.state;
+    if (app.state.phase !== "ready" || nav.state.arriving || nav.state.dialog || s.traveling || s.book || s.groups || s.guest || s.draft || this.locked) return;
+    const { progress } = app.state.facts;
+    const idle = !s.map && !s.panel && !s.storm && !s.time && s.toast < 0 && !s.party;
+    if (idle && s.island === VOLCAN && isAwake(progress) && !("boussole" in progress.marks)) return this.watch();
+    if (idle && s.island === HOME && progress.flags > progress.cheered) return this.plant();
+    if (s.toast < 0) this.nextToast();
+    if (!s.party) this.nextParty();
+  }
+
+  /** Un geste ou un secret, retenu une fois pour toutes. */
   mark(id: string): void {
     if (id in app.state.facts.progress.marks) return;
     app.commit((f) => ({ ...f, progress: { ...f.progress, marks: { ...f.progress.marks, [id]: app.state.view.ledger.today } } }));
@@ -629,16 +602,19 @@ class Game extends Store<UiState> {
 
   private celebrate(ids: string[], quests: string[]): void {
     const { unlocked } = app.state.facts.progress;
-    for (const q of quests) this.celebrateWith("Quête finie", `${PILIERS[PILLARS.indexOf(q.split(":")[1] as (typeof PILLARS)[number])]!.nom} : 60 points de plus`, 3400);
+    for (const q of quests) {
+      const what = q.split(":")[1]!;
+      const pillar = PILLARS.indexOf(what as (typeof PILLARS)[number]);
+      this.celebrateWith("Quête finie", `${pillar >= 0 ? pillarName(pillar) : what === "pourquoi" ? "Une vente expliquée" : "Un placement moins lourd"} : 60 points de plus`, 3400);
+    }
     /* Un import peut en faire gagner vingt d'un coup : on en montre trois, et on compte le reste */
-    const { marks } = app.state.facts.progress;
     const fresh = ids.filter((id) => id !== "boussole").map((id) => PAR_ID[id]!);
     const shown = fresh.length > 4 ? fresh.slice(0, 3) : fresh;
     this.toasts.push(...shown);
-    if (fresh.length > shown.length) this.celebrateWith(`${plural(fresh.length, "succès", "succès")} d'un coup`, this.foundVolcano ? "Tous t'attendent au volcan" : isOpen(marks, THEATRE) ? "Leurs objets t'attendent au théâtre" : "Pio garde leurs objets au chaud", 4200);
+    if (fresh.length > shown.length) this.celebrateWith(`${plural(fresh.length, "succès", "succès")} d'un coup`, "Leurs objets t'attendent au théâtre", 4200);
     FAMILLES.forEach((f, i) => {
       const list = PAR_FAMILLE[i]!;
-      if (list.every((q) => q.id in unlocked) && list.some((q) => ids.includes(q.id))) this.celebrateWith("Catégorie complète", f.nom + (this.foundVolcano ? " : un œuf t'attend au volcan" : " : Pio a trouvé un œuf, il ne sait pas encore où le poser"), 3800);
+      if (list.every((q) => q.id in unlocked) && list.some((q) => ids.includes(q.id))) this.celebrateWith("Catégorie complète", `${f.nom} : un œuf t'attend sur l'île des succès`, 3800);
     });
   }
 
@@ -647,18 +623,18 @@ class Game extends Store<UiState> {
     if (toast === this.state.toast) return;
     this.set({ toast });
     /* À la fin, `flow` montre le suivant si rien d'autre n'occupe l'écran */
-    if (toast >= 0) this.timers.toast = later(this.timers.toast, () => this.set({ toast: -1 }), 3400);
+    if (toast >= 0) this.later("toast", () => this.set({ toast: -1 }), 3400);
   }
 
   private celebrateWith(title: string, text: string, ms: number): void {
     this.parties.push([title, text, ms]);
-    this.timers.flow = later(this.timers.flow, () => this.flow(), 60);
+    this.later("flow", () => this.flow(), 60);
   }
   private nextParty(): void {
     const next = this.parties.shift();
     if (!next) return;
     this.set({ party: { title: next[0], text: next[1] } });
-    this.timers.party = later(this.timers.party, () => this.set({ party: null }), next[2]);
+    this.later("party", () => this.set({ party: null }), next[2]);
   }
 }
 

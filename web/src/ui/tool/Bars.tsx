@@ -25,7 +25,7 @@ function partUnder(line: number): string {
 
 /** La barre du haut : où l'on est, la période une fois ses boutons passés dessous, et les écrans. */
 export function TopBar() {
-  const { view, visit, tab, filter, period, island, arriving, busy } = useNav();
+  const { view, visit, tab, filter, period, island, busy } = useNav();
   const empty = !useApp().facts.movements.length;
   const bar = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -83,13 +83,13 @@ export function TopBar() {
         </nav>
         <button type="button" className="o-bt o-or o-large" aria-current={current("add")} onClick={() => nav.go("add")}><Icon d={ICONS.plus} size={17} width={2.8} />Ajouter</button>
         {!there && <button type="button" className="o-iles" aria-label="Mes îles" title="Mes îles" onClick={() => nav.go("islands")}><img src={ile} alt="" width={46} height={46} /></button>}
-        {there && island !== MAP && !arriving && <button type="button" className="o-bt o-pale o-nw" disabled={busy} onClick={(e) => nav.showMap?.(e)}><Icon d={ICONS.island} size={20} />Toutes les îles</button>}
+        {there && <button type="button" className="o-bt o-pale o-nw o-etroit" onClick={() => nav.go("analyse")}><Icon d={ICONS.chart} size={20} />Analyse</button>}
       </div>
     </header>
   );
 }
 
-/** Sur un téléphone : les trois gestes de tous les jours, sous le pouce. */
+/** Sur un téléphone : les trois gestes de tous les jours, sous le pouce. Les îles ont leur propre barre. */
 export function BottomBar() {
   const { view } = useNav();
   const current = (v: View) => (view === v ? "page" : undefined);

@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { PUBLIC_IDS } from "./achievements";
+import { isPrivateAchievement, PRIVATE_IDS, PUBLIC_IDS } from "./achievements";
 
 /** Ce que l'appli et le serveur se disent. Aucun montant ne figure ici. */
 export type IsoDate = string;
@@ -17,11 +17,30 @@ export const passwordSchema = z.object({ key: keySchema, newKey: keySchema });
 export const deleteAccountSchema = z.object({ key: keySchema });
 export const adminResetSchema = z.object({ userId: z.uuid() });
 
-/** L'avancée envoyée au serveur : niveau, points et succès qui ne révèlent aucun montant. */
+/** Le nom du personnage : des lettres, des chiffres, et de quoi les séparer. */
+export const NAME_LENGTH = 14;
+export const NAME = /^[\p{L}\p{N}][\p{L}\p{N} '’.-]*$/u;
+/**
+ * Le personnage que voient les amis, et ce qu'il porte ou a posé sur ses îles. `flags` : le rang du dernier drapeau, jamais sa valeur.
+ * null quand la personne ne le montre pas : rien de ce qui trahit un montant ne part alors, pas même un objet porté.
+ */
+export const lookSchema = z
+  .object({
+    name: z.string().check(z.trim(), z.maxLength(NAME_LENGTH), z.regex(NAME)),
+    avatar: z.record(z.string().check(z.regex(/^[a-z]{2,12}$/)), z.int().check(z.minimum(0), z.maximum(60))).check(z.refine((a) => Object.keys(a).length <= 20)),
+    worn: z.array(z.enum([...PUBLIC_IDS, ...PRIVATE_IDS])).check(z.maxLength(PUBLIC_IDS.length + PRIVATE_IDS.length)),
+    flags: z.nullable(z.int().check(z.minimum(0), z.maximum(15))),
+    trophies: z.array(z.enum(PRIVATE_IDS)).check(z.maxLength(PRIVATE_IDS.length)),
+  })
+  .check(z.refine((l) => l.flags !== null || (!l.trophies.length && !l.worn.some(isPrivateAchievement))));
+export type PublicLook = z.infer<typeof lookSchema>;
+
+/** L'avancée envoyée au serveur : niveau, points, succès qui ne révèlent aucun montant, et le personnage une fois dessiné. */
 export const progressSchema = z.object({
   level: z.int().check(z.minimum(1), z.maximum(1000)),
   points: z.int().check(z.minimum(0), z.maximum(1_000_000)),
   achievements: z.array(z.enum(PUBLIC_IDS)).check(z.maxLength(PUBLIC_IDS.length)),
+  look: z.optional(lookSchema),
 });
 export type PublicProgress = z.infer<typeof progressSchema>;
 

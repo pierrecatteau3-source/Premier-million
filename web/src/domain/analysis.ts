@@ -1,8 +1,4 @@
-import type { PerPillar, Profile } from "./types";
-
-/** Hypothèses de l'ancienne appli, reprises telles quelles. Ce ne sont pas des prévisions. */
-export const YEARLY_RETURN = 0.08;
-export const YEARLY_SAVING_GROWTH = 0.05;
+import type { PerPillar } from "./types";
 
 /** Agitation des prix, part facile à revendre, et chute dans le scénario de tempête. Ordre : actions, crypto, immobilier, autre */
 const VOLATILITY: PerPillar = [15, 65, 8, 5];
@@ -30,33 +26,6 @@ export function risk(share: PerPillar): Risk {
   const illiquidity = Math.min(sum(share.map((w, i) => w * ILLIQUIDITY[i]!)) * 2, 2) * 10;
   return { score: Math.round(volatility + concentration + illiquidity), volatility, concentration, illiquidity };
 }
-
-export function project(value: number, monthlySaving: number, years: number): number {
-  let v = value;
-  let saving = monthlySaving;
-  for (let y = 0; y < years; y++) {
-    for (let m = 0; m < 12; m++) v = v * (1 + YEARLY_RETURN / 12) + saving;
-    saving *= 1 + YEARLY_SAVING_GROWTH;
-  }
-  return v;
-}
-
-/** Nombre de mois avant d'atteindre un montant, ou null si on n'y arrive pas en 75 ans. */
-export function monthsUntil(target: number, value: number, monthlySaving: number): number | null {
-  let v = value;
-  let saving = monthlySaving;
-  let m = 0;
-  while (v < target) {
-    if (m >= 900) return null;
-    v = v * (1 + YEARLY_RETURN / 12) + saving;
-    m++;
-    if (m % 12 === 0) saving *= 1 + YEARLY_SAVING_GROWTH;
-  }
-  return m;
-}
-
-/** Le même calcul pour tout ce que tu possèdes. L'argent de côté compte, mais on ne lui suppose aucun rendement. */
-export const monthsTo = (target: number, wealth: number, { emergencyFund, monthlySaving }: Pick<Profile, "emergencyFund" | "monthlySaving">): number | null => monthsUntil(target - emergencyFund, wealth - emergencyFund, monthlySaving);
 
 export interface Path {
   /** null : pas en 50 ans */
@@ -126,23 +95,4 @@ export function balance(values: PerPillar, targets: PerPillar, monthlySaving: nu
     monthly: shareOut(monthlySaving, ratio),
     balanced: isBalanced(values, targets),
   };
-}
-
-/** Les étapes avant l'objectif, sur la montagne et sur la route. */
-const STEPS = [1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 750_000, 1_000_000, 1_500_000];
-
-export interface Climb {
-  steps: number[];
-  previous: number | null;
-  next: number | null;
-  /** Avancée entre les deux, de 0 à 1 */
-  part: number;
-}
-
-export function climb(value: number, goal: number): Climb {
-  const steps = [...STEPS.filter((s) => s < goal), goal];
-  const previous = steps.filter((s) => value >= s).at(-1) ?? null;
-  const next = steps.find((s) => value < s) ?? null;
-  const from = previous ?? 0;
-  return { steps, previous, next, part: next === null ? 1 : (value - from) / (next - from) };
 }

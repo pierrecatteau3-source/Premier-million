@@ -89,7 +89,6 @@ export function Analyse() {
           {!name && <GoalCard />}
         </div>
       )}
-      <p className="o-doux" style={{ fontSize: 13.5, marginTop: 20 }}>Des calculs, pas des conseils d'investissement.</p>
     </main>
   );
 }

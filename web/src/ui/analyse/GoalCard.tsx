@@ -2,11 +2,12 @@ import { useMemo, useState } from "react";
 import { app, useApp } from "@/data/app";
 import { pathTo } from "@/domain/analysis";
 import { eur, num } from "@/domain/format";
+import { BASE_RATE } from "@/domain/future";
 import { nav } from "../nav";
 import { COLORS, labels, LINE, place, scale, shift, trace } from "../tool/scale";
 import { goalName } from "../words";
 
-const RATE = 6;
+const RATE = BASE_RATE * 100;
 const DASHED = { stroke: "#c9b694", strokeWidth: 1.5, strokeDasharray: "6 4" };
 
 /** Quand l'objectif est atteint. Les deux curseurs sont un essai : rien ne change dans tes infos sans le demander. */

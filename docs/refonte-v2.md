@@ -1,16 +1,16 @@
 # Premier Million v2 : feuille de route
 
-Mise à jour le 31/12/2026. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
+Mise à jour le 01/01/2027. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
 de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
 
 ## 1. Où on en est
 
 | Morceau | État |
 |---|---|
-| Design : 5 îles, volcan caché, 75 succès, 75 objets, journal | Maquette v10.2 faite et reprise dans le code |
+| Design : 4 îles, 5 mondes, 15 drapeaux, 75 succès, 75 objets, journal | Validé par Pierre le 01/01/2027 et codé (section 2 quater) |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. **En ligne depuis le 30/12/2026**, un push sur `refonte-v2` déploie |
-| Parcours de l'utilisateur | **Refait le 31/12/2026** : compte, placements, Analyse (section 2 ter). Les îles restent derrière un bouton (section 2 bis) |
-| Tests | 256 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
+| Parcours de l'utilisateur | **Refait le 31/12/2026** : compte, placements, Analyse (section 2 ter). Les îles sont derrière un bouton, **refaites le 01/01/2027** |
+| Tests | 276 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
 | Ancienne app | Diagnostic fait (annexes 8 et 9), code retiré de `refonte-v2` le 30/12/2026. Elle tourne encore sur Railway depuis `main` |
 
 Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import Bitpanda et celui de Trade Republic **avec un vrai fichier** (celui de XTB est vérifié ; la clé Bitpanda ne dépanne que jusqu'au 31/01/2027), et l'appli **sur un vrai iPhone**.
@@ -121,6 +121,50 @@ dépenses de côté sont rappelés si on connaît les dépenses.
 
 **Réglages** : trois onglets, Connexions, Mes infos, Données.
 
+## 2 quater. L'archipel (décidé sur maquette et codé le 01/01/2027)
+
+L'analyse et les réglages ont leurs boutons : les îles servent à la vue d'ensemble, au personnage et aux amis. Cette section
+l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
+
+**Décidé par Pierre**
+
+| Sujet | Décision |
+|---|---|
+| Îles | Quatre : Accueil (0), Simulation (2), Théâtre (3), Succès (5). Patrimoine et Réglages sont retirées, et plus aucune île n'est dans la brume |
+| Accueil | Trois chiffres : total, hausse en % depuis le début, gain du jour. Dessus : montagne, journal, quêtes, maison, feu de camp |
+| Drapeaux | Quinze, de 1 000 € à 1 000 000 €. Un drapeau planté le reste, même si le marché baisse |
+| Mondes | Cinq mondes de trois niveaux : Prairie, Mer, Oasis, Banquise, Lave. Le monde avance tout seul à chaque drapeau |
+| Décors | Seuls les objets gagnés se choisissent, depuis la maison. Les gros objets (montagne, maison, volcan, rideau) suivent le monde |
+| Quêtes | Utiles seulement, tirées du vrai portefeuille : deux au plus par semaine et par mois, aucune s'il n'y a rien d'utile |
+| Maison | Les douze derniers mois, gagnants et perdants, le meilleur et le pire. C'est là qu'on décore l'île |
+| Simulation | Un arbre qui pousse : voyage dans le temps, tempête, et « Et si… » (verser plus, un krach, moins de frais). Ni piliers ni conseils |
+| Succès | La grande île, un nid par catégorie. Le volcan dort jusqu'à 15 succès |
+| Personnage | On le nomme et on le dessine à la première visite des îles, à la façon des personnages de Wii. Modifiable au Théâtre |
+| Théâtre | Ouvert dès le début. Toucher un objet le met tout de suite, même pas encore gagné : dans ce cas, c'est à l'essai |
+| Déplacement | Clic droit pour marcher, clic gauche pour toucher. Au doigt, toucher suffit. Il contourne les objets |
+| Amis | On visite leur île depuis le feu de camp : monde, personnage, tenue, décors, trophées, drapeaux. Leur monde montre leur niveau |
+| Partage | Une case, cochée par défaut, montre les drapeaux et les trophées. Décochée, on garde le monde de départ, sans drapeau. Jamais un montant |
+| Bord des îles | Dans l'Oasis, la Banquise et la Lave, un fossé d'eau ou de lave entoure chaque île : on voit d'un coup d'œil où elle finit |
+| Avertissements | Aucun texte du genre « rien n'est garanti » ou « pas un conseil » |
+| IA | Pas pour l'instant |
+
+**Architecture**
+
+- Les numéros des îles ne changent pas : ils sont enregistrés dans `progress.marks`. Les îles 1 et 4 sont `retiree`.
+- `domain/flags.ts` : les quinze drapeaux, l'avancée vers le suivant, et le mois de chacun, recalculé depuis les mouvements.
+- `domain/quests.ts` : `monthPlan` répartit l'épargne du mois, `questsOf` en tire les quêtes. Une quête finie est notée dans `progress.quests`.
+- `progress` gagne `name`, `avatar`, `outfits`, `flags` (le plus haut rang planté), `cheered` (les drapeaux déjà fêtés) et `shares` (la case).
+- **Ce qui part au serveur en plus** : `look` = nom et apparence du personnage, objets portés et posés et, si la case est cochée, le rang
+  du dernier drapeau et les trophées privés. Jamais la valeur du drapeau ni l'avancée vers le suivant. Rangé dans `users.look` (migration
+  `0003`). Case décochée, le serveur n'a ni l'un ni l'autre et refuse un objet qui trahirait un montant.
+- Le rang d'un drapeau dit à peu près où on en est : c'est voulu, et c'est écrit à côté de la case.
+- `engine/visages.js` : les choix du personnage, sans 3D, lus aussi par l'appli. `engine/marche.js` : une grille par île et le plus
+  court chemin. `engine/places.js` : où se pose chaque décor. `engine/mondes-liste.js` : les mondes et leur ordre.
+  `engine/paysages.js` : le jour et la lumière de chaque monde, la Mer, et le passage de l'un à l'autre.
+- `engine/terres.js` : le socle des mondes posés au sol (relief, fossés, objets semés autour). `oasis.js`, `banquise.js` et `lave.js`
+  s'y décrivent chacun dans `TERRES`. Un nouveau monde de ce genre : un fichier, une ligne dans `mondes-liste.js`, un jour dans `paysages.js`.
+- `ui/islands/` : une fiche par objet touché. `ui/game.ts` tient l'état des îles et parle au moteur.
+
 ## 3. Comment ça marche (codé)
 
 | Partie | Où elle tourne | Ce qu'elle voit |
@@ -128,7 +172,7 @@ dépenses de côté sont rappelés si on connaît les dépenses.
 | L'application (îles, calculs, succès) | Sur l'appareil, installable depuis le navigateur | Tout |
 | Les données | Dans le stockage du navigateur (IndexedDB) | Jamais envoyées |
 | Serveur de prix | Petit service gratuit en ligne (Cloudflare) | Des symboles demandés (« CW8 »), ni montants ni quantités |
-| Comptes et groupes | Même service, petite base gratuite | Pseudo, empreinte du mot de passe, groupes, niveau, points, succès sans montant. **Aucun montant** |
+| Comptes et groupes | Même service, petite base gratuite | Pseudo, empreinte du mot de passe, groupes, niveau, points, succès, personnage et, si on l'accepte, le rang du dernier drapeau. **Aucun montant** |
 
 Coût visé : 0 € par mois. L'offre gratuite de Cloudflare autorise 100 000 requêtes par jour et 5 Go de base.
 Un nom de domaine serait en plus, et facultatif.
@@ -140,7 +184,8 @@ Conséquences :
 - Une courbe compare toujours la valeur à un repère : ce qu'il y avait au départ, plus les versements. L'écart est le gain
   de la période (`web/src/domain/evolution.ts`), et un versement n'est jamais pris pour un gain.
 - 19 succès révèlent un montant (11 caps, 5 paliers de gains, 2 d'épargne, et un secret qui demande au moins 1 000 €). Ils
-  restent sur l'appareil, ne donnent pas de points et ne partent jamais au serveur. Le pourcentage vers le million non plus.
+  ne donnent pas de points. Ils ne partent au serveur que si la case du feu de camp est cochée, sans montant. Le pourcentage vers le
+  million ne part jamais.
 
 ## 4. Décisions à prendre
 
@@ -150,11 +195,11 @@ Conséquences :
 | **B** | Quelles plateformes et quels placements faut-il gérer (PEA, assurance-vie, SCPI, crypto…) ? | **Décidé** : surtout PEA, crypto et immobilier. Le reste selon les besoins | Rien |
 | **C** | Sur quoi se classe-t-on ? | Des points de régularité et de succès. Jamais le patrimoine ni la performance, qui poussent à prendre des risques | Lot 6 |
 | **D** | Qui peut entrer dans un groupe ? | **Décidé** : code d'invitation, plusieurs groupes par personne, sans annuaire public | Rien |
-| **E** | Tes amis ont-ils tous le même Pio ? | Même corps, avec cheveux et teint au choix | Lot 6 |
+| **E** | Tes amis ont-ils tous le même Pio ? | **Décidé** : chacun dessine et nomme le sien | Rien |
 | **F** | Appli réservée à tes amis, ou ouverte à tous ? | **Décidé** : les amis. L'ouvrir demanderait des mentions légales et une source de prix sous contrat | Rien |
 | **G** | Verrouiller l'ouverture par un code ? | Plus tard. Le téléphone est déjà verrouillé | Rien |
 | **H** | Créer un compte Cloudflare gratuit (à faire par Pierre) | Oui, c'est ce qui manque pour mettre en ligne | Mise en ligne |
-| **I** | Que voient le serveur et les amis de l'avancée ? | **Décidé** : niveau, points et succès sans montant. Jamais le pourcentage vers le million | Rien |
+| **I** | Que voient le serveur et les amis de l'avancée ? | **Décidé** : niveau, points, succès, personnage et, sauf refus, le rang du dernier drapeau. Jamais un montant ni le pourcentage vers le million | Rien |
 | **J** | Compte par pseudo ou par e-mail ? | **Décidé** : pseudo et mot de passe. En cas d'oubli, Pierre donne un code | Rien |
 
 Déjà proposé et jamais contredit : Pio répond à des questions toutes faites, sans IA au début. Un rappel mensuel
@@ -246,8 +291,8 @@ classement (lot 6, à sa demande) et le lot 7. La marche à suivre pour la mise 
 
 ### Repères pour reprendre
 
-- Maquette : https://claude.ai/artifact/CLtFDLCmLYfdAY6VG5Lix6 (privée).
-- Ses sources : dossier `Premier-million-maquette`, à côté de ce repo. `node build.mjs 3170` réassemble `project/Main.dc.html`.
+- Maquette de l'archipel : https://claude.ai/artifact/XXJ42eYw7zDxvT1Yx3oizD (privée). Le code de l'appli fait foi.
+- Première maquette : https://claude.ai/artifact/CLtFDLCmLYfdAY6VG5Lix6 (privée). Ses sources : dossier `Premier-million-maquette`, à côté de ce repo. `node build.mjs 3170` réassemble `project/Main.dc.html`.
 - Dans `web/` : `src/domain` (calculs), `src/data` (coffre local, prix, avancée), `src/engine` (3D reprise de la maquette),
   `src/ui` (écrans), `server` (comptes, groupes, prix), `shared` (ce que les deux se disent).
 - Sources des limites citées : [Cloudflare Workers](https://developers.cloudflare.com/workers/platform/limits/),

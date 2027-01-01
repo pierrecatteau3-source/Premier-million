@@ -54,7 +54,7 @@ export function Shell() {
     <>
       {bars && <TopBar />}
       <Screen />
-      {bars && <BottomBar />}
+      {bars && view !== "islands" && <BottomBar />}
       <div className="app o-fenetres"><Dialogs /></div>
       <div role="status">{bubble && <p className="o o-mot">{bubble}</p>}</div>
     </>

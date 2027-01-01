@@ -6,7 +6,8 @@ import { readBackup, writeBackup, writeCsv } from "@/data/backup";
 import { addTrades, fetchTrades, type Trade } from "@/data/bitpanda";
 import { deriveKey } from "@/data/key";
 import { isPriced, merge, needs, refresh } from "@/data/prices";
-import { publicProgress, settle, welcomeBack } from "@/data/progress";
+import { bothOf, publicProgress, settle, welcomeBack } from "@/data/progress";
+import { AVATAR } from "@/engine/visages";
 import { emptyFacts, emptyMarket, emptyMeta, Vault } from "@/data/vault";
 import { emptyProgress, type Facts } from "@/domain/types";
 import { asset, buy, estimate, facts, income, ledger, manual, market, quote, sell, series } from "./helpers";
@@ -48,6 +49,15 @@ describe("sauvegarde", () => {
   it("se relit à l'identique", () => {
     const f = sample();
     expect(readBackup(writeBackup(f))!.facts).toEqual(f);
+  });
+  it("relit un fichier d'avant les personnages", () => {
+    const old = JSON.parse(writeBackup(sample()));
+    for (const k of ["name", "avatar", "outfits", "flags", "cheered", "aside", "shares"]) delete old.facts.progress[k];
+    expect(readBackup(JSON.stringify(old))!.facts.progress).toEqual(emptyProgress());
+  });
+  it("garde le personnage de l'appareil et sa case décochée", () => {
+    const here = { ...emptyProgress(), name: "Léo", avatar: { ...AVATAR }, flags: 3, shares: false };
+    expect(bothOf({ ...emptyProgress(), flags: 5 }, here)).toMatchObject({ name: "Léo", avatar: AVATAR, flags: 5, shares: false });
   });
   it("refuse un fichier étranger, abîmé ou incohérent", () => {
     const good = JSON.parse(writeBackup(sample()));
@@ -113,6 +123,28 @@ describe("ce qui est gagné", () => {
     expect(sent).toEqual(send(poor));
     expect(progressSchema.safeParse(sent).success).toBe(true);
     expect(Object.keys(sent)).toEqual(["level", "points", "achievements"]);
+  });
+  const drawn = (f: Facts, o: Partial<Facts["progress"]> = {}): Facts => ({ ...f, progress: { ...f.progress, name: "Léo", avatar: { ...AVATAR }, worn: ["borne", "pas", "maison"], ...o } });
+  const look = (f: Facts) => { const r = settle(f, emptyMarket(), emptyMeta(), today, true); return publicProgress(r.facts, r.view); };
+  it("montre aux amis le personnage, le rang du drapeau et les trophées, jamais le montant", () => {
+    const sent = look(drawn(rich));
+    expect(sent.look).toMatchObject({ name: "Léo", worn: ["borne", "maison", "pas"], flags: 11 });
+    expect(sent.look!.trophies).toContain("etoile");
+    expect(progressSchema.safeParse(sent).success).toBe(true);
+    expect(JSON.stringify(sent)).not.toMatch(/300000|300 000/);
+  });
+  it("case décochée, rien de ce qui trahit un montant ne part, pas même un objet porté", () => {
+    const sent = look(drawn(rich, { shares: false }));
+    expect(sent.look).toEqual({ name: "Léo", avatar: AVATAR, worn: ["maison", "pas"], flags: null, trophies: [] });
+    expect(JSON.stringify(sent)).toBe(JSON.stringify(look(drawn(facts({ assets: [h], movements: [buy(h, "2026-12-01", 3)] }), { shares: false }))));
+  });
+  it("sur un nouvel appareil, on retrouve aussi son personnage", () => {
+    const back = welcomeBack(facts(), emptyMeta(), look(drawn(rich)), today).facts;
+    expect(back.progress).toMatchObject({ name: "Léo", avatar: AVATAR, flags: 11, cheered: 11, shares: true });
+    expect(back.progress.unlocked).toHaveProperty("etoile");
+    expect(settle(back, emptyMarket(), emptyMeta(), today, true).facts.progress.flags).toBe(11);
+    const mine = drawn(facts(), { name: "Moi" });
+    expect(welcomeBack(mine, emptyMeta(), look(drawn(rich)), today).facts.progress.name).toBe("Moi");
   });
   it("ne réécrit rien quand rien n'a changé", () => {
     const one = settle(rich, emptyMarket(), emptyMeta(), today, true);

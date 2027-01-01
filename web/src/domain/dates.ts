@@ -44,6 +44,11 @@ export const monthsBefore = (iso: IsoDate, n: number): IsoDate => {
   return same > last ? last : same;
 };
 
+/** Le lundi de la même semaine. */
+export const mondayOf = (iso: IsoDate): IsoDate => addDays(iso, -((fromIso(iso).getDay() + 6) % 7));
+const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+export const weekday = (iso: IsoDate): string => DAYS[fromIso(iso).getDay()]!;
+
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 

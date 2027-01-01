@@ -6,11 +6,6 @@ export interface PillarLook {
   teinte: number;
   css: string;
 }
-export interface PillarIcon {
-  plein: string;
-  clair: string;
-  trait: string;
-}
 export interface Thing {
   /** Même rang que le succès qui le fait gagner */
   n: number;
@@ -26,11 +21,9 @@ export interface Thing {
 }
 
 export const PILIERS: PillarLook[];
-export const ICONES: PillarIcon[];
 export const ILES: { nom: string }[];
 export const ANALYSE: number;
 export const VOLCAN: number;
-export const AMARRES: [number, number][];
 export const OBJETS: Thing[];
 export const PAR_LIEU: Thing[][];
 export const LIEUX: { nom: string; ile?: number }[];

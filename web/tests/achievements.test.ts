@@ -85,7 +85,7 @@ const CASES: Record<string, [yes: () => Context, no: () => Context]> = {
   gomme: [() => context({ decisions: [note("A", "2026-01-01", 2)] }), () => context({ decisions: [note("A", "2026-01-01", 0)] })],
   ...Object.fromEntries(["boussole", "volcan", "spirale", "loupe", "eclair", "fusee", "ptero", "lune", "feux"].map((id) => [id, [() => marked(id), () => context()]] as const)),
   cintre: [() => context({}, market(), "2026-12-29", 8), () => context({}, market(), "2026-12-29", 7)],
-  pinceau: [() => context({}, market(), "2026-12-29", 0, 5), () => context({}, market(), "2026-12-29", 0, 4)],
+  pinceau: [() => context({}, market(), "2026-12-29", 0, 4), () => context({}, market(), "2026-12-29", 0, 3)],
   zeros: [() => worth(3000), () => worth(3001)],
 };
 
