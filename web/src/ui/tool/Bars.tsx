@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ile from "@/assets/ile.webp";
 import { useApp } from "@/data/app";
 import { ILES } from "@/engine/catalogue";
+import { useWaiting } from "../betList";
 import { MAP, nav, useNav, type View } from "../nav";
 import { PERIODS } from "../periods";
 import { Icon, ICONS } from "./Icon";
@@ -27,6 +28,7 @@ function partUnder(line: number): string {
 export function TopBar() {
   const { view, visit, tab, filter, period, island, busy } = useNav();
   const empty = !useApp().facts.movements.length;
+  const calls = useWaiting();
   const bar = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [{ part, stuck }, setRead] = useState({ part: "", stuck: false });
@@ -82,7 +84,7 @@ export function TopBar() {
           <button type="button" className="o-onglet" aria-current={current("settings")} onClick={() => nav.go("settings")}><Icon d={ICONS.settings} />Réglages</button>
         </nav>
         <button type="button" className="o-bt o-or o-large" aria-current={current("add")} onClick={() => nav.go("add")}><Icon d={ICONS.plus} size={17} width={2.8} />Ajouter</button>
-        {!there && <button type="button" className="o-iles" aria-label="Mes îles" title="Mes îles" onClick={() => nav.go("islands")}><img src={ile} alt="" width={46} height={46} /></button>}
+        {!there && <button type="button" className="o-iles" aria-label={calls ? `Mes îles, ${calls} à voir` : "Mes îles"} title="Mes îles" onClick={() => nav.go("islands")}><img src={ile} alt="" width={46} height={46} />{calls > 0 && <b className="num" aria-hidden="true">{calls}</b>}</button>}
         {there && <button type="button" className="o-bt o-pale o-nw o-etroit" onClick={() => nav.go("analyse")}><Icon d={ICONS.chart} size={20} />Analyse</button>}
       </div>
     </header>

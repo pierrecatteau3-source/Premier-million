@@ -1,3 +1,4 @@
+import type { Slate, Stake } from "@shared/bets";
 import type { AdminUser, ApiError, BrokerRequest, Group, Me, PriceHistory, PriceQuote, PriceRecent, PublicProgress, RateHistory, SearchResult } from "@shared/api";
 
 /** Une réponse du serveur qui n'est pas un succès. status 0 : pas de réseau. */
@@ -46,6 +47,21 @@ export const api = {
   renewCode: (id: string) => call<{ code: string }>("POST", `/groups/${id}/code`, {}),
   removeMember: (id: string, userId: string) => call<void>("DELETE", `/groups/${id}/members/${userId}`),
   deleteGroup: (id: string) => call<void>("DELETE", `/groups/${id}`),
+
+  bets: () => call<Slate>("GET", "/bets"),
+  bet: (bet: { to: string; text: string; stake: Stake; endsOn: string }) => call<{ id: string }>("POST", "/bets", bet),
+  answerBet: (id: string, yes: boolean) => call<void>("POST", `/bets/${id}/answer`, { yes }),
+  betResult: (id: string, won: boolean) => call<void>("POST", `/bets/${id}/result`, { won }),
+  voteBet: (id: string, winner: string) => call<void>("POST", `/bets/${id}/vote`, { for: winner }),
+  seeBet: (id: string) => call<void>("POST", `/bets/${id}/seen`, {}),
+  addDebt: (debt: { with: string; iOwe: boolean; text: string; stake: Stake }) => call<void>("POST", "/debts", debt),
+  acceptDebt: (id: string) => call<void>("POST", `/debts/${id}/accept`, {}),
+  settleDebt: (id: string) => call<void>("POST", `/debts/${id}/settle`, {}),
+
+  pushKey: () => call<{ key: string }>("GET", "/push/key"),
+  addDevice: (endpoint: string, p256dh: string, auth: string) => call<void>("POST", "/push/device", { endpoint, p256dh, auth }),
+  forgetDevice: (endpoint: string) => call<void>("POST", "/push/device/forget", { endpoint }),
+  saveReminder: (reminder: { day: number | null; paid: string | null }) => call<void>("PUT", "/push/reminder", reminder),
 
   search: (q: string) => call<SearchResult[]>("POST", "/prices/search", { q }),
   quotes: (instruments: string[]) => call<PriceQuote[]>("POST", "/prices/quotes", { instruments }),

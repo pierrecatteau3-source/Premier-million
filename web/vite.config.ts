@@ -37,7 +37,7 @@ export default defineConfig({
         ],
       },
       /* Tout le jeu fonctionne hors ligne ; les appels au serveur ne sont jamais gardés */
-      workbox: { globPatterns: ["**/*.{js,css,html,webp,png,woff2}"], globIgnores: ["**/*-ext-*.woff2", "**/*cyrillic*.woff2", "**/*vietnamese*.woff2"], navigateFallbackDenylist: [/^\/api\//], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: { importScripts: ["/push.js"], globPatterns: ["**/*.{js,css,html,webp,png,woff2}"], globIgnores: ["push.js", "**/*-ext-*.woff2", "**/*cyrillic*.woff2", "**/*vietnamese*.woff2"], navigateFallbackDenylist: [/^\/api\//], maximumFileSizeToCacheInBytes: 4_000_000 },
     }),
   ],
 });

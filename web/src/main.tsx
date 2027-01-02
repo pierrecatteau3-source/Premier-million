@@ -5,8 +5,9 @@ import "@/ui/styles.css";
 import "@/ui/tool/tool.css";
 import { app } from "@/data/app";
 import { App } from "@/ui/App";
-import { readInvitation } from "@/ui/device";
+import { readInvitation, readOpening } from "@/ui/device";
 
+readOpening();
 readInvitation();
 void app.start();
 createRoot(document.getElementById("app")!).render(<App />);

@@ -52,7 +52,7 @@ export function JoinGroupForm({ onClose }: Props) {
   return (
     <Dialog title="Rejoindre un groupe" onClose={leave}>
       <form noValidate style={{ padding: 0 }} onSubmit={(e) => { e.preventDefault(); join(); }}>
-        <Field label="Code d'invitation" value={code} onChange={setCode} maxLength={64} placeholder="ABCD-EFGH" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus help="Les membres verront ton pseudo, ton niveau, tes succès et ton personnage. Jamais tes montants." />
+        <Field label="Code d'invitation" value={code} onChange={setCode} maxLength={64} placeholder="ABCD-EFGH" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} autoFocus help="Les membres verront ton pseudo, ton niveau, tes succès et ton personnage. Jamais ton patrimoine." />
         {error && <p className="reponse" role="alert">{error}</p>}
         <button type="submit" className="or lien" disabled={busy}>{busy ? "Un instant…" : "Rejoindre"}</button>
       </form>

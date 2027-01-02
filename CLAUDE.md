@@ -13,9 +13,11 @@ L'ancienne appli Next.js a été retirée le 30/12/2026 ; elle reste lisible dan
 
 ## 1. Règles du produit
 
-1. **Aucun montant ne quitte l'appareil.** Ni en euros, ni en quantité, ni en pourcentage vers l'objectif. Le serveur
+1. **Aucun montant du patrimoine ne quitte l'appareil.** Ni en euros, ni en quantité, ni en pourcentage vers l'objectif. Le serveur
    reçoit seulement `{ level, points, achievements, look }`, défini dans `web/shared/api.ts`. `look` décrit le personnage et ses objets.
    Le rang du dernier drapeau et les trophées privés n'y figurent que si la personne accepte de les montrer à ses amis.
+   Seule exception, décidée le 02/01/2027 : les défis entre amis et ce qu'ils se doivent (`web/shared/bets.ts`), plus le jour habituel
+   du versement et le dernier mois où il est fait. Jamais combien.
 2. **Un succès qui révèle un montant** va dans `PRIVATE_IDS` (`web/shared/achievements.ts`), ne donne aucun point et suit la même case.
 3. **Seuls des faits sont enregistrés** (achats, ventes, valeurs saisies). Tout le reste se recalcule, dans `web/src/domain/`.
 4. **Un seul chemin d'écriture** : `app.commit()` (`web/src/data/app.ts`).

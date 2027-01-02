@@ -1,7 +1,11 @@
-import { Component, lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
+import type { Opening } from "@shared/bets";
+import { push } from "@/data/push";
 import { Add, Import } from "./add/Import";
 import { Analyse } from "./analyse/Analyse";
 import { Arrival } from "./Arrival";
+import { bets } from "./betList";
+import { onOpening, takeOpening } from "./device";
 import { Dialogs } from "./Dialogs";
 import { nav, useNav } from "./nav";
 import { Settings } from "./settings/Settings";
@@ -45,10 +49,27 @@ function Screen() {
   );
 }
 
+/** Une notification touchée mène à ce dont elle parle. */
+function follow(opening: Opening | null): void {
+  if (opening === "verser") {
+    nav.go("analyse");
+    nav.open({ type: "paid" });
+  } else if (opening) {
+    bets.called = true;
+    void bets.load(true);
+    if (nav.state.view !== "islands") nav.go("islands");
+  }
+}
+
 /** L'appli une fois connecté : les barres, un écran, et ce qui s'ouvre par-dessus. */
 export function Shell() {
   const { view, bubble } = useNav();
-  useLayoutEffect(() => nav.begin(), []);
+  useLayoutEffect(() => {
+    nav.begin();
+    follow(takeOpening());
+    return onOpening(follow);
+  }, []);
+  useEffect(() => void push.refresh(), []);
   const bars = view !== "start";
   return (
     <>

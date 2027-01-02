@@ -6,6 +6,7 @@ import { about, eur, percent, plural, signed } from "@/domain/format";
 import { afterStorm, grow, YEARS } from "@/domain/future";
 import { SUCCES, VOLCAN } from "@/engine/catalogue";
 import { game, HOME, nameOf, SIMULATION, THEATRE, useGame } from "../game";
+import { useWaiting } from "../betList";
 import { nav } from "../nav";
 import { baseOf } from "./base";
 import { winsToWake } from "./Medals";
@@ -15,6 +16,7 @@ import { worldName } from "../words";
 function HomeHead() {
   const { facts, view, loadingRecent } = useApp();
   const { ledger } = view;
+  const calls = useWaiting();
   useEffect(() => void app.updateRecent(recentNeeds(ledger)), [ledger]);
   const [day, all] = useMemo(() => [result(ledger, "day", Date.now()), result(ledger, "all", Date.now())], [ledger]);
   /* Sans prix d'achat, dire « +0 % depuis le début » serait faux */
@@ -28,7 +30,11 @@ function HomeHead() {
           {since !== null && <div><dd className={`jeu num${since < 0 ? " baisse" : ""}`}>{percent(since)}</dd><dt>depuis le début</dt></div>}
           {day && <div><dd className={`jeu num${Math.round(day.gain) < 0 ? " baisse" : ""}`}>{loadingRecent ? "…" : signed(day.gain)}</dd><dt>aujourd'hui</dt></div>}
         </dl>
-      ) : <><p className="verdict jeu">Ajoute ton premier placement, et ta montagne se couvre de drapeaux.</p><div className="boutons"><button type="button" className="or choix" onClick={() => nav.go("add")}>Ajouter mes placements</button></div></>}
+      ) : <p className="verdict jeu">Ajoute ton premier placement, et ta montagne se couvre de drapeaux.</p>}
+      <div className="boutons">
+        {!facts.movements.length && <button type="button" className="or choix" onClick={() => nav.go("add")}>Ajouter mes placements</button>}
+        <button type="button" className={`choix ${calls ? "or" : "sombre"}`} onClick={() => game.open("camp", 0, "camp")}>{calls > 1 ? `${calls} défis t'attendent` : calls ? "Un défi t'attend" : "Les défis"}</button>
+      </div>
     </>
   );
 }

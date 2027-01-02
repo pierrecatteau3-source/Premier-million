@@ -3,7 +3,7 @@ import Dexie, { type Table } from "dexie";
 import { todayIso } from "@/domain/dates";
 import { DEFAULT_TARGETS, emptyProgress, type Asset, type Decision, type Estimate, type Facts, type Market, type Movement, type Profile, type Progress, type Quote, type Rates, type Series } from "@/domain/types";
 
-export const defaultProfile = (today = todayIso()): Profile => ({ goal: 1_000_000, monthlySaving: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: today });
+export const defaultProfile = (today = todayIso()): Profile => ({ goal: 1_000_000, monthlySaving: 0, savingDay: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: today });
 export const emptyFacts = (): Facts => ({ assets: [], movements: [], estimates: [], decisions: [], profile: defaultProfile(), progress: emptyProgress() });
 export const emptyMarket = (): Market => ({ series: new Map(), quotes: new Map(), rates: new Map(), recent: new Map() });
 
@@ -20,8 +20,10 @@ export interface Meta {
   opensOn: "analyse" | "islands";
   /** L'épargne du mois devinée dans les fichiers a été confirmée ou corrigée */
   savingChecked: boolean;
+  /** Dernier rappel de versement donné au serveur */
+  reminder: string;
 }
-export const emptyMeta = (): Meta => ({ pointsFloor: 0, lastBackup: null, welcomed: false, sent: "", imported: {}, opensOn: "analyse", savingChecked: false });
+export const emptyMeta = (): Meta => ({ pointsFloor: 0, lastBackup: null, welcomed: false, sent: "", imported: {}, opensOn: "analyse", savingChecked: false, reminder: "" });
 
 type Setting = { key: "profile"; value: Profile } | { key: "progress"; value: Progress } | { key: "meta"; value: Meta };
 

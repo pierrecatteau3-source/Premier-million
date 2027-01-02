@@ -105,5 +105,7 @@ export const dayAndHour = (at: number): string => {
   const d = new Date(at);
   return `${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}, ${hour(d)}`;
 };
+/** « sam. 9 janv. » */
+export const dayName = (iso: string): string => fromIso(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 export const shortDate = (iso: string): string => fromIso(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 export const verb = (m: Movement, a: Asset): string => (m.type === "income" ? "Revenu" : a.pricing === "manual" ? (m.type === "buy" ? "Versement" : "Retrait") : m.type === "buy" ? "Achat" : "Vente");

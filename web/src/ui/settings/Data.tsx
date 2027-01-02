@@ -42,7 +42,7 @@ export function Data() {
       {error && <p className="o-perte" style={{ marginTop: 10 }} role="alert">{error}</p>}
       <div className="o-ligne" style={{ marginTop: 14, borderTop: "1px solid #2c2014", flexWrap: "wrap" }}><span>L'appli s'ouvre sur</span><Choices label="L'appli s'ouvre sur" options={OPENINGS} value={meta.opensOn} onChange={(opensOn) => app.setMeta({ opensOn })} /></div>
       <div className="o-ligne" style={{ flexWrap: "wrap" }}><span>Image des îles</span><Choices label="Image des îles" options={QUALITIES} value={facts.progress.image} onChange={saveImage} /></div>
-      <p className="o-doux o-petit" style={{ marginTop: 14, textWrap: "pretty" }}>Le serveur garde ton pseudo, ton niveau, tes points, tes succès, ton personnage et tes groupes. Le nombre de tes drapeaux aussi, si tu le montres à tes amis. Jamais un montant.</p>
+      <p className="o-doux o-petit" style={{ marginTop: 14, textWrap: "pretty" }}>Le serveur garde ton pseudo, ton niveau, tes points, tes succès, ton personnage et tes groupes. Tes défis, ce que vous vous devez entre amis, et le jour de ton versement aussi. Le nombre de tes drapeaux, si tu le montres à tes amis. Jamais ton patrimoine.</p>
     </section>
   );
 }

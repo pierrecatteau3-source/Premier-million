@@ -1,7 +1,7 @@
 # Premier Million, l'appli
 
-Suivre et analyser son patrimoine, avec des îles volantes pour le plaisir. Les montants restent sur l'appareil de chacun. Le serveur donne les cours et tient les
-comptes et les groupes, sans jamais voir un montant.
+Suivre et analyser son patrimoine, avec des îles volantes pour le plaisir. Le patrimoine reste sur l'appareil de chacun. Le serveur donne les cours et tient les
+comptes, les groupes et les défis entre amis, sans jamais voir un placement.
 
 ## Lancer sur ce PC
 
@@ -41,6 +41,9 @@ Chaque push sur `refonte-v2` met l'appli à jour toute seule. Réglé une fois, 
 
 `--force` écrase les réglages faits à la main dans le tableau de bord, sauf les secrets : la référence est `cloudflare.config.ts`.
 
+Les notifications n'ont rien à régler : leur clé se crée toute seule dans la base. Trois tâches planifiées (`cloudflare.config.ts`) font le ménage,
+rappellent le versement le matin et demandent le résultat des défis le soir.
+
 Le premier inscrit est l'administrateur. Les amis s'inscrivent avec le code d'un groupe.
 Pour déployer depuis ce PC : `npx cf auth login`, puis `npm run deploy`.
 
@@ -52,5 +55,5 @@ Pour déployer depuis ce PC : `npx cf auth login`, puis `npm run deploy`.
 | `src/data` | Le coffre local, les cours, la sauvegarde, l'avancée envoyée au serveur |
 | `src/engine` | Les îles en 3D |
 | `src/ui` | Les écrans : `analyse`, `add` (import et saisie), `settings`, `tool` (barres et style communs), `islands` (le jeu) |
-| `server` | Comptes, groupes et prix |
+| `server` | Comptes, groupes, prix, défis, ardoise et notifications |
 | `shared` | Ce que l'appli et le serveur se disent |

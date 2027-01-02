@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useGame, type Panel, type PanelId } from "../game";
 import { room } from "../room";
+import { BetCard, BetForm } from "./Bets";
 import { Camp } from "./Camp";
 import { ChapterCard } from "./Chapters";
 import { Editor } from "./Editor";
@@ -22,6 +23,8 @@ const CARDS: Record<PanelId, (panel: Panel) => ReactNode> = {
   house: () => <House />,
   quests: () => <QuestsCard />,
   camp: () => <Camp />,
+  bet: ({ bet, n }) => <BetCard id={bet!} back={n === 1} />,
+  newBet: ({ bet }) => <BetForm again={bet} />,
   time: () => <TimeCard />,
   whatIf: () => <WhatIf />,
   storm: () => <StormCard />,
@@ -34,5 +37,5 @@ const CARDS: Record<PanelId, (panel: Panel) => ReactNode> = {
 export function Panels() {
   const { panel } = useGame();
   if (!panel) return null;
-  return <aside className={`cote${panel.id === "face" ? " seule" : ""}`} key={`${panel.id}:${panel.n}`} ref={room} aria-label="Fiche">{CARDS[panel.id](panel)}</aside>;
+  return <aside className={`cote${panel.id === "face" ? " seule" : panel.id === "newBet" || panel.id === "bet" ? " haute" : ""}`} key={`${panel.id}:${panel.n}:${panel.bet ?? ""}`} ref={room} aria-label="Fiche">{CARDS[panel.id](panel)}</aside>;
 }

@@ -47,6 +47,8 @@ export class Ile {
   regarder(tightness: number | null): void;
   /** Son visage, en image carrée à fond transparent */
   portrait(size?: number): string;
+  /** Le personnage en pied, dans une pose de jeu de combat. `side` : -1 à gauche, tourné vers la droite ; 1 à droite */
+  lutteur(pose: "garde" | "garde2" | "gagne" | "perd", side: -1 | 1, width: number, height: number): string;
   changerMonde(world: WorldId, level: number): void;
   /** Le volcan dort jusqu'au quinzième succès */
   reveiller(awake: boolean, instantly?: boolean): void;

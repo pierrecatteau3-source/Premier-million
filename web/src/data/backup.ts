@@ -32,7 +32,7 @@ const factsSchema = z.object({
   movements: z.array(z.object({ id, assetId: id, type: z.enum(["buy", "sell", "income"]), date, quantity: amount, amount, fees: amount, externalId: z.optional(z.string()) })),
   estimates: z.array(z.object({ id, assetId: id, date, value: amount })),
   decisions: z.array(z.object({ id, date, text: z.string().check(z.maxLength(2000)), verdict: z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2)]) })),
-  profile: z.object({ goal: amount, monthlySaving: amount, birthYear: amount, emergencyFund: amount, monthlyExpenses: amount, targets: z.tuple([amount, amount, amount, amount]), targetsChosen: z.boolean(), createdAt: date }),
+  profile: z.object({ goal: amount, monthlySaving: amount, savingDay: z.optional(z.int().check(z.minimum(0), z.maximum(31))), birthYear: amount, emergencyFund: amount, monthlyExpenses: amount, targets: z.tuple([amount, amount, amount, amount]), targetsChosen: z.boolean(), createdAt: date }),
   progress: z.object({
     unlocked: dated, marks: dated, quests: dated, worn: z.array(z.string()), hatched: z.array(z.number()), image: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     /* Absents des sauvegardes d'avant les personnages */
@@ -57,7 +57,7 @@ export function readBackup(text: string): { facts: Facts; savedAt: string } | nu
   const { facts, savedAt } = parsed.data;
   const known = new Set(facts.assets.map((a) => a.id));
   if (known.size !== facts.assets.length || [...facts.movements, ...facts.estimates].some((x) => !known.has(x.assetId))) return null;
-  return { facts: { ...facts, progress: { ...emptyProgress(), ...facts.progress } } as Facts, savedAt };
+  return { facts: { ...facts, profile: { savingDay: 0, ...facts.profile }, progress: { ...emptyProgress(), ...facts.progress } } as Facts, savedAt };
 }
 
 /* ── Export pour Excel ── */

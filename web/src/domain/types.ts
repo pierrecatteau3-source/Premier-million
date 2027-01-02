@@ -86,6 +86,8 @@ export interface Rates {
 export interface Profile {
   goal: number;
   monthlySaving: number;
+  /** Le jour du mois où il verse d'habitude. 0 : pas de rappel */
+  savingDay: number;
   birthYear: number;
   /** Argent de côté, compté à part des îles */
   emergencyFund: number;

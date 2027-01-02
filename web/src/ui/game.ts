@@ -1,8 +1,10 @@
 import { NAME_LENGTH, type GroupMember, type PublicLook } from "@shared/api";
+import type { Bet, Player } from "@shared/bets";
 import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
 import { isAwake } from "@/domain/achievements";
+import { awaits, inOrder, plays, rivalOf, sceneOf, type Scene } from "@/domain/bets";
 import { CHAPTERS, stepOf } from "@/domain/chapters";
 import { toNext } from "@/domain/flags";
 import { plural } from "@/domain/format";
@@ -12,6 +14,8 @@ import { Ile } from "@/engine";
 import { ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, VOLCAN } from "@/engine/catalogue";
 import { mondeDe, type Palier } from "@/engine/mondes-liste";
 import { AVATAR, avatar, type Avatar } from "@/engine/visages";
+import { bets } from "./betList";
+import { groups } from "./groupList";
 import { MAP, nav } from "./nav";
 import { pillarName } from "./words";
 
@@ -19,11 +23,25 @@ export const HOME = 0, THEATRE = 3, SIMULATION = ANALYSE;
 /** Les îles, dans l'ordre de la barre. */
 export const ISLANDS = [HOME, THEATRE, SIMULATION, VOLCAN];
 
-export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "chapter" | "house" | "quests" | "camp" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
+export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "chapter" | "house" | "quests" | "camp" | "bet" | "newBet" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
 /** La fiche ouverte. `n` : le drapeau, le chapitre, la médaille ou la catégorie dont elle parle. */
 export interface Panel {
   id: PanelId;
   n: number;
+  /** Le défi ouvert, ou celui dont on prend la revanche */
+  bet?: string;
+}
+
+/** Celui qui se bat, et ses images : il garde la tête haute, ou pas. */
+export interface Fighter extends Player {
+  poses: { garde: string; garde2: string; end?: string };
+  face: string;
+}
+/** Le film d'un défi. À gauche, celui qui regarde. `fighters` null : ils prennent encore la pose. */
+export interface Duel {
+  bet: Bet;
+  scene: Scene;
+  fighters: [Fighter, Fighter] | null;
 }
 
 /** Un ami dont le personnage se visite. */
@@ -54,6 +72,7 @@ export interface UiState {
   veil: Palier | null;
   /** Le chapitre dont le film passe, sur tout l'écran. 0 : aucun, 4 : l'épilogue */
   chapter: number;
+  duel: Duel | null;
   guest: Friend | null;
   /** Les indices demandés */
   hints: Record<number, boolean>;
@@ -62,16 +81,19 @@ export interface UiState {
   /* Par-dessus tout */
   toast: number;
   party: { title: string; text: string } | null;
-  book: boolean;
+  /** Le journal, ouvert à cette page */
+  book: "" | "notes" | "slate";
   groups: boolean;
+  /** La fenêtre pour noter une dette */
+  owing: boolean;
 }
 
 /** Rien n'est regardé de plus que l'île : ni essai, ni futur, ni tempête. */
-const PLAIN: Pick<UiState, "panel" | "draft" | "tries" | "time" | "storm" | "book" | "groups"> = { panel: null, draft: null, tries: [], time: 0, storm: false, book: false, groups: false };
+const PLAIN: Pick<UiState, "panel" | "draft" | "tries" | "time" | "storm" | "book" | "groups" | "owing"> = { panel: null, draft: null, tries: [], time: 0, storm: false, book: "", groups: false, owing: false };
 
 type Ref<T extends HTMLElement = HTMLElement> = { current: T | null };
 const ref = <T extends HTMLElement = HTMLElement>(): Ref<T> => ({ current: null });
-type Timer = "slow" | "build" | "route" | "day" | "flow" | "toast" | "party" | "scene" | "veil" | "face" | "faces";
+type Timer = "slow" | "build" | "route" | "day" | "flow" | "toast" | "party" | "scene" | "veil" | "face" | "faces" | "duel";
 
 /** Ce qui manque pour que le serveur accepte le nom : on retire le reste pendant la frappe. */
 export const cleanName = (text: string): string => text.normalize("NFC").replace(/[^\p{L}\p{N} '’.-]/gu, "").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, NAME_LENGTH);
@@ -114,7 +136,7 @@ class Game extends Store<UiState> {
   private stops: (() => void)[] = [];
 
   constructor() {
-    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, chapter: 0, guest: null, hints: {}, faces: {}, toast: -1, party: null });
+    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, guest: null, hints: {}, faces: {}, toast: -1, party: null });
   }
 
   /* ── Vie de l'île ── */
@@ -122,9 +144,9 @@ class Game extends Store<UiState> {
   mount(): void {
     const first = this.nobody;
     this.drawn = {};
-    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, chapter: 0, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
+    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
     window.addEventListener("keydown", this.escape);
-    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push())];
+    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push()), bets.subscribe(() => this.push())];
     nav.celebrate((ids, quests) => this.celebrate(ids, quests));
     this.later("slow", () => this.arrive(false), 14_000);
     /* Construire les îles fige l'écran un instant : on laisse d'abord s'afficher celui d'attente */
@@ -176,7 +198,7 @@ class Game extends Store<UiState> {
     this.engine = null;
     this.sent = {};
     nav.celebrate(null);
-    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, chapter: 0, guest: null };
+    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, chapter: 0, duel: null, guest: null };
     if (nav.state.busy) nav.set({ busy: false });
   }
 
@@ -250,7 +272,7 @@ class Game extends Store<UiState> {
 
   private push(): void {
     const s = this.state;
-    const busy = s.film || s.planting || !!s.veil || !!s.chapter || !!s.party || !!s.draft;
+    const busy = s.film || s.planting || !!s.veil || !!s.chapter || !!s.duel || !!s.party || !!s.draft;
     const island = s.map ? MAP : s.island;
     if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
     if (s.flat) this.lay();
@@ -285,21 +307,28 @@ class Game extends Store<UiState> {
     }, 600);
   }
 
-  /** Dessine les visages des amis, un par un. Il leur prête sa tête le temps d'une image que personne ne voit. */
+  /** Il prête son corps à quelqu'un, le temps de quelques images que personne ne voit. */
+  private lend<T>(look: { avatar: Avatar; worn: readonly string[] }, shoot: (engine: Ile) => T): T {
+    const e = this.engine!;
+    const mine = this.things();
+    e.pio.refaire(avatar(look.avatar));
+    e.habiller(mine.worn.map((on, n) => on && OBJETS[n]!.lieu >= CORPS), mine.owned, Array<number>(CORPS).fill(-1), look.worn.map((id) => PAR_ID[id]!).filter((n) => OBJETS[n]!.lieu < CORPS));
+    const shot = shoot(e);
+    /* Au prochain passage de `push`, il redevient lui-même */
+    delete this.sent.look;
+    delete this.sent.things;
+    return shot;
+  }
+
+  /** Dessine les visages des amis, un par un. */
   drawFaces(friends: Friend[]): void {
     const next = friends.find((f) => this.drawn[f.id] !== JSON.stringify(f.progress.look));
     if (!next || !this.engine) return;
     this.later("faces", () => {
-      const e = this.engine;
       const { look } = next.progress;
-      if (!e || this.state.guest) return;
+      if (!this.engine || this.state.guest || this.state.duel) return;
       this.drawn[next.id] = JSON.stringify(look);
-      const mine = this.things();
-      e.pio.refaire(avatar(look.avatar));
-      e.habiller(mine.worn.map((on, n) => on && OBJETS[n]!.lieu >= CORPS), mine.owned, Array<number>(CORPS).fill(-1), look.worn.map((id) => PAR_ID[id]!).filter((n) => OBJETS[n]!.lieu < CORPS));
-      const face = e.portrait(128);
-      delete this.sent.look;
-      delete this.sent.things;
+      const face = this.lend(look, (e) => e.portrait(128));
       this.set({ faces: { ...this.state.faces, [next.id]: face } });
       this.drawFaces(friends);
     }, 90);
@@ -321,8 +350,8 @@ class Game extends Store<UiState> {
   /* ── Voyages ── */
   /** Rien ne se touche pendant un film, une fête, un changement de décor ou de chapitre. */
   private get locked(): boolean {
-    const { film, planting, veil, chapter } = this.state;
-    return film || planting || !!veil || !!chapter || this.nobody;
+    const { film, planting, veil, chapter, duel } = this.state;
+    return film || planting || !!veil || !!chapter || !!duel || this.nobody;
   }
 
   showMap(): void {
@@ -397,17 +426,18 @@ class Game extends Store<UiState> {
     this.engine?.regarder(null);
   }
 
-  /** Un toucher dans le vide ferme la fiche. Devant son personnage, le doigt glisse souvent : rien ne se ferme. */
+  /** Un toucher dans le vide ferme la fiche. Devant son personnage, le doigt glisse souvent, et un défi s'écrit : rien ne se ferme. */
   private touchNothing(): void {
     const { traveling, map, panel, draft } = this.state;
-    if (traveling || map || this.locked || draft || panel?.id === "wardrobe") return;
+    if (traveling || map || this.locked || draft || panel?.id === "wardrobe" || panel?.id === "newBet") return;
     this.close();
   }
 
   private escape = (e: KeyboardEvent): void => {
-    const { film, chapter, panel, draft, book, groups } = this.state;
-    if (e.key !== "Escape" || nav.state.dialog || book || groups) return;
-    if (film) this.skipFilm();
+    const { film, chapter, duel, panel, draft, book, groups, owing } = this.state;
+    if (e.key !== "Escape" || nav.state.dialog || book || groups || owing) return;
+    if (duel) this.endFight();
+    else if (film) this.skipFilm();
     else if (chapter) this.endChapter();
     else if (draft && !this.nobody) this.keep();
     else if (panel && !draft) this.close();
@@ -424,13 +454,13 @@ class Game extends Store<UiState> {
   }
 
   /* ── Journal ── */
-  openBook(spot?: string): void {
-    this.set({ panel: null, book: true });
+  openBook(spot?: string, book: "notes" | "slate" = "notes"): void {
+    this.set({ panel: null, book });
     if (spot) this.engine?.approcher(spot);
     this.engine?.feuilleter();
   }
   closeBook(): void {
-    this.set({ book: false });
+    this.set({ book: "" });
     this.engine?.regarder(null);
   }
 
@@ -506,6 +536,71 @@ class Game extends Store<UiState> {
       this.set({ guest });
       this.engine?.regarder(null);
     });
+  }
+
+  /* ── Les défis ── */
+  /** La fiche d'un défi. `back` : on vient du feu, la croix y ramène. */
+  openBet(bet: string, back = false): void {
+    this.set({ panel: { id: "bet", n: back ? 1 : 0, bet } });
+    this.engine?.approcher("camp");
+  }
+  /** Écrire un défi. Avec `bet`, c'est sa revanche. */
+  newBet(bet?: string): void {
+    this.set({ panel: { id: "newBet", n: 0, ...(bet && { bet }) } });
+    this.engine?.approcher("camp");
+  }
+
+  /** Le film d'un défi, puis sa fiche. Sans 3D ou sans animations, la fiche seulement. */
+  fight(bet: Bet, scene: Scene): void {
+    bets.see(bet.id);
+    if (calme() || !this.engine) return this.openBet(bet.id);
+    const { me } = bets;
+    const left = plays(bet, me) && bet.to.id === me ? bet.to : bet.from;
+    const right = rivalOf(bet, left.id);
+    this.engine.regarder(null);
+    this.set({ panel: null, duel: { bet, scene, fighters: null } });
+    /* L'un après l'autre : le titre reste fluide pendant qu'ils prennent la pose */
+    this.later("duel", () => {
+      const one = this.pose(left, -1, bet, scene);
+      this.later("duel", () => {
+        const two = this.pose(right, 1, bet, scene);
+        const { duel } = this.state;
+        if (duel?.bet.id === bet.id) this.set({ duel: { ...duel, fighters: [one, two] } });
+      }, 120);
+    }, 260);
+  }
+  /** Une personne en position de combat. Sans personnage dessiné, elle a le visage de départ. */
+  private pose(who: Player, side: -1 | 1, bet: Bet, scene: Scene): Fighter {
+    const { avatar: mine, worn } = app.state.facts.progress;
+    const friend = groups.state.list?.flatMap((g) => g.members).find((m) => m.id === who.id)?.progress?.look;
+    const look = who.id === bets.me ? { avatar: mine ?? avatar(AVATAR), worn } : (friend ?? { avatar: avatar(AVATAR), worn: [] });
+    return this.lend(look, (e) => {
+      const shot = (pose: "garde" | "garde2" | "gagne" | "perd"): string => e.lutteur(pose, side, 540, 720);
+      return { ...who, face: e.portrait(128), poses: { garde: shot("garde"), garde2: shot("garde2"), ...(scene === "won" && { end: shot(bet.winner === who.id ? "gagne" : "perd") }) } };
+    });
+  }
+  endFight(): void {
+    const { duel } = this.state;
+    if (!duel) return;
+    clearTimeout(this.timers.duel);
+    this.set({ duel: null });
+    this.openBet(duel.bet.id);
+  }
+
+  /** Un défi qui a bougé se montre une fois, en film ou par sa fiche. Une notification touchée mène à ce qui attend. */
+  private tellBets(): boolean {
+    const { slate } = bets.state;
+    const { me } = bets;
+    if (!slate || !me) return false;
+    const { today } = app.state.view.ledger;
+    const { called } = bets;
+    bets.called = false;
+    const first = inOrder(slate.bets, me, today).find((b) => (called ? awaits(b, me, today) : b.fresh));
+    const scene = first?.fresh ? sceneOf(first, me) : null;
+    if (first && scene) this.fight(first, scene);
+    else if (first) this.openBet(first.id);
+    else if (called) this.open("camp", 0, "camp");
+    return !!first || called;
   }
 
   /* ── Simulation ── */
@@ -625,13 +720,15 @@ class Game extends Store<UiState> {
   /** Une chose à la fois : le réveil du volcan, un drapeau, un chapitre, puis les fêtes en attente. */
   private flow(): void {
     const s = this.state;
-    if (app.state.phase !== "ready" || nav.state.arriving || nav.state.dialog || s.traveling || s.book || s.groups || s.guest || s.draft || this.locked) return;
+    if (app.state.phase !== "ready" || nav.state.arriving || nav.state.dialog || s.traveling || s.book || s.groups || s.owing || s.guest || s.draft || this.locked) return;
     const { progress } = app.state.facts;
+    if (bets.called && bets.state.slate && (s.map || s.island !== HOME || s.panel) && s.panel?.id !== "newBet") return this.goTo(HOME);
     const idle = !s.map && !s.panel && !s.storm && !s.time && s.toast < 0 && !s.party;
     if (idle && s.island === VOLCAN && isAwake(progress) && !("boussole" in progress.marks)) return this.watch();
     if (idle && s.island === HOME && progress.flags > progress.cheered) return this.plant();
     /* Son visage est sur le chemin des chapitres : il se dessine d'abord */
     if (idle && s.island === HOME && (this.drawn.me || !this.engine) && this.turnPage()) return;
+    if (idle && s.island === HOME && this.tellBets()) return;
     if (s.toast < 0) this.nextToast();
     if (!s.party) this.nextParty();
   }

@@ -23,7 +23,7 @@ export const market = (o: { series?: Series[]; quotes?: Quote[]; rates?: Rates[]
   recent: new Map((o.recent ?? []).map((r) => [r.instrument, r])),
 });
 
-export const profile = (o: Partial<Profile> = {}): Profile => ({ goal: 1e6, monthlySaving: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: "2026-12-01", ...o });
+export const profile = (o: Partial<Profile> = {}): Profile => ({ goal: 1e6, monthlySaving: 0, savingDay: 0, birthYear: 0, emergencyFund: 0, monthlyExpenses: 0, targets: DEFAULT_TARGETS, targetsChosen: false, createdAt: "2026-12-01", ...o });
 export const facts = (o: Partial<Facts> = {}): Facts => ({ assets: [], movements: [], estimates: [], decisions: [], profile: profile(), progress: emptyProgress(), ...o });
 
 export const ledger = (f: Partial<Facts>, m: Market = market(), today: IsoDate = "2026-12-29"): Ledger => new Ledger(facts(f), m, today);

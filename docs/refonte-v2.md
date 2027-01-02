@@ -1,6 +1,6 @@
 # Premier Million v2 : feuille de route
 
-Mise à jour le 01/01/2027. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
+Mise à jour le 02/01/2027. Branche `refonte-v2`, en ligne sur Cloudflare. Ce fichier remplace la carte
 de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = mon choix, à confirmer.
 
 ## 1. Où on en est
@@ -10,7 +10,7 @@ de la refonte du même jour. **Décidé** = validé par Pierre. **Proposé** = m
 | Design : 4 îles, 5 mondes, 15 drapeaux, 75 succès, 75 objets, journal | Validé par Pierre le 01/01/2027 et codé (section 2 quater) |
 | Code de la nouvelle app | **Écrit en entier dans `web/`**, sauf le classement. **En ligne depuis le 30/12/2026**, un push sur `refonte-v2` déploie |
 | Parcours de l'utilisateur | **Refait le 31/12/2026** : compte, placements, Analyse (section 2 ter). Les îles sont derrière un bouton, **refaites le 01/01/2027** |
-| Tests | 276 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
+| Tests | Plus de 360 tests automatiques, et le parcours complet dans Chrome, sur téléphone et ordinateur |
 | Ancienne app | Diagnostic fait (annexes 8 et 9), code retiré de `refonte-v2` le 30/12/2026. Elle tourne encore sur Railway depuis `main` |
 
 Pas encore vérifié : les sources de prix **depuis Cloudflare**, l'import Bitpanda et celui de Trade Republic **avec un vrai fichier** (celui de XTB est vérifié ; la clé Bitpanda ne dépanne que jusqu'au 31/01/2027), et l'appli **sur un vrai iPhone**.
@@ -289,6 +289,56 @@ Les trois niveaux étaient trop chargés. La règle pour ce monde : une seule gr
   lentement, deux forgerons de pierre. Des chaussées mènent aux îles. Plus de roues dans la lave, ni chaînes, ni hauts fourneaux.
 - **3. Le trésor du serpent** : un serpent-dragon fait le tour de l'archipel, comme celui des Vikings fait le tour du monde. Au fond, sa tête et
   ses yeux qui brillent. Les îles sont posées sur des dunes d'or. Rien ne vole.
+
+## 2 sexies. Les défis entre amis (décidé et codé le 02/01/2027)
+
+Le personnage devient celui du parieur. On parie entre amis d'un même groupe, jamais contre l'appli. **Aucun euro ne passe par nous** :
+un pari perdu s'écrit comme une dette, et les amis se règlent entre eux.
+
+### Un défi, du lancement au résultat
+
+- Il part du feu de l'île centrale : un ami, un pari écrit librement, une mise, une date.
+- La mise est la même des deux côtés : de 1 à 20 €, ou une chose qui se paie en vrai (un verre, une pizza, une bouffe, autre).
+- Sans réponse après 3 jours, il tombe. Une fois accepté, personne ne l'annule seul.
+- « J'ai perdu » le termine tout de suite. « J'ai gagné » attend l'accord de l'autre ; 7 jours de silence valent accord.
+- En cas de désaccord, le reste du groupe vote pendant 2 jours. À égalité, sans vote ou sans témoin, personne ne doit rien.
+- Accepté puis oublié : il s'efface 30 jours après sa date.
+- « Revanche » reprend les mêmes mots et la même mise. Il reste à choisir la date.
+
+### L'ardoise
+
+Deuxième page du journal. À gauche ce qu'on te doit, à droite ce que tu dois, chacun avec son total. **Rien ne se compense**, même avec
+la même personne. Seul celui qui est payé touche « Réglé », et la ligne disparaît. On peut noter une dette sans pari, jusqu'à 50 € ; si
+c'est l'autre qui doit, elle ne compte qu'une fois confirmée par lui. Avec 50 € dus ou en jeu entre deux amis, plus de nouveau pari en euros.
+Ce qu'on te doit n'entre jamais dans le total de l'Analyse.
+
+### Le film
+
+Un écran « VS » de borne d'arcade : les deux personnages avec leurs objets, puis le pari et sa mise. Il passe à l'envoi, à la réception et à
+l'accord. À la fin, un dernier round avec barres de vie et K.O. Les images sont prises par le moteur 3D (`lutteur` dans `engine/portrait.js`),
+le reste est en CSS (`islands/DuelFilm.tsx`, `duel.css`). Il se passe d'un toucher, et ne se joue pas si l'appareil réduit les animations.
+
+### Les notifications
+
+| Quand | À qui |
+|---|---|
+| Défi reçu, accepté, gagné, perdu | Le joueur concerné |
+| « Alors, qui a gagné ? » : le soir de la date, puis 3 jours après | Les deux joueurs |
+| « X dit que tu as perdu » | L'autre joueur |
+| « À toi de trancher » | Le reste du groupe |
+| « C'est le jour de ton versement » | Celui qui a donné son jour dans les réglages, le matin, une fois par mois, si aucun achat n'est noté |
+
+Web Push chiffré pour chaque appareil (RFC 8291 et 8292), sans service tiers. Sur iPhone, seulement depuis l'appli posée sur l'écran d'accueil.
+Toucher une notification peut n'ouvrir que l'accueil sur iPhone : une pastille sur le bouton des îles dit donc toujours ce qui attend.
+
+### Ce que le serveur garde en plus
+
+Les défis, les mises, les votes, les dettes, l'adresse de notification des appareils, le jour du versement et le dernier mois où il est fait.
+Le groupe voit les défis en cours ; l'ardoise n'est lue que par les deux personnes. Code : `server/bets.ts`, `server/push.ts`, `shared/bets.ts`.
+
+### Ensuite (proposé)
+
+Des succès et des objets de parieur, le bilan contre chaque ami, l'île Simulation refaite, des défis à plus de deux.
 
 ## 3. Comment ça marche (codé)
 

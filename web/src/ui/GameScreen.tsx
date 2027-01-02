@@ -3,7 +3,9 @@ import { ILES } from "@/engine/catalogue";
 import { MONDES, type Palier } from "@/engine/mondes-liste";
 import { game, useGame } from "./game";
 import { Groups } from "./Groups";
+import { DebtForm } from "./forms/DebtForm";
 import { ChapterFilm } from "./islands/ChapterFilm";
+import { DuelFilm } from "./islands/DuelFilm";
 import { Head } from "./islands/Head";
 import { IslandBar } from "./islands/IslandBar";
 import { Panels } from "./islands/Panels";
@@ -25,7 +27,7 @@ export function GameScreen() {
   const { offline, facts } = useApp();
   const world = game.world();
   const arrival = s.veil ?? world;
-  const quiet = arriving || s.traveling || s.film || !!s.veil || !!s.chapter;
+  const quiet = arriving || s.traveling || s.film || !!s.veil || !!s.chapter || !!s.duel;
   const pose = arriving ? "route attente" : s.film || s.chapter ? "route film" : s.map ? "archi" : s.traveling || s.veil ? "route" : "pose3";
   const name = s.map ? "Ton archipel" : s.guest ? `Chez ${s.guest.pseudo}` : ILES[s.island]!.nom;
   return (
@@ -43,14 +45,16 @@ export function GameScreen() {
             {s.film && <button type="button" className="passer-film sombre jeu" onClick={() => game.skipFilm()}>Passer</button>}
             <div className={`rideau-monde monde-${arrival.id} niv-${arrival.niveau}${s.veil ? " tendu" : ""}`} aria-hidden={!s.veil}><p className="jeu">{MONDES[arrival.id].nom}<small>{MONDES[arrival.id].etapes[arrival.niveau]}</small></p></div>
             <ChapterFilm />
+            <DuelFilm />
             <Toast />
-            {s.book && <Journal />}
+            {s.book && <Journal page={s.book} />}
             <Party />
             {offline && !arriving && <p className="hors-ligne petit" role="status">Pas de réseau. Derniers cours connus.</p>}
           </section>
         </main>
       </div>
       {s.groups && <div className="app o-fenetres"><Dialog wide title="Tes groupes" onClose={() => game.set({ groups: false })}><Groups /></Dialog></div>}
+      {s.owing && <div className="app o-fenetres"><DebtForm onClose={() => game.set({ owing: false })} /></div>}
     </>
   );
 }

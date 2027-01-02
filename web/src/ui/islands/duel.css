@@ -1,0 +1,76 @@
+/* Le film d'un défi, comme une borne d'arcade. Une seule mise en page debout (téléphone), une seule couchée (ordinateur) */
+.arcade{position:fixed;inset:0;z-index:30;overflow:hidden;background:#0a0610;color:#fff6dc;user-select:none;--bas:calc(118px + env(safe-area-inset-bottom))}
+.arcade>.suite-film{z-index:9}
+.arcade i{display:block;font-style:normal}
+.arcade .jeu{text-transform:uppercase;line-height:.95;letter-spacing:.01em}
+.trame{position:absolute;inset:0;z-index:6;pointer-events:none;background:repeating-linear-gradient(rgba(6,2,14,.26) 0 2px,transparent 2px 4px),radial-gradient(120% 90% at 50% 50%,transparent 58%,rgba(6,2,14,.62))}
+.carton-titre{position:absolute;inset:0;display:grid;place-content:center;padding:0 24px;text-align:center;font-size:clamp(44px,12vw,92px);color:#ffd84a;text-shadow:0 3px 0 #e8641b,0 7px 0 #8c1d2a,0 0 40px rgba(255,120,40,.5);animation:arc-titre 1.15s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes arc-titre{0%{transform:scale(3);opacity:0}28%{transform:none;opacity:1}88%{transform:none;opacity:1}to{transform:scale(1.25);opacity:0}}
+
+.versus,.ring{position:absolute;inset:0;overflow:hidden}
+.versus{animation:arc-secousse .4s .95s both}
+@keyframes arc-secousse{15%{transform:translate(-12px,8px)}35%{transform:translate(10px,-7px)}55%{transform:translate(-6px,-4px)}75%{transform:translate(4px,3px)}to{transform:none}}
+
+/* Deux camps, coupés en biais */
+.camp-a,.camp-b,.lame{position:absolute;inset:0}
+.camp-a{background:repeating-linear-gradient(115deg,rgba(255,214,90,.2) 0 14px,transparent 14px 44px),radial-gradient(90% 70% at 30% 30%,#ff9a2e,#c92b1e 62%,#6b0f22);clip-path:polygon(0 0,100% 0,100% 40%,0 52%);animation:arc-gauche .34s cubic-bezier(.2,.9,.3,1) both}
+.camp-b{background:repeating-linear-gradient(115deg,rgba(150,235,255,.18) 0 14px,transparent 14px 44px),radial-gradient(90% 70% at 70% 72%,#2cc3ea,#1c52b8 60%,#15205f);clip-path:polygon(0 52%,100% 40%,100% 100%,0 100%);animation:arc-droite .34s .34s cubic-bezier(.2,.9,.3,1) both}
+.lame{background:linear-gradient(90deg,#ffd84a,#fff6dc 50%,#ffd84a);clip-path:polygon(0 51.2%,100% 39.2%,100% 40.8%,0 52.8%);animation:arc-lame .25s .72s both}
+@keyframes arc-gauche{from{transform:translateX(-105%)}to{transform:none}}@keyframes arc-droite{from{transform:translateX(105%)}to{transform:none}}@keyframes arc-lame{from{transform:scaleX(0)}to{transform:none}}
+
+/* Les combattants : deux images qui alternent, et un souffle */
+.lutteur{position:absolute;aspect-ratio:3/4;filter:drop-shadow(0 0 2px #fff6dc) drop-shadow(0 10px 6px rgba(6,2,14,.45))}
+.lutteur :is(img,.debout){position:absolute;inset:0;width:100%;height:100%}.lutteur img{object-fit:contain}
+.debout{transform-origin:50% 92%;animation:arc-souffle .84s ease-in-out infinite}
+.debout img{animation:arc-pas .84s steps(1) infinite}.debout img+img{animation-name:arc-pas2}
+.lutteur.b .debout,.lutteur.b .debout img{animation-delay:-.4s}.vainqueur.b .debout{animation-delay:-.4s,3.1s!important}.battu.b .debout{animation-delay:-.4s,1.6s!important}
+@keyframes arc-pas{50%{opacity:0}}@keyframes arc-pas2{0%{opacity:0}50%{opacity:1}}@keyframes arc-souffle{50%{transform:scale(1.015,.975)}}
+.versus .lutteur{height:43%}
+.versus .lutteur.a{left:-9%;top:3%;animation:arc-entre-a .5s .12s cubic-bezier(.2,1.2,.4,1) both}
+.versus .lutteur.b{right:-9%;bottom:calc(var(--bas) - 8%);animation:arc-entre-b .5s .46s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes arc-entre-a{from{transform:translateX(-120%)}to{transform:none}}@keyframes arc-entre-b{from{transform:translateX(120%)}to{transform:none}}
+.plaque{position:absolute;font-size:min(56px,calc(46vw/(var(--n)*.62)));font-weight:400;white-space:nowrap;color:#fff6dc;text-shadow:0 2px 0 #2a0716,0 5px 0 #2a0716,0 0 14px rgba(6,2,14,.6)}
+.plaque.a{right:18px;top:15%;text-align:right;animation:arc-entre-b .35s .3s cubic-bezier(.2,1.2,.4,1) both}.plaque.b{left:18px;bottom:calc(var(--bas) + 17%);text-shadow:0 2px 0 #0b1440,0 5px 0 #0b1440,0 0 14px rgba(6,2,14,.6);animation:arc-entre-a .35s .64s cubic-bezier(.2,1.2,.4,1) both}
+.vs{position:absolute;left:42%;top:45%;z-index:3;margin:-.5em 0 0 -.68em;font-size:clamp(120px,34vw,210px);font-weight:400;color:#ffd84a;-webkit-text-stroke:3px #7a1020;text-shadow:0 4px 0 #ff7a1f,0 9px 0 #c92b1e,0 15px 0 #5a0c1e,0 24px 30px rgba(6,2,14,.6);animation:arc-vs .42s .74s cubic-bezier(.5,0,.3,1) both,arc-vs-sort .3s 4.3s ease-in forwards}
+@keyframes arc-vs{from{transform:scale(7) rotate(-18deg);opacity:0}60%{opacity:1}to{transform:rotate(-6deg)}}@keyframes arc-vs-sort{from{transform:rotate(-6deg)}to{transform:scale(.2) rotate(20deg);opacity:0}}
+.eclat{position:absolute;inset:0;z-index:5;background:#fff6dc;opacity:0;pointer-events:none;animation:arc-eclat .5s .98s ease-out}
+@keyframes arc-eclat{0%{opacity:.85}to{opacity:0}}
+.annonce-pari{position:absolute;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;min-height:var(--bas);padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:#14081c;border-top:5px solid #ffd84a;animation:arc-monte .4s 1.9s cubic-bezier(.2,1.2,.4,1) both}
+.annonce-pari p{font-size:clamp(19px,2.2vw,28px);line-height:1.25;font-weight:600;text-wrap:balance;overflow-wrap:anywhere;animation:voile .3s 2.2s both}.annonce-pari .mise{animation:arc-tombe .6s 2.7s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes arc-monte{from{transform:translateY(110%)}to{transform:none}}@keyframes arc-tombe{from{transform:translateY(-70vh) rotate(-200deg);opacity:0}8%{opacity:1}to{transform:none}}
+.cri{position:absolute;left:0;right:0;top:45%;z-index:4;padding:0 12px;text-align:center;font-size:clamp(50px,13.5vw,120px);color:#fff6dc;text-shadow:0 3px 0 #ff7a1f,0 8px 0 #c92b1e,0 13px 0 #5a0c1e,0 22px 30px rgba(6,2,14,.7);transform:translateY(-50%) rotate(-5deg);animation:arc-cri .38s 4.5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes arc-cri{from{transform:translateY(-50%) scale(3.4) rotate(6deg);opacity:0}to{transform:translateY(-50%) rotate(-5deg)}}
+/* Accepté : plus court, le cri arrive tout de suite */
+.scene-on .vs{animation:arc-vs .42s .74s cubic-bezier(.5,0,.3,1) both,arc-vs-sort .3s 2.1s ease-in forwards}.scene-on .cri{animation-delay:2.3s}.scene-on .annonce-pari{animation-delay:1.3s}.scene-on .annonce-pari p{animation-delay:1.5s}.scene-on .annonce-pari .mise{animation-delay:1.5s}
+
+/* Le dernier round */
+.ring{background:linear-gradient(#1a0b3a,#5a1a5e 38%,#d8452f 62%,#ffae3a 66%);animation:arc-secousse .45s 1.5s both}
+.soleil{position:absolute;left:50%;top:66%;width:min(78vw,60vh);aspect-ratio:1;transform:translate(-50%,-62%);border-radius:50%;background:linear-gradient(#ffe27a,#ff8a2e 55%,#e0356a)}
+.sol{position:absolute;left:-60%;right:-60%;top:66%;bottom:-40%;transform-origin:50% 0;transform:perspective(420px) rotateX(58deg);background:repeating-linear-gradient(90deg,rgba(90,220,255,.55) 0 3px,transparent 3px 76px),repeating-linear-gradient(rgba(90,220,255,.55) 0 3px,transparent 3px 62px),#140a3a}
+.ring::before{content:"";position:absolute;left:0;right:0;top:66%;bottom:0;background:#140a3a}.soleil{z-index:-1}
+.ring{isolation:isolate}.ring::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(transparent,#0d0626 72%)}
+.ring .lutteur{z-index:2;height:min(45%,88vw);bottom:23%}
+.ring .lutteur.a{left:50%;translate:-88% 0}.ring .lutteur.b{left:50%;translate:-12% 0}
+.vie{position:absolute;top:calc(18px + env(safe-area-inset-top));z-index:3;width:calc(50% - 22px);display:grid;grid-template-columns:54px minmax(0,1fr);gap:2px 10px;align-items:center}.vie.a{left:14px}.vie.b{right:14px;direction:rtl}
+.vie img{grid-row:span 2;width:54px;height:54px;border-radius:12px;border:3px solid #ffd84a;background:#7a2a4a}.vie.b img{background:#1c52b8}.vie b{font-size:21px;font-weight:400;text-shadow:0 2px 0 #14081c}
+.vie>i{height:20px;border:3px solid #fff6dc;border-radius:5px;background:#7a1020;overflow:hidden}.vie i i{height:100%;background:linear-gradient(#ffe27a,#ffb020);transform-origin:0 50%;transform:scaleX(.62);animation:arc-plein .5s both}.vie.b i i{transform-origin:100% 50%}
+.vide i i{animation:arc-plein .5s both,arc-vide .5s 1.5s ease-in forwards}@keyframes arc-plein{from{transform:scaleX(0)}to{transform:scaleX(.62)}}@keyframes arc-vide{from{transform:scaleX(.62)}to{transform:scaleX(0)}}
+.vainqueur{animation:arc-frappe .7s 1.25s both}@keyframes arc-frappe{0%{transform:none}30%{transform:translateX(calc(var(--sens)*-10%))}45%,60%{transform:translateX(calc(var(--sens)*34%))}to{transform:none}}
+.battu{transform-origin:50% 92%;animation:arc-recule .8s 1.55s cubic-bezier(.2,.9,.3,1) both}@keyframes arc-recule{0%{transform:none}35%{transform:translate(calc(var(--sens)*26%),-12%) rotate(calc(var(--sens)*18deg))}to{transform:translateX(calc(var(--sens)*12%))}}
+.vainqueur .debout{animation:arc-souffle .84s ease-in-out infinite,arc-part 0s 3.1s forwards}.battu .debout{animation:arc-souffle .84s ease-in-out infinite,arc-part 0s 1.6s forwards}@keyframes arc-part{to{visibility:hidden}}
+.lutteur .fin{opacity:0;animation:arc-vient 0s 3.1s forwards,arc-saute .5s 3.1s ease-in-out infinite alternate}.battu .fin{animation:arc-vient 0s 1.6s forwards}@keyframes arc-vient{to{opacity:1}}@keyframes arc-saute{from{transform:none}to{transform:translateY(-5%)}}
+.choc{position:absolute;left:50%;bottom:42%;z-index:3;width:150px;height:150px;margin-left:-75px;translate:calc(var(--sens)*24px) 0;animation:arc-choc .42s 1.5s both}@keyframes arc-choc{0%{transform:scale(0) rotate(-30deg);opacity:1}45%{transform:scale(1.25);opacity:1}to{transform:scale(1.5) rotate(12deg);opacity:0}}
+.ring .eclat{animation-delay:1.52s}
+.ko{position:absolute;left:0;right:0;top:34%;z-index:4;text-align:center;font-size:clamp(120px,36vw,260px);color:#ffd84a;-webkit-text-stroke:3px #7a1020;text-shadow:0 4px 0 #ff7a1f,0 10px 0 #c92b1e,0 17px 0 #5a0c1e,0 26px 30px rgba(6,2,14,.6);translate:0 -50%;animation:arc-vs .4s 1.95s cubic-bezier(.5,0,.3,1) both,arc-vs-sort .3s 3.2s ease-in forwards}
+.ring .cri{top:30%;font-size:clamp(46px,12vw,110px);animation-delay:3.5s}
+.butin-vole{position:absolute;left:50%;bottom:30%;z-index:4;margin-left:-42px;animation:arc-butin 1s 4.2s cubic-bezier(.3,0,.3,1) both}@keyframes arc-butin{0%{transform:translate(calc(var(--sens)*26vmin),0) scale(0)}25%{transform:translate(calc(var(--sens)*26vmin),-18vmin) scale(1)}to{transform:translate(calc(var(--sens)*-26vmin),12vmin) scale(1)}}
+.du{position:absolute;left:0;right:0;bottom:calc(7% + env(safe-area-inset-bottom));z-index:4;padding:0 16px;text-align:center;font-size:clamp(26px,7vw,54px);text-wrap:balance;color:#fff6dc;text-shadow:0 3px 0 #14081c,0 0 18px #14081c;animation:arc-dit .4s 4.9s cubic-bezier(.2,1.2,.4,1) both}@keyframes arc-dit{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+
+/* Couché : les deux camps côte à côte */
+@media(min-aspect-ratio:1/1){
+.camp-a{clip-path:polygon(0 0,57% 0,43% 100%,0 100%)}.camp-b{clip-path:polygon(57% 0,100% 0,100% 100%,43% 100%)}.lame{clip-path:polygon(56.5% 0,57.5% 0,43.5% 100%,42.5% 100%);animation-name:arc-lame-haut}@keyframes arc-lame-haut{from{transform:scaleY(0)}to{transform:none}}
+.versus .lutteur{height:78%}.versus .lutteur.a{left:4%;top:auto;bottom:calc(var(--bas) - 5%)}.versus .lutteur.b{right:4%;bottom:calc(var(--bas) - 5%)}
+.vs{left:50%;top:44%}.plaque{font-size:min(76px,calc(34vw/(var(--n)*.62)))}.plaque.a{left:36px;right:auto;top:30px;text-align:left;animation-name:arc-entre-a}.plaque.b{right:36px;left:auto;top:30px;bottom:auto;text-align:right;animation-name:arc-entre-b}
+.annonce-pari{justify-content:center;grid-template-columns:auto minmax(0,auto)}
+.cri{top:20%}.ko{top:27%}.ring .cri{top:22%}.ring .lutteur{height:56%;bottom:16%}.ring .lutteur.a{translate:-102% 0}.ring .lutteur.b{translate:2% 0}.choc{bottom:46%}.vie{top:26px}.vie.a{left:36px}.vie.b{right:36px}.vie b{font-size:28px}.vie>i{height:26px}.vie{width:calc(50% - 60px);grid-template-columns:72px minmax(0,1fr)}.vie img{width:72px;height:72px}
+}
