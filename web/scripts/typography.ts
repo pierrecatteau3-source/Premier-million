@@ -4,9 +4,9 @@ type Node = { type: string; start: number; end: number; value?: unknown };
 const isNode = (x: unknown): x is Node => typeof x === "object" && x !== null && typeof (x as Node).type === "string";
 const isText = (n: Node): boolean => n.type === "JSXText" || n.type === "TemplateElement" || (n.type === "Literal" && typeof n.value === "string");
 const NBSP = "\u00a0";
-export const french = (text: string): string => text.replace(/ (?=[:;!?»](?:[\s"'`.,)<]|$))/g, NBSP).replace(/« /g, `«${NBSP}`);
+export const french = (text: string): string => text.replace(/ (?=[:;!?»%€](?:[\s"'`.,)<]|$))/g, NBSP).replace(/« /g, `«${NBSP}`);
 
-/** En français, « : », « ? » et « ! » ne passent jamais seuls à la ligne. On écrit des espaces normales, celles-ci sont posées à la construction. */
+/** En français, « : », « ? », « ! », « % » et « € » ne passent jamais seuls à la ligne. On écrit des espaces normales, celles-ci sont posées à la construction. */
 export function typography(): Plugin {
   return {
     name: "typographie",
@@ -15,7 +15,7 @@ export function typography(): Plugin {
       /* Seulement les textes : dans le code du serveur « = ? » est du SQL, et dans le moteur 3D « a ? b : c » est un programme graphique */
       filter: { id: { include: /[\\/]src[\\/](ui[\\/].+|domain[\\/].+|data[\\/].+|engine[\\/](succes|objets))\.(tsx?|js)$/, exclude: /node_modules/ } },
       handler(code, id) {
-        if (!/[ ][:;!?»]|« /.test(code)) return null;
+        if (!/[ ][:;!?»%€]|« /.test(code)) return null;
         const lang = id.endsWith(".tsx") ? "tsx" : id.endsWith(".ts") ? "ts" : "js";
         const texts: Node[] = [];
         const walk = (x: unknown): void => {

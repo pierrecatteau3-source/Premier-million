@@ -14,7 +14,6 @@ const BASE_SPREAD = 0.025;
 export const INFLATION = 0.02;
 /** Ce que rapporte l'argent sorti après un krach. */
 const SAFE = 0.02;
-export const YEARS = [0, 5, 10, 20, 30];
 /** En mois. Plus loin que 50 ans, une date ne veut plus rien dire. */
 const LONGEST = 600;
 

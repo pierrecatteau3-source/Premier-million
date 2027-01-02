@@ -28,7 +28,7 @@ function partUnder(line: number): string {
 export function TopBar() {
   const { view, visit, tab, filter, period, island, busy } = useNav();
   const empty = !useApp().facts.movements.length;
-  const calls = useWaiting();
+  const { all: calls } = useWaiting();
   const bar = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [{ part, stuck }, setRead] = useState({ part: "", stuck: false });

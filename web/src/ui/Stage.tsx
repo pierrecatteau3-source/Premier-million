@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { useApp } from "@/data/app";
 import { FLAGS } from "@/domain/flags";
 import { eur } from "@/domain/format";
-import { YEARS } from "@/domain/future";
 import { FAMILLES, ILES, LIEUX, OBJETS, PAR_FAMILLE, SECRETS, SUCCES, VOLCAN } from "@/engine/catalogue";
 import { DRAPEAUX, MONDES } from "@/engine/mondes-liste";
-import { game, HOME, ISLANDS, nameOf, SIMULATION, THEATRE, useGame } from "./game";
+import { ARENA, game, HOME, ISLANDS, nameOf, THEATRE, useGame } from "./game";
+import { useArena, useFriends } from "./islands/friends";
 
 /** Un objet de l'île : son nom, et un mot de plus. */
 type Spot = [spot: string, name: string, text?: string | undefined];
@@ -13,7 +13,7 @@ type Spot = [spot: string, name: string, text?: string | undefined];
 const ABOUT: Record<number, string> = {
   [HOME]: "la montagne aux quinze drapeaux, la maison, le feu de camp, le journal et le panneau des quêtes",
   [THEATRE]: "ton personnage sur sa scène, entouré d'objets à lui mettre",
-  [SIMULATION]: "un arbre qui pousse avec les années, et un nuage noir",
+  [ARENA]: "le ring, la statue du champion, tes amis dans les gradins, le tableau des paris et le gong",
   [VOLCAN]: "huit galeries de médailles autour d'un volcan",
 };
 const TOUCH = window.matchMedia("(pointer: coarse)").matches;
@@ -24,6 +24,9 @@ export function Stage() {
   const { facts, view } = useApp();
   const { progress } = facts;
   const { unlocked, flags } = progress;
+  const { belt, rivals } = useArena();
+  const { friends } = useFriends();
+  const live = game.fights().length;
   useEffect(() => {
     game.mount();
     return () => game.unmount();
@@ -36,14 +39,19 @@ export function Stage() {
     const me: Spot = ["pio", s.guest ? s.guest.progress.look.name : nameOf(progress)];
     const ride: Spot = ["navette", s.guest ? "Rentrer chez toi" : shuttle];
     if (s.guest) return [...FLAGS.map((_, i): Spot => [`d${i}`, i === DRAPEAUX - 1 ? "La couronne" : `Drapeau ${i + 1}`]), ride, me];
+    /* Ceux qui sont assis : leur nom, et ce qu'ils portent */
+    const seated = (list: typeof rivals): Spot[] => list.map((m) => [`ami-${m.id}`, m.pseudo, belt?.holder.id === m.id ? "a la ceinture" : belt?.victim === m.id ? "porte le chapeau" : undefined]);
     switch (s.island) {
       case HOME: {
         const all = FLAGS.map((f, i): Spot => [`d${i}`, eur(f), i < flags ? "planté" : i === flags ? "le prochain" : undefined]);
         /* Sans 3D, quinze étiquettes ne diraient rien de plus que la suivante */
-        return [...(s.flat ? all.slice(Math.min(flags, DRAPEAUX - 1), flags + 1) : all), ["maison", "Ta maison"], ["camp", "Tes amis"], ["journal", "Ton journal"], ["quetes", "Tes quêtes"], ride, me];
+        return [...(s.flat ? all.slice(Math.min(flags, DRAPEAUX - 1), flags + 1) : all), ["maison", "Ta maison"], ...(s.flat ? [] : seated(friends)), ["camp", "Tes amis"], ["journal", "Ton journal"], ["quetes", "Tes quêtes"], ride, me];
       }
       case THEATRE: return [...game.shelf().map((n, i): Spot => [String(i), n >= 0 ? OBJETS[n]!.court : LIEUX[i]!.nom, n >= 0 && !(OBJETS[n]!.id in unlocked) ? "à essayer" : undefined]), ["rideau", "Tous tes objets"], ride, me];
-      case SIMULATION: return [["arbre", "Ton arbre", s.time ? `dans ${YEARS[s.time]} ans` : "aujourd'hui"], ["tableau", "Et si…"], ["machine", "Voyager dans le temps"], ["tempete", "Tempête"], ride, me];
+      case ARENA: {
+        const ring = game.onRing();
+        return [...seated(friends), ["ring", ring ? "Le combat" : "Le ring", ring ? undefined : "à vous deux"], ["statue", belt ? belt.holder.pseudo : "La ceinture", belt ? "a la ceinture" : "à prendre"], ["tableau", "Les paris", live ? `${live} en cours` : undefined], ["gong", "Lancer un défi"], ride, me];
+      }
       default: return [
         ...FAMILLES.map((f, i): Spot => [String(i), f.nom, `${PAR_FAMILLE[i]!.filter((q) => q.id in unlocked).length} sur ${PAR_FAMILLE[i]!.length}`]),
         ...(s.flat ? [] : SUCCES.map((q): Spot => [`s${q.n}`, q.f === SECRETS && !(q.id in unlocked) ? "Un secret" : q.nom, q.id in unlocked ? "gagné" : undefined])),
@@ -53,7 +61,7 @@ export function Stage() {
   };
 
   const won = SUCCES.filter((q) => q.id in unlocked).length;
-  const signs: Record<number, string> = { [HOME]: eur(view.context.wealth), [THEATRE]: nameOf(progress), [SIMULATION]: "Et si…", [VOLCAN]: `${won} sur ${SUCCES.length}` };
+  const signs: Record<number, string> = { [HOME]: eur(view.context.wealth), [THEATRE]: nameOf(progress), [ARENA]: belt ? belt.holder.pseudo : rivals.length ? "Ceinture à prendre" : "Entre amis", [VOLCAN]: `${won} sur ${SUCCES.length}` };
   return (
     <div className={`vue${s.flat ? " plat" : ""}`} ref={game.view as React.RefObject<HTMLDivElement>} onPointerDown={(e) => { if (e.button === 2 || TOUCH) game.walked(); }}>
       <canvas ref={game.canvas} role="img" aria-label={s.map ? "Tes quatre îles, vues de loin" : `Île en 3D : ${ABOUT[s.island]}`} />

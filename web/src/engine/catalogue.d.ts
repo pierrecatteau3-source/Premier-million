@@ -22,7 +22,7 @@ export interface Thing {
 
 export const PILIERS: PillarLook[];
 export const ILES: { nom: string }[];
-export const ANALYSE: number;
+export const ARENE: number;
 export const VOLCAN: number;
 export const OBJETS: Thing[];
 export const PAR_LIEU: Thing[][];

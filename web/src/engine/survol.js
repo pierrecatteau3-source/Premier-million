@@ -1,4 +1,4 @@
-import { ANALYSE, ILES, VIVANTES } from './scene.js';
+import { ARENE, ILES, VIVANTES } from './scene.js';
 import { DEUX_PI, lisser } from './rendu.js';
 import { Ile } from './ile.js';
 
@@ -50,6 +50,6 @@ Object.assign(Ile.prototype, {
   pivoter(a, duree) { const d = this.lacet, e = ((a - d + Math.PI) % DEUX_PI + DEUX_PI) % DEUX_PI - Math.PI; this.elan = 0; this.pivot = Math.abs(e) < 0.01 ? null : { k: this.actif, de: d, e, t: 0, duree }; if (this.fixe && this.pivot) { this.lacet = d + e; this.pivot = null; } },
   tournerIles(dt, t) {
     const q = this.pivot; if (q) { q.t = Math.min(1, q.t + dt / q.duree); this.lac[q.k] = angleDe(q, q.t); if (q.t >= 1 || q.k !== this.actif) this.pivot = null; } this.berce += ((this.film ? 0 : 1) - this.berce) * (1 - Math.exp(-dt * 3));
-    this.G.forEach((g, i) => { g.rotation.y = this.lac[i] + Math.sin(t * 0.22 + i * 1.7 * (i === ANALYSE ? 0 : 1)) * 0.13 * this.berce; });
+    this.G.forEach((g, i) => { g.rotation.y = this.lac[i] + Math.sin(t * 0.22 + i * 1.7 * (i === ARENE ? 0 : 1)) * 0.13 * this.berce; });
   },
 });

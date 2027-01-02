@@ -13,17 +13,17 @@ Object.assign(Ile.prototype, {
   /* serre : 0,27 pour le visage, 0,5 pour le voir en entier. null : la caméra remonte */
   regarder(serre) { this.faceV = serre ? 1 : 0; if (serre) { this.route = []; if (this.actif === 3) this.partir(0, -0.35, null); this.approcher('pio', serre); } else this.dezoomer(); },
   /* Une image carrée de son visage, sur fond transparent */
-  portrait(px) {
+  portrait(px, haut) {
     const N = px || 192, P = this.pio, v = this.v1, h = P.humeur, r = [P.tete.rotation.x, P.tete.rotation.z]; P.prendre('sourire'); P.tete.rotation.x = P.tete.rotation.z = 0; P.groupe.updateWorldMatrix(true, true); P.tete.getWorldPosition(v);
-    const s = P.groupe.getWorldScale(this.v2).x; v.y += 0.05 * s; const t = this.tirer(N * 2, N * 2, v, [0.3, 0.06, 1], 2.5 * s); P.prendre(h); P.tete.rotation.x = r[0]; P.tete.rotation.z = r[1];
+    const s = P.groupe.getWorldScale(this.v2).x; v.y += (haut ? 0.2 : 0.05) * s; const t = this.tirer(N * 2, N * 2, v, [0.3, 0.06, 1], (haut ? 3.7 : 2.5) * s); P.prendre(h); P.tete.rotation.x = r[0]; P.tete.rotation.z = r[1];
     const z = document.createElement('canvas'); z.width = z.height = N; const y = z.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(t, 0, 0, N, N); return z.toDataURL('image/png');
   },
   /* Le personnage en pied, comme dans un jeu de combat. cote : -1 à gauche, tourné vers la droite ; 1 à droite. pose : un nom de POSES */
-  lutteur(pose, cote, l, h) {
+  lutteur(pose, cote, l, h, haut) {
     const P = this.pio, A = POSES[pose], m = [P.corps, P.tete, ...P.jambes, ...P.bras], r = m.map((o) => o.rotation.toArray()), y = P.corps.position.y, H = P.humeur; P.prendre(A.humeur);
     /* le bras et la jambe d'attaque sont ceux du côté de l'adversaire */
-    const [avant, arriere] = cote < 0 ? [1, 0] : [0, 1], tour = (o, x, z) => o.rotation.set(x, 0, z || 0); tour(P.corps, A.corps); tour(P.tete, A.tete); tour(P.jambes[avant], A.jambes[0]); tour(P.jambes[arriere], A.jambes[1]); tour(P.bras[avant], A.bras[0], (avant ? 1 : -1) * A.ecart); tour(P.bras[arriere], A.bras[1], (arriere ? 1 : -1) * A.ecart); P.corps.position.y = y - A.plie;
-    P.groupe.updateWorldMatrix(true, true); const v = P.groupe.getWorldPosition(this.v1), s = P.groupe.getWorldScale(this.v2).x; v.y += 0.84 * s; const t = this.tirer(l, h, v, [cote * 0.8, 0.02, 0.62], 4.3 * s);
+    const [avant, arriere] = cote < 0 ? [1, 0] : [0, 1], tour = (o, x, z) => o.rotation.set(x, 0, z || 0); tour(P.corps, A.corps); tour(P.tete, A.tete); tour(P.jambes[avant], A.jambes[0]); tour(P.jambes[arriere], A.jambes[1]); tour(P.bras[avant], A.bras[0], (avant ? 1 : -1) * A.ecart); tour(P.bras[arriere], A.bras[1], (arriere ? 1 : -1) * A.ecart); P.corps.position.y = (P.lev || 0) - A.plie;
+    P.groupe.updateWorldMatrix(true, true); const v = P.groupe.getWorldPosition(this.v1), s = P.groupe.getWorldScale(this.v2).x; v.y += (haut ? 1.0 : 0.84) * s; const t = this.tirer(l, h, v, [cote * 0.8, 0.02, 0.62], (haut ? 5.1 : 4.3) * s);
     m.forEach((o, i) => o.rotation.fromArray(r[i])); P.corps.position.y = y; P.prendre(H); return t.toDataURL('image/png');
   },
   /* Photographie le personnage seul, sur fond transparent. Il pose dans la scène même : mêmes lumières, mêmes matières, rien à recompiler.

@@ -85,6 +85,8 @@ Object.assign(Ile.prototype, {
     const A = this.place[0], D = TERRES[this.monde2.terre]; VIVANTES.forEach((k) => { const q = new this.T.Group(), p = this.place[k], R = ILES[k].rayon; q.userData.vivant = true; g.add(q); for (let i = 0; i < n; i++) { const a = h(i * 5 + k * 31) * DEUX_PI, r = R + 3.9 + h(i * 7 + k * 13 + 2) * 5.5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (Math.cos(a - this.angleQuai(k)) > 0.86 || this.loinDesIles(x, z, k) < 2.6 || (D.source && Math.hypot(x - A.x - LAC[0], z - A.z - LAC[1]) < 5) || (D.fleuve && Math.abs(z - A.z - D.fleuve(x - A.x)) < D.lit + 1.2) || (this.monde2.vides || []).some((q) => Math.hypot(x - A.x - q[0], z - A.z - q[1]) < q[2]) || (k === 5 && Math.abs(x - p.x) < 3 && z < p.z) /* rien ne pousse au-dessus du volcan */) continue; f(q, x, this.surSol(x, z) - 0.06, z, i, k, h(i + k)); } fondre(this.T, q); q.traverse((o) => { o.castShadow = false; }); });
   },
   /* La plus grande taille permise : devant une île, rien ne doit la cacher */
+  /* un bâtiment posé ici se dresserait entre la caméra et une île */
+  masque(x, z) { return this.tailleMax(x, z) < 3; },
   tailleMax(x, z) { let e = 9; VIVANTES.forEach((k) => { const p = this.place[k], R = ILES[k].rayon, d = z - p.z; if (Math.abs(x - p.x) < R + 3.5 && d > R - 1 && d < 21) e = Math.min(e, (d - R + 1) * 0.17); }); return e; },
   /* Les ombres hors des îles : des taches douces posées sur le sol. La vraie lumière du soleil ne couvre que l'île du moment */
   tache(niv, x, z, a, b) { const t = this.terre.taches; (t[niv] || (t[niv] = [])).push([x, z, a, b]); },

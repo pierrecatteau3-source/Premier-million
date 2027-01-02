@@ -1,44 +1,19 @@
 import { Buffer } from "node:buffer";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Group, Me } from "@shared/api";
-import { stakeText, totalText, type Bet, type Slate } from "@shared/bets";
-import { askResults, parisDay, remindSaving, settleDue } from "../server/bets";
+import { stakeText, totalText } from "@shared/bets";
+import { askResults, remindSaving, settleDue } from "../server/bets";
 import { onSchedule } from "../server/index";
 import { fromBase64, notify, seal, toBase64 } from "../server/push";
-import { key, startServer } from "./server.helpers";
+import { DAY, inDays, startFriends, type Person } from "./server.helpers";
 
-type Server = Awaited<ReturnType<typeof startServer>>;
-type Person = ReturnType<Server["browser"]> & { id: string };
-const DAY = 86_400_000;
-let s: Server;
+type Friends = Awaited<ReturnType<typeof startFriends>>;
+let s: Friends["s"];
 let lou: Person, sam: Person, max: Person, zoe: Person, eve: Person;
-
-const signUp = async (pseudo: string, code: string, n: number): Promise<Person> => {
-  const b = s.browser(`5.0.0.${n}`);
-  return Object.assign(b, { id: (await b.post<Me>("/account", { pseudo, key: key(n), code })).body.id });
-};
+let slate: Friends["slate"], find: Friends["find"], send: Friends["send"], start: Friends["start"], wipe: Friends["wipe"];
 beforeAll(async () => {
-  s = await startServer();
-  lou = await signUp("Lou", "PREMIER-CODE", 1);
-  await lou.post("/groups", { name: "Les potes" });
-  const { code } = (await lou.get<Group[]>("/groups")).body[0]!;
-  [sam, max, zoe] = [await signUp("Sam", code, 2), await signUp("Max", code, 3), await signUp("Zoe", code, 4)];
-  eve = await signUp("Eve", "PREMIER-CODE", 5);
-  await eve.post("/groups", { name: "Ailleurs" });
+  ({ s, lou, sam, max, zoe, eve, slate, find, send, start, wipe } = await startFriends());
 });
 afterAll(() => s.stop());
-
-const slate = async (p: Person): Promise<Slate> => (await p.get<Slate>("/bets")).body;
-const find = async (p: Person, id: string): Promise<Bet | undefined> => (await slate(p)).bets.find((b) => b.id === id);
-const inDays = (n: number): string => parisDay(Date.now() + n * DAY);
-const send = (from: Person, to: Person, more: object = {}) => from.post<{ id: string; error: string }>("/bets", { to: to.id, text: "Je cours 10 km", stake: { euros: 5 }, endsOn: inDays(7), ...more });
-const start = async (from: Person, to: Person, more: object = {}): Promise<string> => {
-  const { id } = (await send(from, to, more)).body;
-  expect((await to.post(`/bets/${id}/answer`, { yes: true })).status).toBe(204);
-  return id;
-};
-/** Repart d'une ardoise vide */
-const wipe = () => s.DB.batch(["votes", "debts", "bets"].map((t) => s.DB.prepare(`DELETE FROM ${t}`)));
 
 describe("les défis", () => {
   it("se lance, s'accepte, se perd, et s'écrit dans l'ardoise", async () => {
@@ -129,7 +104,7 @@ describe("les défis", () => {
     await settleDue(s.env, Date.now() + 4 * DAY);
     expect((await find(lou, silent))!.why).toBe("silent");
     expect((await find(lou, claimed))!.state).toBe("claimed");
-    expect((await settleDue(s.env, Date.now() + 8 * DAY)).map((n) => [n.to, n.title])).toEqual([[sam.id, "Gagné !"], [lou.id, "Perdu"]]);
+    expect((await settleDue(s.env, Date.now() + 8 * DAY)).map((n) => [n.to, n.title])).toEqual([[sam.id, "Gagné, et la ceinture est à toi !"], [lou.id, "Perdu"]]);
     expect(await settleDue(s.env, Date.now() + 8 * DAY)).toEqual([]);
     expect((await find(lou, forgotten))!.state).toBe("on");
     await settleDue(s.env, Date.now() + 40 * DAY);
@@ -223,7 +198,7 @@ describe("les notifications", () => {
       const id = await start(lou, sam);
       await lou.post(`/bets/${id}/result`, { won: true });
       await sam.post(`/bets/${id}/result`, { won: false });
-      expect(inbox).toEqual([["Sam", "Lou te défie"], ["Lou", "Sam accepte ton défi"], ["Sam", "Lou dit que tu as perdu"], ["Lou", "Gagné !"]]);
+      expect(inbox).toEqual([["Sam", "Lou te défie"], ["Lou", "Sam accepte ton défi"], ["Sam", "Lou dit que tu as perdu"], ["Lou", "Gagné, et la ceinture est à toi !"]]);
       gone.now = true;
       await notify(s.env, [{ to: lou.id, title: "x", body: "y", open: "defis", tag: "z" }]);
       expect((await s.DB.prepare("SELECT COUNT(*) AS n FROM devices").first<{ n: number }>())!.n).toBe(1);

@@ -1,6 +1,32 @@
 import type { WorldId } from "./mondes-liste.js";
 import type { Avatar } from "./visages.js";
 
+/** À quoi ressemble quelqu'un : son personnage, et les objets qu'il porte. */
+export interface Look {
+  avatar: Avatar;
+  worn: readonly string[];
+}
+/** Ce que l'Arène ajoute à quelqu'un : la ceinture du champion, ou un chapeau de la honte (`figures.js`). */
+export interface Prize {
+  ceinture?: boolean;
+  bonnet?: string;
+}
+/** Un ami assis dans les gradins ou autour du feu. */
+export type Seated = Prize & { id: string; look: Look };
+interface Side {
+  nom: string;
+  img?: HTMLImageElement | undefined;
+}
+/** Ce que l'Arène montre. Seul ce qui change est refait. */
+export interface Arena {
+  champion: { nom: string; dit: string; look: Look; photo: HTMLImageElement | null; couleur: string; sombre: string } | null;
+  amis: Seated[];
+  /** Les deux adversaires sur le ring. « moi » : le personnage y monte lui-même */
+  duel: [string, string] | null;
+  /** `titre` : la ceinture est en jeu */
+  paris: { a: Side; b: Side; mise: string; titre: boolean }[];
+}
+
 /** Ce que le moteur demande à la page. */
 export interface Port {
   ile: number;
@@ -28,8 +54,6 @@ export interface Port {
 export class Ile {
   constructor(canvas: HTMLCanvasElement, view: HTMLElement, effects: "Doux" | "Normal" | "Max", port: Port);
   readonly pio: { refaire(look: Avatar): void };
-  /** Le temps qu'il fait : orage, et de combien d'années l'île Simulation regarde devant elle */
-  regler(weather: { orage?: boolean; futur?: number; annees?: number }): void;
   /** La montagne. `n` : drapeaux plantés ; `part` : avancée vers le suivant, de 0 à 1 ; `cache` : aucun drapeau montré */
   montrer(steps: { n: number; part: number; cache?: boolean }): void;
   /** Des confettis au-dessus d'un drapeau, du premier (0) au dernier (14) */
@@ -45,10 +69,27 @@ export class Ile {
   approcher(spot: string | null, tightness?: number): void;
   /** La caméra à hauteur de visage. 0,24 : de près ; 0,36 : en pied ; null : elle remonte */
   regarder(tightness: number | null): void;
-  /** Son visage, en image carrée à fond transparent */
-  portrait(size?: number): string;
+  /** L'Arène : la statue, les gradins, le ring et le tableau des paris */
+  garnir(arena: Arena): void;
+  /** Ceux qui s'assoient autour du feu de l'Accueil, trois au plus */
+  veillee(friends: Seated[]): void;
+  /** Ce que le personnage porte en plus de sa tenue, tant que ça dure */
+  decorerPio(prize: Prize): void;
+  /** Il prête son corps à quelqu'un le temps de quelques images, puis redevient lui-même */
+  preter<T>(someone: Prize & { look: Look }, shoot: (engine: Ile) => T): T;
+  sonner(): void;
+  /** Monte sur le ring dès qu'un combat l'y attend */
+  auRing: boolean;
+  /** Il est sur le ring : sa bulle se décale */
+  readonly surRing: boolean;
+  partir(x: number, z: number, then: null): void;
+  sauter(height: number, speed: number): void;
+  /** Où est sa tête à l'écran, en pixels dans la vue */
+  tete(): { x: number; y: number };
+  /** Son visage, en image carrée à fond transparent. `high` : avec de la place pour un chapeau */
+  portrait(size?: number, high?: boolean): string;
   /** Le personnage en pied, dans une pose de jeu de combat. `side` : -1 à gauche, tourné vers la droite ; 1 à droite */
-  lutteur(pose: "garde" | "garde2" | "gagne" | "perd", side: -1 | 1, width: number, height: number): string;
+  lutteur(pose: "garde" | "garde2" | "gagne" | "perd", side: -1 | 1, width: number, height: number, high?: boolean): string;
   changerMonde(world: WorldId, level: number): void;
   /** Le volcan dort jusqu'au quinzième succès */
   reveiller(awake: boolean, instantly?: boolean): void;

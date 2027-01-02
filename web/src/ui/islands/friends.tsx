@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import type { Group, GroupMember } from "@shared/api";
-import type { Player } from "@shared/bets";
+import type { Belt, Player } from "@shared/bets";
 import { useApp } from "@/data/app";
+import { useBets } from "../betList";
 import { game, useGame, type Friend } from "../game";
 import { groups, useGroups } from "../groupList";
 
@@ -23,6 +24,16 @@ export function useFriends(): { friends: GroupMember[]; loaded: boolean; error: 
   return { friends, loaded: !!list, error };
 }
 
+/** Le groupe de l'Arène, sa ceinture, et les autres membres. */
+export function useArena(): { group: Group | null; belt: Belt | null; rivals: GroupMember[] } {
+  useGame();
+  useGroups();
+  useBets();
+  const { me } = useApp();
+  const { group, belt } = game.arena();
+  return { group, belt, rivals: group?.members.filter((m) => m.id !== me?.id) ?? [] };
+}
+
 /** Le visage de quelqu'un, ou son initiale. */
 export function Face({ who, level }: { who: Player; level?: number }) {
   const { faces } = useGame();
@@ -31,11 +42,12 @@ export function Face({ who, level }: { who: Player; level?: number }) {
   return <span className="buste">{face ? <img src={face} alt="" width={64} height={64} /> : <i className="jeu" aria-hidden="true">{who.pseudo[0]!.toUpperCase()}</i>}{level !== undefined && <b className="jeu num" aria-label={`Niveau ${level}`}>{level}</b>}</span>;
 }
 
-/** Choisir un ami. */
-export function FriendPicker({ friends, value, onChange }: { friends: GroupMember[]; value: string; onChange: (id: string) => void }) {
+/** Choisir un ami. `children` : un choix de plus, après eux. */
+export function FriendPicker({ label = "Ton adversaire", friends, value, onChange, children }: { label?: string; friends: GroupMember[]; value: string; onChange: (id: string) => void; children?: ReactNode }) {
   return (
-    <div role="group" aria-label="Ton adversaire" className="bande">
+    <div role="group" aria-label={label} className="bande">
       {friends.map((m) => <button key={m.id} type="button" aria-pressed={m.id === value} onClick={() => onChange(m.id)}><Face who={m} /><span className="o-coupe">{m.pseudo}</span></button>)}
+      {children}
     </div>
   );
 }

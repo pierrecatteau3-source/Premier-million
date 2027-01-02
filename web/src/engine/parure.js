@@ -1,4 +1,4 @@
-import { ANALYSE } from './scene.js';
+import { ARENE } from './scene.js';
 import { ACIER, BOIS, CORPS, CUIR, F0, L0, M0, MODELES, OBJETS, OR, PI, T0, V0 } from './objets.js';
 import { fondre, lisser, rebond } from './rendu.js';
 import { meche } from './cheveux.js';
@@ -86,9 +86,10 @@ Object.assign(Ile.prototype, {
   jaillir(g) { const T = this.T, n = 34, m = new T.InstancedMesh(new T.CylinderGeometry(0.042, 0.042, 0.012, 14), this.or3, n), M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), s = new T.Vector3(); m.frustumCulled = false; m.castShadow = true; g.add(m); const f = (t) => { for (let i = 0; i < n; i++) { const u = (t * 0.62 + i / n) % 1, w = i * 2.399, x = u * 1.15, r = 0.42 * x; m.setMatrixAt(i, M.compose(v.set(Math.cos(w) * r, 0.84 + 2.35 * x - 2.6 * x * x, Math.sin(w) * r), q.setFromEuler(e.set(t * 5 + i, i, t * 3)), s.setScalar(lisser(0, 0.08, u) * lisser(1, 0.94, u) + 0.001))); } m.instanceMatrix.needsUpdate = true; }; f(0.3); return f; },
 
   /* ── Pio s'habille ── */
-  /* mis, acquis : un oui ou non par objet ; etal : l'objet de chaque socle, un par emplacement de Pio, ou -1 ; essai : un objet, ou une liste, montré avant d'être gagné */
+  /* Sous un chapeau de la honte, rien d'autre sur la tête ; avec des gants de boxe, rien dans les mains.
+     mis, acquis : un oui ou non par objet ; etal : l'objet de chaque socle, un par emplacement de Pio, ou -1 ; essai : un objet, ou une liste, montré avant d'être gagné */
   habiller(mis, acquis, etal, essai) {
-    this.tenue = [mis, acquis, etal, essai]; this.medailler(acquis); if (!this.etals) return; if (!this.sur) this.sur = OBJETS.map(() => false); const es = [].concat(essai).filter((i) => i >= 0), veut = OBJETS.map((o, i) => es.includes(i) || (mis[i] && acquis[i] && !(o.lieu < CORPS && es.some((n) => OBJETS[n].lieu === o.lieu))));
+    this.tenue = [mis, acquis, etal, essai]; this.medailler(acquis); if (!this.etals) return; if (!this.sur) this.sur = OBJETS.map(() => false); const es = [].concat(essai).filter((i) => i >= 0), veut = OBJETS.map((o, i) => !(!this.preteur && ((o.lieu === 0 && this.pareO && this.pareO.bonnet) || (o.lieu === 5 && this.surRing))) && (es.includes(i) || (mis[i] && acquis[i] && !(o.lieu < CORPS && es.some((n) => OBJETS[n].lieu === o.lieu)))));
     this.etals.forEach((q, j) => { const n = etal[j], plein = n >= 0; if (q.n !== n) { q.n = n; q.e.clear(); q.anim = null; if (plein) { const g = this.exposer(n, false); q.e.add(g); q.anim = g.userData.anim; } q.k = this.fixe ? 1 : 0; } q.plein = q.e.visible = q.lu.visible = plein; });
     let change = false; veut.forEach((v, i) => { if (v === this.sur[i]) return; if (OBJETS[i].lieu < CORPS) { this.sur[i] = v; change = true; this.enfiler(i, v); } else if (this.poser(i, v)) this.sur[i] = v; }); if (change) this.ajusterPio(); if (this.fixe) this.lancer();
   },
@@ -99,9 +100,9 @@ Object.assign(Ile.prototype, {
   },
   /* Ce qui change sur Pio lui-même : cheveux, bras, étoffe, chaussures, hauteur, copain */
   ajusterPio() {
-    const P = this.pio, l = OBJETS.filter((o, i) => o.lieu < CORPS && this.sur[i]), F = l.map((o) => this.fiche(o.n)), casque = l.some((o) => o.id === 'balance'); P.coiffer(casque); if (F.some((f) => f.cache)) P.meches.visible = false; P.pose = (F.find((f) => f.pose) || {}).pose || ''; P.lev = (F.find((f) => f.lev) || {}).lev || 0;
+    const P = this.pio, sur = this.sur || [], l = OBJETS.filter((o, i) => o.lieu < CORPS && sur[i]), F = l.map((o) => this.fiche(o.n)), casque = l.some((o) => o.id === 'balance'); P.coiffer(casque); const h = !this.preteur && this.pareO && this.pareO.bonnet && this.bonnets[this.pareO.bonnet]; if (F.some((f) => f.cache) || (h && h.userData.cache)) P.meches.visible = false; P.pose = (F.find((f) => f.pose) || {}).pose || ''; P.lev = (F.find((f) => f.lev) || {}).lev || 0;
     const t = F.find((f) => f.tissus), s = F.find((f) => f.souliers); P.vetir(Object.assign({}, t ? this.etoffes(t) : {}, s ? this.etoffes(s) : {})); const c = l.find((o) => this.fiche(o.n).copain), n = c ? c.n : -1; if (!this.copain || this.copain.n !== n) this.copain = c ? { n: n, g: this.portes[n], f: this.fiche(n).copain, neuf: true, v: 0 } : null; if (this.copain && this.copain.g.parent !== this.G[this.actif]) this.G[this.actif].add(this.copain.g);
-    if (!this.fixe && this.saut >= 1 && this.actif === 3) this.sauter(0.45, 2.8);
+    if (!this.fixe && this.saut >= 1 && this.actif === 3 && !this.preteur) this.sauter(0.45, 2.8);
   },
   /* Le copain suit son maître : juste derrière en marche, à sa gauche à l'arrêt. Sur la montagne, il reste sur le chemin */
   suivre(t, dt) {

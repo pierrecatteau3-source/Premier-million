@@ -2,7 +2,7 @@ import type { Slate } from "@shared/bets";
 import { api, ServerError } from "@/data/api";
 import { app, useApp } from "@/data/app";
 import { Store, useStore } from "@/data/store";
-import { waiting } from "@/domain/bets";
+import { calls, waiting } from "@/domain/bets";
 import { groups } from "./groupList";
 import { nav } from "./nav";
 
@@ -77,9 +77,9 @@ class Bets extends Store<BetsState> {
 
 export const bets = new Bets();
 export const useBets = (): BetsState => useStore(bets);
-/** Combien de choses m'attendent. */
-export function useWaiting(): number {
+/** Combien de choses m'attendent : à l'Arène, et en tout avec les dettes à confirmer. */
+export function useWaiting(): { arena: number; all: number } {
   const { slate } = useBets();
   const { me, view } = useApp();
-  return slate && me ? waiting(slate, me.id, view.ledger.today) : 0;
+  return slate && me ? { arena: calls(slate, me.id, view.ledger.today), all: waiting(slate, me.id, view.ledger.today) } : { arena: 0, all: 0 };
 }

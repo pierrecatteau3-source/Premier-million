@@ -1,6 +1,6 @@
 import { balance, sum, TOLERANCE, weights, type Balance } from "./analysis";
 import { asideGoal, chapterOf } from "./chapters";
-import { addDays, addMonths, endOfMonth, mondayOf, monthOf, weekday } from "./dates";
+import { addDays, addMonths, dayAndMonth, endOfMonth, mondayOf, monthOf, weekday } from "./dates";
 import { eur, proportion } from "./format";
 import { PILLARS, type Asset, type Facts, type PerPillar } from "./types";
 import type { Ledger } from "./valuation";
@@ -217,4 +217,23 @@ export function finished(facts: Known, ledger: Ledger, { week, month }: Quests, 
   const last = priced ? restrained(facts, ledger) : null;
   const done = [...week, ...(priced ? month : [])].filter((q) => q.done).map((q) => q.id);
   return [...new Set([...done, ...crossed(facts, ledger, before), ...(last ? [last] : []), ...(priced ? paidLate(facts, ledger) : [])])].filter((id) => !(id in facts.progress.quests));
+}
+
+/** Un pari à proposer à un ami : tenir sa propre quête. Il ne dit aucun montant. */
+export interface Dare {
+  text: string;
+  pitch: string;
+  until: string;
+}
+/** Le versement du mois d'abord, puis les quêtes du mois. null : il n'y a rien à tenir, ou plus le temps. */
+export function dareOf({ profile, movements }: Pick<Facts, "profile" | "movements">, { month }: Quests, today: string): Dare | null {
+  const now = monthOf(today);
+  const end = endOfMonth(now);
+  if (today >= end) return null;
+  if (profile.monthlySaving > 0 && !movements.some((m) => m.type === "buy" && monthOf(m.date) === now)) {
+    const usual = `${now}-${String(profile.savingDay).padStart(2, "0")}`;
+    const until = profile.savingDay && usual > today && usual < end ? usual : end;
+    return { text: `Je fais mon versement du mois avant le ${dayAndMonth(until)}`, pitch: `Parie une pizza que tu verses avant le ${dayAndMonth(until)}`, until };
+  }
+  return month.some((q) => !q.done) ? { text: `Je finis mes quêtes du mois avant le ${dayAndMonth(end)}`, pitch: `Parie une pizza que tu finis tes quêtes avant le ${dayAndMonth(end)}`, until: end } : null;
 }

@@ -12,7 +12,8 @@ test("les noms d'ETF sont raccourcis, les autres ne bougent pas", () => {
 });
 
 test("les espaces devant la ponctuation française ne se coupent plus", () => {
-  expect(french("Mon idée : 220 € ! « Oui » ?")).toBe("Mon idée\u00a0: 220 €\u00a0! «\u00a0Oui\u00a0»\u00a0?");
+  expect(french("Mon idée : 220 € ! « Oui » ?")).toBe("Mon idée\u00a0: 220\u00a0€\u00a0! «\u00a0Oui\u00a0»\u00a0?");
+  expect(french(" %, ce serait 17 %.")).toBe("\u00a0%, ce serait 17\u00a0%.");
   expect(french("a ?? b")).toBe("a ?? b");
 });
 

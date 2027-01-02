@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { account } from "./account";
+import { belts } from "./belts";
 import { askResults, bets, debts, remindSaving, settleDue } from "./bets";
 import { brokers } from "./brokers";
 import { UserError, type AppEnv } from "./env";
 import { groups } from "./groups";
+import { polls } from "./polls";
 import { prices } from "./prices";
 import { notify, push } from "./push";
 import { DAY } from "./security";
@@ -23,6 +25,8 @@ app.route("/brokers", brokers);
 app.route("/groups", groups);
 app.route("/bets", bets);
 app.route("/debts", debts);
+app.route("/polls", polls);
+app.route("/belts", belts);
 app.route("/push", push);
 app.route("/prices", prices);
 

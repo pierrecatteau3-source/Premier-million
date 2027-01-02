@@ -16,12 +16,28 @@ const line = (min: number, max: number, error: string) => z.string().check(z.tri
 const stakeUpTo = (max: number) => z.union([z.strictObject({ euros: z.int().check(z.minimum(1), z.maximum(max)) }), z.strictObject({ thing: line(2, THING_LENGTH, "Dis ce qui est en jeu") })]);
 const daySchema = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/), z.refine((d) => !Number.isNaN(Date.parse(d))));
 
-export const betSchema = z.object({ to: z.uuid(), text: line(3, BET_LENGTH, "Écris ton pari d'abord"), stake: stakeUpTo(MAX_STAKE), endsOn: daySchema });
+const questionSchema = line(3, BET_LENGTH, "Écris ton pari d'abord");
+
+/** `double` : la dette remise en jeu à quitte ou double. La mise est alors celle de la dette */
+export const betSchema = z.object({ to: z.uuid(), text: questionSchema, stake: z.optional(stakeUpTo(MAX_STAKE)), endsOn: daySchema, double: z.optional(z.uuid()) }).check(z.refine((b) => !!b.stake !== !!b.double));
 export const answerSchema = z.object({ yes: z.boolean() });
 export const resultSchema = z.object({ won: z.boolean() });
 export const voteSchema = z.object({ for: z.uuid() });
 /** Une dette notée sans pari. `iOwe` : c'est moi qui dois */
 export const debtSchema = z.object({ with: z.uuid(), iOwe: z.boolean(), text: line(2, BET_LENGTH, "Dis pourquoi"), stake: stakeUpTo(MAX_BETWEEN) });
+
+/** Une question à tout un groupe. `yes` : le camp de celui qui la pose */
+export const pollSchema = z.object({ group: z.uuid(), text: questionSchema, stake: stakeUpTo(MAX_STAKE), endsOn: daySchema, yes: z.boolean() });
+export const sideSchema = z.object({ yes: z.boolean() });
+
+/** Les chapeaux de la honte, dessinés dans `engine/figures.js`. */
+export const HATS = ["ane", "ventouse", "caca", "poulet"] as const;
+export type Hat = (typeof HATS)[number];
+export const hatSchema = z.object({ victim: z.nullable(z.uuid()), hat: z.enum(HATS) });
+/** La photo scotchée sur la statue : un petit JPEG, en base 64. */
+export const PHOTO_WIDTH = 452;
+export const PHOTO_HEIGHT = 480;
+export const photoSchema = z.object({ photo: z.nullable(z.string().check(z.maxLength(200_000), z.regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/))) });
 
 export interface Player {
   id: string;
@@ -46,6 +62,11 @@ export interface Bet {
   myVote: string | null;
   /** Il a changé depuis la dernière fois que je l'ai ouvert */
   fresh: boolean;
+  /** Une dette y est jouée à quitte ou double. `erased` : celui qui devait a gagné, il ne doit plus rien */
+  double: boolean;
+  erased: boolean;
+  /** Ce que ce pari a fait de la ceinture. first : elle était libre. taken : prise au champion. dodged : deux défis refusés de suite */
+  crown: "first" | "taken" | "dodged" | null;
   createdAt: number;
 }
 
@@ -58,21 +79,74 @@ export interface Debt {
   stake: Stake;
   /** asked : celui qui doit ne l'a pas encore confirmé */
   state: "asked" | "open";
+  /** Le pari qui l'a créée */
+  bet: string | null;
+  /** Un quitte ou double est en cours dessus */
+  doubling: boolean;
   createdAt: number;
 }
+
+/** La ceinture d'un groupe. Elle se prend en battant celui qui la porte. */
+export interface Belt {
+  group: string;
+  holder: Player;
+  since: number;
+  defenses: number;
+  /** Les défis refusés de suite. Au deuxième, elle change de mains */
+  refused: number;
+  victim: string | null;
+  hat: Hat | null;
+  /** Le moment où la photo a été scotchée */
+  photo: number | null;
+}
+/** Sans défense pendant ce temps, la ceinture est remise en jeu. */
+export const BELT_DAYS = 30;
+
+/** La question d'un groupe. on : on prend parti, puis on dit ce qui s'est passé. done : fini. off : sans résultat */
+export interface Poll {
+  id: string;
+  group: string;
+  from: Player;
+  text: string;
+  stake: Stake;
+  endsOn: string;
+  state: "on" | "done" | "off";
+  answer: boolean | null;
+  /** Chacun, son camp, et ce qu'il dit du résultat */
+  sides: (Player & { yes: boolean; says: boolean | null })[];
+  createdAt: number;
+}
+
 export interface Slate {
   bets: Bet[];
   debts: Debt[];
+  polls: Poll[];
+  belts: Belt[];
+  /** Mes victoires, puis celles de chaque ami */
+  records: Record<string, [mine: number, theirs: number]>;
 }
 
 /** « 5 € », « une pizza ». */
 export const stakeText = (s: Stake): string => ("euros" in s ? `${s.euros}\u00a0€` : s.thing);
 
+const DOUBLES: Record<string, string> = Object.fromEntries(Object.entries(THINGS).map(([one, many]) => [one, `deux ${many}`]));
+const HALVES: Record<string, string> = Object.fromEntries(Object.entries(DOUBLES).map(([one, two]) => [two, one]));
+/** La chose toute simple derrière une mise doublée, et combien il y en a. */
+export const unfold = (thing: string): [name: string, count: number] => (HALVES[thing] ? [HALVES[thing], 2] : [thing, 1]);
+/** « 10 € » devient « 20 € », « une pizza » devient « deux pizzas ». */
+export const twice = (s: Stake): Stake => ("euros" in s ? { euros: s.euros * 2 } : { thing: DOUBLES[s.thing] ?? `deux fois ${s.thing}` });
+/** Une dette se double tant que la mise reste permise, et une chose une seule fois. */
+export const canDouble = (d: Pick<Debt, "stake" | "state" | "doubling">): boolean => d.state === "open" && !d.doubling && ("euros" in d.stake ? d.stake.euros <= MAX_STAKE : !d.stake.thing.startsWith("deux "));
+
 /** Le total d'une colonne : les euros ensemble, puis chaque chose comptée. */
 export function totalText(stakes: readonly Stake[]): string {
   const euros = stakes.reduce((sum, s) => sum + ("euros" in s ? s.euros : 0), 0);
   const things = new Map<string, number>();
-  for (const s of stakes) if ("thing" in s) things.set(s.thing, (things.get(s.thing) ?? 0) + 1);
+  for (const s of stakes) {
+    if (!("thing" in s)) continue;
+    const [name, n] = unfold(s.thing);
+    things.set(name, (things.get(name) ?? 0) + n);
+  }
   const parts = [...(euros || !things.size ? [`${euros}\u00a0€`] : []), ...[...things].map(([name, n]) => (n === 1 ? name : `${n}\u00a0${THINGS[name] ?? `fois ${name}`}`))];
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts.at(-1)!}` : parts[0]!;
 }

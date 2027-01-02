@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { app, useApp } from "@/data/app";
-import { eur, num } from "@/domain/format";
-import { inTodaysMoney, monthsUntil, monthsUntilReal, savingFor, scenarios } from "@/domain/future";
+import { about, eur, num } from "@/domain/format";
+import { fallOf, grow, inTodaysMoney, monthsUntil, monthsUntilReal, recovery, savingFor, scenarios, type Way } from "@/domain/future";
 import { baseOf } from "../islands/base";
 import { nav } from "../nav";
 import { Dialog } from "../parts/Dialog";
 import { COLORS, LINE } from "../tool/scale";
-import { goalName, myGoal, rateText, whenIs, yearIn } from "../words";
+import { duration, goalName, myGoal, rateText, whenIs, yearIn } from "../words";
 import { GoalChart } from "./GoalChart";
 import { Lines, Part } from "./Lines";
 
@@ -44,6 +44,11 @@ export function GoalCard() {
   );
 }
 
+const WAYS: Record<Way["id"], string> = { sell: "Tu vends tout", wait: "Tu ne touches à rien", keep: "Tu continues de verser" };
+/** Ce que change une baisse des frais, en points par an. */
+const CUTS = [0.5, 1, 1.5];
+const FAR = 20;
+
 /** Derrière la date : l'épargne à essayer, les trois scénarios, et ce que vaudra vraiment la somme. */
 export function GoalDetail({ onClose }: { onClose: () => void }) {
   const { goal, birthYear, wealth, base, ways, today } = useRoute();
@@ -53,6 +58,7 @@ export function GoalDetail({ onClose }: { onClose: () => void }) {
   const months = monthsUntil(goal, route);
   const real = monthsUntilReal(goal, route);
   const done = wealth >= goal;
+  const { pillars, value } = useApp().view.context;
   /* Le curseur ne change rien dans tes infos sans le demander */
   const keep = (): void => {
     app.commit((f) => ({ ...f, profile: { ...f.profile, monthlySaving: saving } }));
@@ -84,6 +90,8 @@ export function GoalDetail({ onClose }: { onClose: () => void }) {
           <Lines lines={[{ name: `${myGoal(goal)}, en ${yearIn(months, today)}, vaudra`, value: `${eur(Math.round(inTodaysMoney(goal, months) / 1000) * 1000)} d'aujourd'hui` }, { name: `L'équivalent de ${goalName(goal)} d'aujourd'hui`, value: whenIs(real, today, birthYear) }]} />
         </Part>
       )}
+      {value > 0 && fallOf(pillars) > 0.005 && <Part title="Après une chute, pour retrouver ton total"><Lines lines={recovery(pillars, saving).map((w) => ({ name: WAYS[w.id], value: w.months === null ? "plus de 50 ans" : duration(w.months) }))} /></Part>}
+      {value > 0 && <Part title={`Avec moins de frais, dans ${FAR} ans`}><Lines lines={CUTS.map((cut) => ({ name: `${num(cut, cut % 1 ? 1 : 0)} % de frais en moins par an`, value: `+${about(grow(route, FAR) - grow(route, FAR, route.rate - cut / 100))}` }))} /></Part>}
     </Dialog>
   );
 }

@@ -45,9 +45,9 @@ Object.assign(Ile.prototype, {
   /* La caméra s'approche d'une cible et la suit. Sans nom, elle revient */
   approcher(nom, serre) {
     const c = nom ? this.cible(this.actif, nom) : null; if (!c) { this.suivie = null; this.dezoomer(); return; }
-    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; /* les drapeaux se voient de face */ if (/^d\d/.test(nom)) this.pivoter(0, 1.1); if (this.fixe) this.lancer();
+    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.centre = c !== this.cPio; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; /* les drapeaux se voient de face */ if (/^d\d/.test(nom)) this.pivoter(0, 1.1); if (this.fixe) this.lancer();
   },
-  /* Place prise par un panneau, en pixels, à droite et en bas : l'île se décale pour rester visible */
+  /* Place prise par un panneau, en pixels, à droite et en bas : l'île se décale pour rester visible. Sur un téléphone, l'objet choisi se place au milieu de ce qui reste */
   caler(droite, bas) { this.calX = droite / 2; this.calY = bas / 2; if (this.neuve && this.t < 1) { this.decX = this.calX; this.decY = this.calY || (this.large ? 0 : this.h * -0.085); this.cadre = -1; } if (this.fixe) this.lancer(); },
   /* Le nom choisi au clavier, s'il y en a un */
   clavier() { const f = document.activeElement; return f && this.vue.contains(f) && f.hasAttribute('data-c') && f.matches(':focus-visible') ? f.getAttribute('data-c') : ''; },
@@ -61,12 +61,14 @@ Object.assign(Ile.prototype, {
   },
   /* À chaque image : la cible sous le curseur, la caméra qui suit, les lumières */
   veiller(dt) {
-    const v = this.v3, f = this.fixe ? 1 : 1 - Math.exp(-dt * 7), dx = (this.calX - this.decX) * f, fa = (this.faceV - this.face) * (this.fixe ? 1 : f * 0.7), dy = ((this.calY || (this.large ? 0 : this.h * -0.085)) - this.decY) * f; if (Math.abs(dx) + Math.abs(dy) > 0.02) { this.decX += dx; this.decY += dy; this.cadre = -1; } this.face = Math.abs(fa) < 0.0004 ? this.faceV : this.face + fa;
+    const v = this.v3, f = this.fixe ? 1 : 1 - Math.exp(-dt * 7), dx = (this.calX - this.decX) * f, fa = (this.faceV - this.face) * (this.fixe ? 1 : f * 0.7), dy = ((this.calY ? this.calY + (this.centre && !this.large ? this.h * 0.21 : 0) : this.large ? 0 : this.h * -0.085) - this.decY) * f; if (Math.abs(dx) + Math.abs(dy) > 0.02) { this.decX += dx; this.decY += dy; this.cadre = -1; } this.face = Math.abs(fa) < 0.0004 ? this.faceV : this.face + fa;
     if (this.lieu >= 0 && !this.tr && !this.film && (this.fixe || this.tic % 3 === 0)) { const n = this.souris ? '' : this.clavier(); if (this.souris) this.montrerCible(this.nomSous(this.souris.x, this.souris.y)); else if (n || this.auClavier) this.montrerCible(n); this.auClavier = !!n; }
     if (this.suivie && !this.tr && this.lieu === this.actif) { this.suivie.zone.getWorldPosition(v); this.versV.set(v.x, v.y - (this.large ? 0.05 : 0.25), v.z); }
     if (this.mAura) this.mAura.uniforms.k.value = 0.85 + Math.sin(this.t * 4.2) * 0.25; const c = this.cVue, A = this.anneau, on = c && this.lieu >= 0 && !this.film ? 1 : 0; this.anneauK += (on - this.anneauK) * (this.fixe ? 1 : 1 - Math.exp(-dt * 12)); A.visible = this.anneauK > 0.02;
     if (c && c.zone.parent) { const u = c.zone.userData, h = (u.h || 1) * (c.zone.scale.y || 1), r = Math.min(1.5, u.r || 1.2); c.zone.getWorldPosition(v); A.position.set(v.x, v.y - h / 2 + 0.04, v.z); this.anneauR = r * 1.08; } A.scale.setScalar(this.anneauR * (0.8 + 0.2 * this.anneauK) * (1 + Math.sin(this.t * 4.2) * 0.02)); A.children.forEach((m, i) => { m.material.opacity = this.anneauK * [0.9, 0.42][i]; });
   },
+  /* Où est sa tête, en pixels dans la vue. Un chapeau la rehausse */
+  tete() { const v = this.cPio.ancre.getWorldPosition(this.v9 || (this.v9 = new this.T.Vector3())); v.y += this.pareO && this.pareO.bonnet ? 0.62 : 0.06; v.project(this.cam); return { x: (v.x * 0.5 + 0.5) * this.w, y: (-v.y * 0.5 + 0.5) * this.h }; },
   /* Pio, l'anneau de lumière, et les objets neufs de chaque île. Appelé une fois toutes les îles bâties */
   touches() {
     const T = this.T, P = this.pio.groupe, z = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 1.5, 10), this.mCible || (this.mCible = new T.MeshBasicMaterial({ visible: false }))), a = new T.Object3D(); z.position.y = 0.72; z.userData = { nom: 'pio', vivant: true, h: 1.5, r: 0.42 }; a.position.y = 1.62; P.add(z, a); this.cPio = { zone: z, ancre: a, aura: null };

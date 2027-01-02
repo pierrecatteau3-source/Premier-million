@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { afterStorm, BASE_RATE, fallOf, grow, inTodaysMoney, monthsToward, monthsUntil, monthsUntilReal, rateOf, recovery, savingFor, scenarios, yearly, YEARS } from "@/domain/future";
+import { afterStorm, BASE_RATE, fallOf, grow, inTodaysMoney, monthsToward, monthsUntil, monthsUntilReal, rateOf, recovery, savingFor, scenarios, yearly } from "@/domain/future";
 
 const base = { value: 10_000, aside: 2_000, saving: 200, rate: BASE_RATE };
 
 describe("Le futur", () => {
   it("part d'aujourd'hui, et ne suppose aucun rendement à l'argent de côté", () => {
-    expect(YEARS[0]).toBe(0);
     expect(grow(base, 0)).toBe(12_000);
     expect(grow({ ...base, value: 0, saving: 0 }, 30)).toBe(2_000);
   });

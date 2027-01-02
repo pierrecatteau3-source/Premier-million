@@ -1,10 +1,10 @@
-import { ANALYSE, ILES, VIVANTES, VOLCAN } from './scene.js';
+import { ARENE, ILES, VIVANTES, VOLCAN } from './scene.js';
 import { fondre, lisser } from './rendu.js';
 import { Ile } from './ile.js';
 
 /* ───────── La navette : elle attend au bout du ponton et emmène le personnage d'une île à l'autre ─────────
    Chaque monde a la sienne. Le modèle regarde vers +z ; `place` : où l'on se tient, `assis` : à califourchon */
-const QUAIS = { 0: 0.5, [ANALYSE]: 2.45, 3: 0.57, [VOLCAN]: 0.42 }, LONG = 2.3, NIVEAU = -0.5;
+const QUAIS = { 0: 0.5, [ARENE]: 2.45, 3: 0.57, [VOLCAN]: 0.42 }, LONG = 2.3, NIVEAU = -0.5;
 const MODELES_NAV = {
   /* Ciel : une mini-roquette qu'on chevauche */
   roquette: {

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { groupNameSchema, joinSchema, type Group } from "@shared/api";
 import { cleanCode } from "@shared/codes";
 import { readProgress, type ProgressRow } from "./account";
+import { leaveBelts } from "./belts";
 import { readBody, UserError, type AppEnv, type Ctx } from "./env";
 import { callerIp, countAttempt, MINUTE, randomCode } from "./security";
 import { requireSession } from "./session";
@@ -30,6 +31,7 @@ export async function handOver(c: Ctx, userId: string, groupId?: string): Promis
   const only = groupId ? "AND id = ?2" : "";
   const bind = groupId ? [userId, groupId] : [userId];
   await c.env.DB.batch([
+    ...leaveBelts(c.env, userId, groupId),
     c.env.DB.prepare(
       `UPDATE groups SET owner_id = (SELECT user_id FROM members WHERE group_id = groups.id AND user_id <> ?1 ORDER BY joined_at, user_id LIMIT 1)
        WHERE owner_id = ?1 ${only} AND EXISTS (SELECT 1 FROM members WHERE group_id = groups.id AND user_id <> ?1)`,
@@ -111,12 +113,12 @@ groups.delete("/:id/members/:userId", async (c) => {
   const id = await requireOwner(c);
   const userId = c.req.param("userId");
   if (userId === c.get("user").id) throw new UserError(400, "Pour partir toi-même, quitte le groupe");
-  await c.env.DB.prepare("DELETE FROM members WHERE group_id = ? AND user_id = ?").bind(id, userId).run();
+  await c.env.DB.batch([...leaveBelts(c.env, userId, id), c.env.DB.prepare("DELETE FROM members WHERE group_id = ? AND user_id = ?").bind(id, userId)]);
   return c.body(null, 204);
 });
 
 groups.delete("/:id", async (c) => {
   const id = await requireOwner(c);
-  await c.env.DB.batch(["DELETE FROM members WHERE group_id = ?", "DELETE FROM groups WHERE id = ?"].map((sql) => c.env.DB.prepare(sql).bind(id)));
+  await c.env.DB.batch(["DELETE FROM belts WHERE group_id = ?", "DELETE FROM sides WHERE poll_id IN (SELECT id FROM polls WHERE group_id = ?)", "DELETE FROM polls WHERE group_id = ?", "DELETE FROM members WHERE group_id = ?", "DELETE FROM groups WHERE id = ?"].map((sql) => c.env.DB.prepare(sql).bind(id)));
   return c.body(null, 204);
 });

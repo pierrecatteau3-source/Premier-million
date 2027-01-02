@@ -1,4 +1,4 @@
-import { ANALYSE, ILES, SCENE, VIVANTES, VOLCAN } from './scene.js';
+import { ARENE, ILES, SCENE, VIVANTES, VOLCAN } from './scene.js';
 import { CORPS, F0, L0, M0, T0, V0 } from './objets.js';
 import { DEUX_PI, HASARD, bruitL, fondre, lisser, rebond } from './rendu.js';
 import { Ile } from './ile.js';
@@ -11,7 +11,7 @@ Object.assign(Ile.prototype, {
   batir() {
     const T = this.T; this.sols = []; this.themes = []; this.sautH = 1.9; this.sautV = 1.6; this.preparerSol();
     const or = new T.MeshBasicMaterial({ color: 0xffb93a }); or.color.multiplyScalar(1.25); this.liens = new T.InstancedMesh(new T.SphereGeometry(0.15, 10, 8), or, 56); this.liens.frustumCulled = false; this.liens.visible = false; this.sc.add(this.liens);
-    const l = [this.accueil, this.simulation, this.vestiaire, this.volcan, this.decors, this.touches, this.pontons, this.paysage, () => { this.G[this.actif].add(this.air); this.poster(); this.preparer(); }], suite = () => { if (this.mort) return; l.shift().call(this); if (l.length) setTimeout(suite, 0); }; setTimeout(suite, 0);
+    const l = [this.accueil, this.arene, this.vestiaire, this.volcan, this.decors, this.touches, this.pontons, this.paysage, () => { this.G[this.actif].add(this.air); this.poster(); this.preparer(); }], suite = () => { if (this.mort) return; l.shift().call(this); if (l.length) setTimeout(suite, 0); }; setTimeout(suite, 0);
   },
   /* ── Voyage ── */
   /* Place les îles selon la forme de l'écran : assez loin pour ne pas se voir de près, assez près pour tenir sur la carte */
@@ -28,7 +28,7 @@ Object.assign(Ile.prototype, {
   },
   reculDe(k) { return this.reculs[k]; },
   cadrer() { const c = this.cam, d = this.large ? -this.w * 0.035 * (1 - this.carte) : 0; if (d || this.decX || this.decY) c.setViewOffset(this.w, this.h, d + this.decX * (1 - this.carte), this.decY * (1 - this.carte), this.w, this.h); else c.clearViewOffset(); c.updateProjectionMatrix(); this.cadre = this.carte; },
-  vueDe(k, o) { if (k < 0) { o.set(0, 0, 0); return this.dm; } const r = this.reculDe(k); o.copy(this.place[k]).add(this.vers); o.y += ((this.monde2.hausse || 0) * this.serre + (this.large ? 0.05 : 0.25) + (k === ANALYSE ? 0.45 * this.serre : k === 0 ? (this.large ? 0.62 : 0.9) : k === VOLCAN ? (this.large ? 0.75 : 1.35) : 0)) * (k === 0 ? this.serre : 1); return this.dist * r * this.serre; },
+  vueDe(k, o) { if (k < 0) { o.set(0, 0, 0); return this.dm; } const r = this.reculDe(k); o.copy(this.place[k]).add(this.vers); o.y += ((this.monde2.hausse || 0) * this.serre + (this.large ? 0.05 : 0.25) + (k === ARENE ? 0.45 * this.serre : k === 0 ? (this.large ? 0.62 : 0.9) : k === VOLCAN ? (this.large ? 0.75 : 1.35) : 0)) * (k === 0 ? this.serre : 1); return this.dist * r * this.serre; },
   /* La distance et le point visé d'un trajet q, quand il en est à u. d1 et E : son arrivée */
   trajet(q, u, d1, E, L) {
     const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2; let d = Math.pow(q.d, 1 - e) * Math.pow(d1, e), w = e; if (q.pont) d *= 1 + Math.sin(Math.PI * e) * 0.95; else if (Math.abs(d1 - q.d) > 0.5) w = (d - q.d) / (d1 - q.d); L.lerpVectors(q.l, E, w); return d;
@@ -44,7 +44,7 @@ Object.assign(Ile.prototype, {
       q.t = this.fixe ? 1 : Math.min(1, q.t + dt / q.dur); u = q.t; plan = q.plan; d = this.trajet(q, u, d1, E, L); if (u >= 1) this.tr = null;
     } else L.copy(E);
     this.dReel = d; this.carte = !this.tr && this.lieu >= 0 ? 0 : this.eloigne(d); if (this.carte !== this.cadre) this.cadrer(); this.semer(dt);
-    const P = this.place[this.actif], R = this.regard.copy(L).sub(P), s = (Math.sin(this.t * 40) * this.eclair * 0.08 + Math.sin(this.t * 52) * (this.secousse || 0) * 0.05 * (1 - this.carte)) * this.force * this.serre; this.secousse = (this.secousse || 0) * Math.exp(-dt * 4); this.posterOeil(this.cam.position, R, d, this.carte).x += s; this.lever(dt, plan, u); const v = this.actif === ANALYSE ? lisser(0.35, 0.02, this.carte) : 0; this.pres1 = this.fixe ? v : this.pres1 + (v - this.pres1) * (1 - Math.exp(-dt * 7));
+    const P = this.place[this.actif], R = this.regard.copy(L).sub(P), s = (Math.sin(this.t * 40) * this.eclair * 0.08 + Math.sin(this.t * 52) * (this.secousse || 0) * 0.05 * (1 - this.carte)) * this.force * this.serre; this.secousse = (this.secousse || 0) * Math.exp(-dt * 4); this.posterOeil(this.cam.position, R, d, this.carte).x += s; this.lever(dt, plan, u); const v = 0; this.pres1 = this.fixe ? v : this.pres1 + (v - this.pres1) * (1 - Math.exp(-dt * 7));
   },
   /* Pose chaque île par rapport à l'île active, qui reste au centre de la scène */
   semer(dt) { const P = this.place[this.actif], loin = this.carte > 0.004 || !!this.tr; this.sites.forEach((s, k) => { const v = k === this.surIle && this.lieu < 0 ? 1 : 0; this.gonfle[k] += (v - this.gonfle[k]) * (dt ? 1 - Math.exp(-dt * 11) : 1); s.position.copy(this.place[k]).sub(P); s.scale.setScalar(1 + this.gonfle[k] * 0.06); s.visible = !ILES[k].retiree && (loin || k === this.actif || this.monde2.plat); }); this.liens.visible = this.carte > 0.05 && !this.monde2.plat; this.liens.position.copy(P).negate(); },

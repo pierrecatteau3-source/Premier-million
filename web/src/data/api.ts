@@ -1,4 +1,4 @@
-import type { Slate, Stake } from "@shared/bets";
+import type { Hat, Slate, Stake } from "@shared/bets";
 import type { AdminUser, ApiError, BrokerRequest, Group, Me, PriceHistory, PriceQuote, PriceRecent, PublicProgress, RateHistory, SearchResult } from "@shared/api";
 
 /** Une réponse du serveur qui n'est pas un succès. status 0 : pas de réseau. */
@@ -49,11 +49,18 @@ export const api = {
   deleteGroup: (id: string) => call<void>("DELETE", `/groups/${id}`),
 
   bets: () => call<Slate>("GET", "/bets"),
-  bet: (bet: { to: string; text: string; stake: Stake; endsOn: string }) => call<{ id: string }>("POST", "/bets", bet),
+  bet: (bet: { to: string; text: string; endsOn: string } & ({ stake: Stake } | { double: string })) => call<{ id: string }>("POST", "/bets", bet),
   answerBet: (id: string, yes: boolean) => call<void>("POST", `/bets/${id}/answer`, { yes }),
   betResult: (id: string, won: boolean) => call<void>("POST", `/bets/${id}/result`, { won }),
   voteBet: (id: string, winner: string) => call<void>("POST", `/bets/${id}/vote`, { for: winner }),
   seeBet: (id: string) => call<void>("POST", `/bets/${id}/seen`, {}),
+  poll: (poll: { group: string; text: string; stake: Stake; endsOn: string; yes: boolean }) => call<{ id: string }>("POST", "/polls", poll),
+  takeSide: (id: string, yes: boolean) => call<void>("POST", `/polls/${id}/side`, { yes }),
+  pollResult: (id: string, yes: boolean) => call<void>("POST", `/polls/${id}/result`, { yes }),
+  giveHat: (group: string, victim: string | null, hat: Hat) => call<void>("PUT", `/belts/${group}/hat`, { victim, hat }),
+  savePhoto: (group: string, photo: string | null) => call<void>("PUT", `/belts/${group}/photo`, { photo }),
+  /** L'adresse de la photo du champion. Elle change avec la photo */
+  photoUrl: (group: string, at: number) => `/api/belts/${group}/photo?v=${at}`,
   addDebt: (debt: { with: string; iOwe: boolean; text: string; stake: Stake }) => call<void>("POST", "/debts", debt),
   acceptDebt: (id: string) => call<void>("POST", `/debts/${id}/accept`, {}),
   settleDebt: (id: string) => call<void>("POST", `/debts/${id}/settle`, {}),

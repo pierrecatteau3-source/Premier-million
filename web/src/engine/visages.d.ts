@@ -8,6 +8,8 @@ export interface Choice {
   couleurs?: string[];
   noms?: string[];
 }
+/** Les couleurs des sweats, dans l'ordre du choix « haut » */
+export const TISSUS: string[];
 export const CHOIX: Choice[];
 export const AVATAR: Avatar;
 /** Un personnage complet et sûr, même si la donnée est ancienne ou abîmée */

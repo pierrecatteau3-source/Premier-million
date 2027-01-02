@@ -27,6 +27,8 @@ const DRAWINGS: Record<string, ReactNode> = {
     </>
   ),
 };
+/** Après un quitte ou double : le même dessin. */
+const DOUBLED: Record<string, string> = { "deux verres": "un verre", "deux pizzas": "une pizza", "deux bouffes": "une bouffe" };
 /** Autre chose : un paquet. */
 const PARCEL = (
   <>
@@ -39,7 +41,7 @@ const PARCEL = (
 export function StakeIcon({ stake, size = 52 }: { stake: Stake; size?: number }) {
   return (
     <span className="mise" style={{ "--v": `${size}px` } as CSSProperties} aria-hidden="true">
-      {"euros" in stake ? <b className="jeu num"><span>{stake.euros}<small>€</small></span></b> : <svg viewBox="0 0 100 100">{DRAWINGS[stake.thing] ?? PARCEL}</svg>}
+      {"euros" in stake ? <b className="jeu num"><span>{stake.euros}<small>€</small></span></b> : <svg viewBox="0 0 100 100">{DRAWINGS[DOUBLED[stake.thing] ?? stake.thing] ?? PARCEL}</svg>}
     </span>
   );
 }

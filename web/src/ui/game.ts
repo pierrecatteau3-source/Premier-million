@@ -1,35 +1,43 @@
-import { NAME_LENGTH, type GroupMember, type PublicLook } from "@shared/api";
-import type { Bet, Player } from "@shared/bets";
+import { NAME_LENGTH, type Group, type GroupMember, type PublicLook } from "@shared/api";
+import { HATS, stakeText, type Belt, type Bet, type Hat, type Player } from "@shared/bets";
+import { api } from "@/data/api";
 import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
 import { isAwake } from "@/domain/achievements";
-import { awaits, inOrder, plays, rivalOf, sceneOf, type Scene } from "@/domain/bets";
+import { awaits, crownedBy, inOrder, isLive, loserOf, plays, pollStep, reignDays, rivalOf, sceneOf, titleBetween, winsOf, type Scene } from "@/domain/bets";
 import { CHAPTERS, stepOf } from "@/domain/chapters";
 import { toNext } from "@/domain/flags";
 import { plural } from "@/domain/format";
-import { YEARS } from "@/domain/future";
 import { PILLARS, type Progress } from "@/domain/types";
-import { Ile } from "@/engine";
-import { ANALYSE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, VOLCAN } from "@/engine/catalogue";
+import { Ile, type Look, type Prize, type Seated } from "@/engine";
+import { ARENE, calme, CORPS, FAMILLES, OBJETS, PAR_FAMILLE, PAR_ID, PAR_LIEU, VOLCAN } from "@/engine/catalogue";
 import { mondeDe, type Palier } from "@/engine/mondes-liste";
 import { AVATAR, avatar, type Avatar } from "@/engine/visages";
+import { arenaGroup, colorsOf, isHere, lookOf, prizeOf } from "./arena";
 import { bets } from "./betList";
 import { groups } from "./groupList";
 import { MAP, nav } from "./nav";
+import { says } from "./pio";
+import { linesFor, type Mood } from "./talk";
 import { pillarName } from "./words";
 
-export const HOME = 0, THEATRE = 3, SIMULATION = ANALYSE;
+export const HOME = 0, THEATRE = 3, ARENA = ARENE;
 /** Les îles, dans l'ordre de la barre. */
-export const ISLANDS = [HOME, THEATRE, SIMULATION, VOLCAN];
+export const ISLANDS = [HOME, ARENA, THEATRE, VOLCAN];
 
-export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "chapter" | "house" | "quests" | "camp" | "bet" | "newBet" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
+export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "chapter" | "house" | "quests" | "camp" | "bet" | "newBet" | "again" | "poll" | "board" | "statue" | "friend" | "medal" | "family" | "volcano";
 /** La fiche ouverte. `n` : le drapeau, le chapitre, la médaille ou la catégorie dont elle parle. */
 export interface Panel {
   id: PanelId;
   n: number;
-  /** Le défi ouvert, ou celui dont on prend la revanche */
+  /** Le défi ou la question ouverte, ou celui dont on prend la revanche */
   bet?: string;
+  /** L'ami dont on parle, ou qu'on défie */
+  who?: string;
+  /** Un défi déjà écrit, et le jour où l'on se dit qui a gagné */
+  text?: string;
+  until?: string;
 }
 
 /** Celui qui se bat, et ses images : il garde la tête haute, ou pas. */
@@ -42,6 +50,19 @@ export interface Duel {
   bet: Bet;
   scene: Scene;
   fighters: [Fighter, Fighter] | null;
+  /** La ceinture est en jeu */
+  title: boolean;
+  /** On le revoit : la suite est déjà connue */
+  again: boolean;
+}
+/** La ceinture à l'honneur. entree : le champion arrive avant son combat. sacre : elle change de mains. */
+export interface Gala {
+  kind: "entree" | "sacre";
+  who: Player;
+  line: string;
+  body: string;
+  photo: string | null;
+  colors: [light: string, dark: string];
 }
 
 /** Un ami dont le personnage se visite. */
@@ -60,9 +81,12 @@ export interface UiState {
   /** Les objets à l'essai : il les porte sans les avoir gagnés, et les rend en partant */
   tries: number[];
   slot: number;
-  /** Simulation : le rang dans YEARS, ou la tempête */
-  time: number;
-  storm: boolean;
+  /** Le groupe choisi pour l'Arène. Vide : arena.ts choisit */
+  group: string;
+  /** Ce que Pio est en train de dire */
+  talk: { lines: string[]; i: number } | null;
+  /** Les chapeaux de la honte, essayés sur quelqu'un */
+  hats: Partial<Record<Hat, string>>;
   /** Le film du volcan tourne */
   film: boolean;
   /** Un drapeau se plante : les confettis, puis le monde avance */
@@ -73,6 +97,7 @@ export interface UiState {
   /** Le chapitre dont le film passe, sur tout l'écran. 0 : aucun, 4 : l'épilogue */
   chapter: number;
   duel: Duel | null;
+  gala: Gala | null;
   guest: Friend | null;
   /** Les indices demandés */
   hints: Record<number, boolean>;
@@ -88,12 +113,16 @@ export interface UiState {
   owing: boolean;
 }
 
-/** Rien n'est regardé de plus que l'île : ni essai, ni futur, ni tempête. */
-const PLAIN: Pick<UiState, "panel" | "draft" | "tries" | "time" | "storm" | "book" | "groups" | "owing"> = { panel: null, draft: null, tries: [], time: 0, storm: false, book: "", groups: false, owing: false };
+/** Rien n'est regardé de plus que l'île : ni fiche, ni essai. */
+const PLAIN: Pick<UiState, "panel" | "draft" | "tries" | "talk" | "book" | "groups" | "owing"> = { panel: null, draft: null, tries: [], talk: null, book: "", groups: false, owing: false };
+/** Les places dans les gradins, et autour du feu. */
+const SEATS = 12, AROUND_FIRE = 3;
+/** Où il attend, devant le ring. */
+const RINGSIDE = [-0.1, 2.75] as const;
 
 type Ref<T extends HTMLElement = HTMLElement> = { current: T | null };
 const ref = <T extends HTMLElement = HTMLElement>(): Ref<T> => ({ current: null });
-type Timer = "slow" | "build" | "route" | "day" | "flow" | "toast" | "party" | "scene" | "veil" | "face" | "faces" | "duel";
+type Timer = "slow" | "build" | "route" | "day" | "flow" | "toast" | "party" | "scene" | "veil" | "face" | "faces" | "duel" | "talk" | "gong" | "hats";
 
 /** Ce qui manque pour que le serveur accepte le nom : on retire le reste pendant la frappe. */
 export const cleanName = (text: string): string => text.normalize("NFC").replace(/[^\p{L}\p{N} '’.-]/gu, "").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, NAME_LENGTH);
@@ -127,26 +156,32 @@ class Game extends Store<UiState> {
   private toasts: number[] = [];
   private parties: [title: string, text: string, ms: number][] = [];
   private touchedAt = 0;
-  private storms = 0;
   private eruptions = 0;
   /** Le dernier réglage envoyé au moteur, par sujet : il ne refait que ce qui a changé */
   private sent: Record<string, string> = {};
   /** À qui est chaque visage déjà dessiné */
   private drawn: Record<string, string> = {};
+  /** Les images données au moteur, par adresse */
+  private pictures = new Map<string, HTMLImageElement>();
+  /** Pio a dit bonjour */
+  private greeted = false;
+  /** Ce qui suit la ceinture à l'honneur */
+  private next: (() => void) | null = null;
   private stops: (() => void)[] = [];
 
   constructor() {
-    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, guest: null, hints: {}, faces: {}, toast: -1, party: null });
+    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, group: "", hats: {}, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, gala: null, guest: null, hints: {}, faces: {}, toast: -1, party: null });
   }
 
   /* ── Vie de l'île ── */
-  /** La première fois, on arrive au théâtre, devant son personnage : il reste à le dessiner. */
+  /** La première fois, on arrive au théâtre, devant son personnage : il reste à le dessiner. Une notification, elle, mène à l'Arène. */
   mount(): void {
     const first = this.nobody;
     this.drawn = {};
-    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
+    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : bets.called ? ARENA : HOME, film: false, planting: false, raised: false, veil: null, chapter: 0, duel: null, gala: null, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
     window.addEventListener("keydown", this.escape);
-    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push()), bets.subscribe(() => this.push())];
+    this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push()), groups.subscribe(() => this.push()), bets.subscribe(() => { this.reward(); this.push(); })];
+    this.reward();
     nav.celebrate((ids, quests) => this.celebrate(ids, quests));
     this.later("slow", () => this.arrive(false), 14_000);
     /* Construire les îles fige l'écran un instant : on laisse d'abord s'afficher celui d'attente */
@@ -197,8 +232,10 @@ class Game extends Store<UiState> {
     this.engine?.arreter();
     this.engine = null;
     this.sent = {};
+    this.pictures.clear();
+    this.next = null;
     nav.celebrate(null);
-    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, chapter: 0, duel: null, guest: null };
+    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, chapter: 0, duel: null, gala: null, guest: null };
     if (nav.state.busy) nav.set({ busy: false });
   }
 
@@ -217,7 +254,10 @@ class Game extends Store<UiState> {
     clearTimeout(this.timers.slow);
     nav.set({ arriving: false });
     this.set({ traveling: plunge });
-    if (plunge) this.later("route", () => this.set({ traveling: false }), 2050);
+    this.later("route", () => {
+      this.set({ traveling: false });
+      if (this.state.island === ARENA) this.takePlace(!bets.called);
+    }, plunge ? 2050 : 0);
     this.later("day", () => {
       const now = new Date();
       if (now.getHours() < 5) this.mark("lune");
@@ -272,7 +312,7 @@ class Game extends Store<UiState> {
 
   private push(): void {
     const s = this.state;
-    const busy = s.film || s.planting || !!s.veil || !!s.chapter || !!s.duel || !!s.party || !!s.draft;
+    const busy = s.film || s.planting || !!s.veil || !!s.chapter || !!s.duel || !!s.gala || !!s.party || !!s.draft;
     const island = s.map ? MAP : s.island;
     if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
     if (s.flat) this.lay();
@@ -282,11 +322,9 @@ class Game extends Store<UiState> {
     const { progress } = facts;
     const { guest } = s;
     const world = this.world();
-    const weather = { orage: s.storm, annees: s.storm ? 0 : YEARS[s.time]!, futur: s.storm ? 0 : s.time * 0.15 };
     this.tell("world", world, (e) => e.changerMonde(world.id, world.niveau));
     this.tell("look", this.look, (e) => e.pio.refaire(this.look));
     this.tell("awake", isAwake(progress), (e) => e.reveiller(isAwake(progress)));
-    this.tell("weather", weather, (e) => e.regler(weather));
     const shown = s.raised ? progress.flags : settled(progress);
     const climb = guest ? { n: guest.progress.look.flags ?? 0, part: 0, cache: guest.progress.look.flags === null } : { n: shown, part: shown < progress.flags ? 1 : toNext(view.context.wealth, shown) };
     this.tell("climb", climb, (e) => e.montrer(climb));
@@ -297,27 +335,19 @@ class Game extends Store<UiState> {
     this.tell("nests", nests, (e) => e.eclore(nests));
     const board = guest ? { semaine: [], mois: [] } : { semaine: view.quests.week.map((q) => q.done), mois: view.quests.month.map((q) => q.done) };
     this.tell("quests", board, (e) => e.afficherQuetes(board));
+    /* En s'habillant, il pose son chapeau : il faut bien voir ce qu'on essaie */
+    const { bonnet, ...rest } = prizeOf(guest?.id ?? bets.me);
+    const prize: Prize = bonnet && !s.draft && s.panel?.id !== "wardrobe" ? { ...rest, bonnet } : rest;
+    this.tell("prize", prize, (e) => e.decorerPio(prize));
+    if (!busy && !s.traveling && !nav.state.arriving) this.furnish();
     /* Son visage dans la barre : celui du moment, mais jamais avec un objet à l'essai */
     const mine = JSON.stringify([progress.avatar, progress.worn]);
     if (!this.engine || nav.state.arriving || guest || s.draft || s.tries.length || !progress.avatar || this.drawn.me === mine) return;
     this.later("face", () => {
       if (this.state.guest || this.state.draft || this.state.tries.length || !this.engine) return;
       this.drawn.me = mine;
-      this.set({ faces: { ...this.state.faces, me: this.engine.portrait(128) } });
+      this.set({ faces: { ...this.state.faces, me: this.engine.preter({ look: lookOf(bets.me) }, (e) => e.portrait(128)) } });
     }, 600);
-  }
-
-  /** Il prête son corps à quelqu'un, le temps de quelques images que personne ne voit. */
-  private lend<T>(look: { avatar: Avatar; worn: readonly string[] }, shoot: (engine: Ile) => T): T {
-    const e = this.engine!;
-    const mine = this.things();
-    e.pio.refaire(avatar(look.avatar));
-    e.habiller(mine.worn.map((on, n) => on && OBJETS[n]!.lieu >= CORPS), mine.owned, Array<number>(CORPS).fill(-1), look.worn.map((id) => PAR_ID[id]!).filter((n) => OBJETS[n]!.lieu < CORPS));
-    const shot = shoot(e);
-    /* Au prochain passage de `push`, il redevient lui-même */
-    delete this.sent.look;
-    delete this.sent.things;
-    return shot;
   }
 
   /** Dessine les visages des amis, un par un. */
@@ -325,10 +355,9 @@ class Game extends Store<UiState> {
     const next = friends.find((f) => this.drawn[f.id] !== JSON.stringify(f.progress.look));
     if (!next || !this.engine) return;
     this.later("faces", () => {
-      const { look } = next.progress;
-      if (!this.engine || this.state.guest || this.state.duel) return;
-      this.drawn[next.id] = JSON.stringify(look);
-      const face = this.lend(look, (e) => e.portrait(128));
+      if (!this.engine || this.state.guest || this.state.duel || this.state.gala) return;
+      this.drawn[next.id] = JSON.stringify(next.progress.look);
+      const face = this.engine.preter({ look: lookOf(next.id) }, (e) => e.portrait(128));
       this.set({ faces: { ...this.state.faces, [next.id]: face } });
       this.drawFaces(friends);
     }, 90);
@@ -350,8 +379,8 @@ class Game extends Store<UiState> {
   /* ── Voyages ── */
   /** Rien ne se touche pendant un film, une fête, un changement de décor ou de chapitre. */
   private get locked(): boolean {
-    const { film, planting, veil, chapter, duel } = this.state;
-    return film || planting || !!veil || !!chapter || !!duel || this.nobody;
+    const { film, planting, veil, chapter, duel, gala } = this.state;
+    return film || planting || !!veil || !!chapter || !!duel || !!gala || this.nobody;
   }
 
   showMap(): void {
@@ -370,6 +399,7 @@ class Game extends Store<UiState> {
     const near = !s.map && s.island === island;
     const arrived = (): void => {
       this.set({ traveling: false });
+      if (island === ARENA && !near) this.takePlace(!then && !bets.called);
       then?.();
     };
     this.set({ ...PLAIN, map: false, island, traveling: !near && !calme() && !!this.engine });
@@ -389,9 +419,10 @@ class Game extends Store<UiState> {
     this.touchedAt = now;
     const n = Number(spot.replace(/^[ds]/, ""));
     if (spot === "navette") return s.guest ? this.visit(null) : this.showMap();
-    if (spot === "pio") return this.open("me");
+    if (spot === "pio") return !s.guest && (s.island === HOME || s.island === ARENA) ? this.chat() : this.open("me");
     if (/^d\d+$/.test(spot)) return this.open("flag", n, spot);
     if (s.guest) return;
+    if (spot.startsWith("ami-")) return this.touchFriend(spot.slice(4));
     if (s.island === HOME) {
       if (spot === "journal") return this.openBook(spot);
       if (spot === "maison") this.open("house", 0, spot);
@@ -403,18 +434,18 @@ class Game extends Store<UiState> {
       if (thing < 0) return;
       this.set({ slot: n });
       this.pick(thing);
-    } else if (s.island === SIMULATION) this.open(spot === "tempete" ? "storm" : spot === "tableau" ? "whatIf" : "time");
+    } else if (s.island === ARENA) this.touchArena(spot);
     else if (spot.startsWith("s")) this.open("medal", n);
     else if (n < FAMILLES.length) this.open("family", n, spot);
     else this.touchVolcano(spot);
   }
 
-  /** Ouvre une fiche. `spot` : l'objet dont la caméra s'approche. */
-  open(id: PanelId, n = 0, spot?: string): void {
+  /** Ouvre une fiche. `spot` : l'objet dont la caméra s'approche, et `tightness` de combien. */
+  open(id: PanelId, n = 0, spot?: string, tightness?: number): void {
     this.set({ panel: { id, n }, draft: id === "face" ? { avatar: this.look, name: app.state.facts.progress.name } : null, tries: id === "wardrobe" ? this.state.tries : [] });
     if (id === "face") this.engine?.regarder(0.24);
     else if (id === "wardrobe") this.engine?.regarder(0.36);
-    else if (spot) this.engine?.approcher(spot);
+    else if (spot) this.engine?.approcher(spot, tightness);
   }
   /** La même fiche, ouverte depuis une autre île. */
   openAtTheatre(id: "face" | "wardrobe"): void {
@@ -422,21 +453,22 @@ class Game extends Store<UiState> {
   }
 
   close(): void {
-    this.set({ panel: null, tries: [], storm: false });
+    this.set({ panel: null, tries: [] });
     this.engine?.regarder(null);
   }
 
   /** Un toucher dans le vide ferme la fiche. Devant son personnage, le doigt glisse souvent, et un défi s'écrit : rien ne se ferme. */
   private touchNothing(): void {
     const { traveling, map, panel, draft } = this.state;
-    if (traveling || map || this.locked || draft || panel?.id === "wardrobe" || panel?.id === "newBet") return;
+    if (traveling || map || this.locked || draft || panel?.id === "wardrobe" || panel?.id === "newBet" || panel?.id === "again") return;
     this.close();
   }
 
   private escape = (e: KeyboardEvent): void => {
-    const { film, chapter, duel, panel, draft, book, groups, owing } = this.state;
+    const { film, chapter, duel, gala, panel, draft, book, groups, owing } = this.state;
     if (e.key !== "Escape" || nav.state.dialog || book || groups || owing) return;
     if (duel) this.endFight();
+    else if (gala) this.endGala();
     else if (film) this.skipFilm();
     else if (chapter) this.endChapter();
     else if (draft && !this.nobody) this.keep();
@@ -530,6 +562,8 @@ class Game extends Store<UiState> {
   /** Chez un ami, ou de retour chez soi avec null. */
   visit(guest: Friend | null): void {
     if (this.locked) return;
+    /* La montagne de l'ami est sur l'Accueil : on y va d'abord */
+    if (guest && this.state.island !== HOME) return this.goTo(HOME, () => this.visit(guest));
     this.set({ ...PLAIN });
     const to = mondeDe(guest ? (guest.progress.look.flags ?? 0) : settled(app.state.facts.progress));
     this.curtain(to, () => {
@@ -538,27 +572,212 @@ class Game extends Store<UiState> {
     });
   }
 
-  /* ── Les défis ── */
-  /** La fiche d'un défi. `back` : on vient du feu, la croix y ramène. */
-  openBet(bet: string, back = false): void {
-    this.set({ panel: { id: "bet", n: back ? 1 : 0, bet } });
-    this.engine?.approcher("camp");
+  /* ── L'Arène ── */
+  /** Le groupe de l'Arène, et sa ceinture. */
+  arena(): { group: Group | null; belt: Belt | null } {
+    const belts = bets.state.slate?.belts ?? [];
+    const group = arenaGroup(groups.state.list, belts, bets.me, this.state.group);
+    return { group, belt: belts.find((b) => b.group === group?.id) ?? null };
   }
-  /** Écrire un défi. Avec `bet`, c'est sa revanche. */
-  newBet(bet?: string): void {
-    this.set({ panel: { id: "newBet", n: 0, ...(bet && { bet }) } });
-    this.engine?.approcher("camp");
+  /** Les défis qui se jouent ici, les plus pressés d'abord. */
+  fights(): Bet[] {
+    const { group } = this.arena();
+    return inOrder((bets.state.slate?.bets ?? []).filter((b) => isLive(b) && isHere(b, group, bets.me)), bets.me, app.state.view.ledger.today);
+  }
+  /** Le combat sur le ring : le mien s'il y en a un, sinon celui de deux amis. */
+  onRing(): Bet | null {
+    const on = this.fights().filter((b) => b.state !== "sent");
+    return on.find((b) => plays(b, bets.me)) ?? on[0] ?? null;
+  }
+  /** La ceinture que ce défi met en jeu. */
+  titleOf(b: Bet): Belt | null {
+    return titleBetween(b.from.id, b.to.id, bets.state.slate?.belts ?? [], groups.state.list ?? []).held;
   }
 
-  /** Le film d'un défi, puis sa fiche. Sans 3D ou sans animations, la fiche seulement. */
-  fight(bet: Bet, scene: Scene): void {
+  /** Une image pour le moteur. Pas encore chargée : elle arrivera au prochain passage. */
+  private picture(src: string | undefined): HTMLImageElement | undefined {
+    if (!src) return undefined;
+    const known = this.pictures.get(src);
+    if (known) return known.naturalWidth ? known : undefined;
+    const img = new Image();
+    this.pictures.set(src, img);
+    img.onload = () => this.push();
+    img.src = src;
+    return undefined;
+  }
+
+  /** Les gradins, le ring, la statue et le tableau de l'Arène, et ceux qui s'assoient autour du feu de l'Accueil. */
+  private furnish(): void {
+    const { slate, error } = bets.state;
+    const { list } = groups.state;
+    const { me } = bets;
+    if (me && !(slate && list) && !error && !groups.state.error) return;
+    const { group, belt } = this.arena();
+    const ring = this.onRing();
+    /* Ceux dont l'Arène a besoin gardent leur place, même dans un grand groupe */
+    const star = new Set([ring?.from.id, ring?.to.id, belt?.holder.id, belt?.victim]);
+    const everyone = [...new Map((list ?? []).flatMap((g) => g.members).map((m) => [m.id, m])).values()].filter((m) => m.id !== me);
+    const here = everyone.filter((m) => star.has(m.id) || group?.members.some((g) => g.id === m.id)).sort((a, b) => a.joinedAt - b.joinedAt);
+    const seated = here.length > SEATS ? [...here.filter((m) => star.has(m.id)), ...here.filter((m) => !star.has(m.id))].slice(0, SEATS) : here;
+    const seat = (m: GroupMember): Seated => ({ id: m.id, look: lookOf(m.id), ...prizeOf(m.id, belt ? [belt] : []) });
+    const [left, right] = ring ? (plays(ring, me) ? [me, rivalOf(ring, me).id] : [ring.from.id, ring.to.id]) : [];
+    const present = (id: string): boolean => id === me || seated.some((m) => m.id === id);
+    const side = (p: Player) => ({ nom: p.id === me ? "Toi" : p.pseudo, img: this.picture(this.state.faces[p.id === me ? "me" : p.id]) });
+    const stake = (b: Pick<Bet, "stake">): string => stakeText(b.stake).replace(/^une? /, "");
+    const days = belt ? reignDays(belt, Date.now()) : 0;
+    const look: Look | null = belt && lookOf(belt.holder.id);
+    const [couleur, sombre] = look ? colorsOf(look) : ["", ""];
+    const arena = {
+      champion: belt && look && { nom: belt.holder.pseudo, dit: days ? `depuis ${plural(days, "jour")}` : "depuis aujourd'hui", look, photo: (belt.photo && this.picture(api.photoUrl(belt.group, belt.photo))) || null, couleur, sombre },
+      amis: seated.map(seat),
+      duel: left !== undefined && right !== undefined && present(left) && present(right) ? ([left, right] as [string, string]) : null,
+      paris: [
+        ...this.fights().map((b) => ({ a: side(b.from), b: side(b.to), mise: stake(b), titre: !!this.titleOf(b) })),
+        ...(slate?.polls ?? []).filter((p) => p.group === group?.id && p.state === "on").map((p) => ({ a: { nom: "Oui" }, b: { nom: "Non" }, mise: stake(p), titre: false })),
+      ],
+    };
+    const rank = (m: GroupMember): number => (m.id === belt?.holder.id ? 2000 : m.id === belt?.victim ? 1000 : (m.progress?.level ?? 1));
+    const fire = this.state.guest ? [] : everyone.filter((m) => m.progress?.look).sort((a, b) => rank(b) - rank(a)).slice(0, AROUND_FIRE).map(seat);
+    /* Le moteur les installe un par un : d'abord ceux qu'on a sous les yeux */
+    const gather = (): void => this.tell("fire", fire, (e) => e.veillee(fire));
+    if (this.state.island !== ARENA) gather();
+    this.tell("arena", [arena, arena.champion?.photo?.src, arena.paris.map(({ a, b }) => ["img" in a && !!a.img, "img" in b && !!b.img])], (e) => e.garnir(arena));
+    gather();
+    if (this.state.island === ARENA && !this.state.map) this.drawFaces(here.filter((m): m is Friend => !!m.progress?.look));
+  }
+
+  /** Sur le ring si c'est son combat, sinon juste devant. */
+  private takePlace(speak = true): void {
+    const ring = this.onRing();
+    if (ring && plays(ring, bets.me)) {
+      if (this.engine) this.engine.auRing = true;
+    } else this.engine?.partir(...RINGSIDE, null);
+    if (speak) this.speak("arrive");
+  }
+  private atArena(run: () => void): void {
+    const { island, map, traveling } = this.state;
+    if (island === ARENA && !map && !traveling) run();
+    else this.goTo(ARENA, run);
+  }
+
+  private touchArena(spot: string): void {
+    const ring = this.onRing();
+    if (spot === "statue") this.open("statue", 0, spot, 0.4);
+    else if (spot === "tableau") this.openBoard();
+    else if (spot === "ring" && ring) this.openBet(ring.id);
+    else if (spot === "gong") {
+      this.engine?.sonner();
+      this.later("gong", () => { if (!this.locked && this.state.island === ARENA && !this.state.traveling) this.newBet(); }, this.engine ? 450 : 0);
+    } else this.newBet();
+  }
+  /** Un ami au coin du feu mène à son île. Dans les gradins, à votre histoire. */
+  private touchFriend(id: string): void {
+    const friend = groups.state.list?.flatMap((g) => g.members).find((m) => m.id === id);
+    if (this.state.island === HOME && friend?.progress?.look) return this.visit(friend as Friend);
+    this.set({ panel: { id: "friend", n: 0, who: id } });
+    this.engine?.approcher(`ami-${id}`, 0.3);
+  }
+
+  openBoard(): void {
+    this.atArena(() => this.open("board", 0, "tableau"));
+  }
+  openStatue(): void {
+    this.atArena(() => this.open("statue", 0, "statue", 0.4));
+  }
+  /** La fiche d'un défi. `back` : on vient du tableau, la croix y ramène. */
+  openBet(bet: string, back = false): void {
+    this.atArena(() => {
+      this.set({ panel: { id: "bet", n: back ? 1 : 0, bet } });
+      if (this.onRing()?.id === bet) this.engine?.approcher("ring", 0.42);
+      else this.engine?.approcher("tableau");
+    });
+  }
+  /** La question posée à tout le groupe. */
+  openPoll(bet: string, back = false): void {
+    this.atArena(() => {
+      this.set({ panel: { id: "poll", n: back ? 1 : 0, bet } });
+      this.engine?.approcher("tableau");
+    });
+  }
+  /** Écrire un défi : tout neuf, contre quelqu'un, ou d'après un autre. */
+  newBet(from: Pick<Panel, "bet" | "who" | "text" | "until"> = {}): void {
+    this.atArena(() => {
+      this.set({ panel: { id: "newBet", n: 0, ...from } });
+      this.engine?.approcher("gong");
+    });
+  }
+  /** La revanche d'un défi fini. */
+  rematch(bet: string): void {
+    this.atArena(() => {
+      this.set({ panel: { id: "again", n: 0, bet } });
+      this.engine?.approcher("ring", 0.5);
+    });
+  }
+
+  /** Les quatre chapeaux, essayés sur celui qui va en porter un. */
+  drawHats(id: string): void {
+    this.set({ hats: {} });
+    this.later("hats", () => {
+      if (this.state.panel?.id !== "statue" || !this.engine) return;
+      const look = lookOf(id);
+      this.set({ hats: Object.fromEntries(HATS.map((h) => [h, this.engine!.preter({ look, bonnet: h }, (e) => e.portrait(120, true))])) });
+    }, 80);
+  }
+
+  /** Ce que la vie de l'Arène fait gagner. */
+  private reward(): void {
+    const { slate } = bets.state;
+    if (slate && app.state.phase === "ready") for (const id of winsOf(slate, bets.me)) this.mark(id);
+  }
+
+  /* ── Pio parle ── */
+  private lines(mood: Mood): string[] {
+    const { slate } = bets.state;
+    const { me } = bets;
+    const { facts, view } = app.state;
+    const names = new Map((groups.state.list ?? []).flatMap((g) => g.members).filter((m) => m.id !== me).map((m) => [m.id, m.pseudo]));
+    const { belt } = this.arena();
+    return linesFor(mood, { me, friends: [...names.values()], belt, belts: slate?.belts ?? [], victim: names.get(belt?.victim ?? "") ?? "", fight: this.onRing(), call: slate?.bets.find((b) => b.state === "sent" && b.to.id === me) ?? null, debts: slate?.debts ?? [], now: Date.now(), advice: says(facts, view.ledger) });
+  }
+  private speak(mood: Mood): void {
+    this.greeted = true;
+    this.say(this.lines(mood), 0);
+  }
+  /** On le touche : il en dit une autre. */
+  chat(): void {
+    const { talk, island } = this.state;
+    const lines = talk?.lines ?? this.lines(island === ARENA ? "arrive" : "home");
+    this.say(lines, talk ? (talk.i + 1) % lines.length : Math.floor(Math.random() * lines.length));
+    if (this.engine && !this.engine.surRing) this.engine.sauter(0.4, 2.7);
+  }
+  private say(lines: string[], i: number): void {
+    const line = lines[i];
+    if (!line) return;
+    this.greeted = true;
+    this.set({ talk: { lines, i } });
+    this.later("talk", () => this.set({ talk: null }), 3200 + line.length * 55);
+  }
+  /** Où pointe sa bulle, en pixels dans la vue. null : sans 3D, elle reste en bas. */
+  head(): { x: number; y: number; aside: boolean } | null {
+    return this.engine ? { ...this.engine.tete(), aside: this.engine.surRing } : null;
+  }
+
+  /* ── Les défis, en films ── */
+  /** Le film d'un défi, puis la suite. Le champion a droit à son entrée. Sans 3D ou sans animations, la suite seulement. */
+  fight(bet: Bet, scene: Scene, again = false): void {
     bets.see(bet.id);
-    if (calme() || !this.engine) return this.openBet(bet.id);
+    if (calme() || !this.engine) return this.afterFight(bet, scene, again);
+    const belt = scene === "on" && !again ? this.titleOf(bet) : null;
+    const days = belt ? reignDays(belt, Date.now()) : 0;
+    if (belt) this.honour("entree", belt.holder, days ? `${plural(days, "jour")} de règne` : "Première défense", () => this.duel(bet, scene, again));
+    else this.duel(bet, scene, again);
+  }
+  private duel(bet: Bet, scene: Scene, again: boolean): void {
     const { me } = bets;
     const left = plays(bet, me) && bet.to.id === me ? bet.to : bet.from;
     const right = rivalOf(bet, left.id);
-    this.engine.regarder(null);
-    this.set({ panel: null, duel: { bet, scene, fighters: null } });
+    this.engine?.regarder(null);
+    this.set({ panel: null, talk: null, duel: { bet, scene, fighters: null, title: scene !== "won" && !!this.titleOf(bet), again } });
     /* L'un après l'autre : le titre reste fluide pendant qu'ils prennent la pose */
     this.later("duel", () => {
       const one = this.pose(left, -1, bet, scene);
@@ -569,14 +788,13 @@ class Game extends Store<UiState> {
       }, 120);
     }, 260);
   }
-  /** Une personne en position de combat. Sans personnage dessiné, elle a le visage de départ. */
+  /** Une personne en position de combat, avec ce qu'elle porte. La ceinture est encore à celui qui va la perdre. */
   private pose(who: Player, side: -1 | 1, bet: Bet, scene: Scene): Fighter {
-    const { avatar: mine, worn } = app.state.facts.progress;
-    const friend = groups.state.list?.flatMap((g) => g.members).find((m) => m.id === who.id)?.progress?.look;
-    const look = who.id === bets.me ? { avatar: mine ?? avatar(AVATAR), worn } : (friend ?? { avatar: avatar(AVATAR), worn: [] });
-    return this.lend(look, (e) => {
-      const shot = (pose: "garde" | "garde2" | "gagne" | "perd"): string => e.lutteur(pose, side, 540, 720);
-      return { ...who, face: e.portrait(128), poses: { garde: shot("garde"), garde2: shot("garde2"), ...(scene === "won" && { end: shot(bet.winner === who.id ? "gagne" : "perd") }) } };
+    const { ceinture = false, bonnet } = prizeOf(who.id);
+    const belted = scene === "won" && bet.crown ? bet.crown === "taken" && loserOf(bet).id === who.id : ceinture;
+    return this.engine!.preter({ look: lookOf(who.id), ceinture: belted, ...(bonnet && { bonnet }) }, (e) => {
+      const shot = (pose: "garde" | "garde2" | "gagne" | "perd"): string => e.lutteur(pose, side, 540, 720, !!bonnet);
+      return { ...who, face: e.portrait(128, !!bonnet), poses: { garde: shot("garde"), garde2: shot("garde2"), ...(scene === "won" && { end: shot(bet.winner === who.id ? "gagne" : "perd") }) } };
     });
   }
   endFight(): void {
@@ -584,7 +802,51 @@ class Game extends Store<UiState> {
     if (!duel) return;
     clearTimeout(this.timers.duel);
     this.set({ duel: null });
-    this.openBet(duel.bet.id);
+    this.afterFight(duel.bet, duel.scene, duel.again);
+  }
+  private afterFight(bet: Bet, scene: Scene, again: boolean): void {
+    if (scene === "won") return bet.crown ? this.crown(bet, again) : this.conclude(bet, again);
+    if (scene === "sent" || again) {
+      this.openBet(bet.id);
+      if (!again && bet.from.id === bets.me) this.speak("sent");
+      return;
+    }
+    /* Accepté : le combat l'attend, à lui d'y monter */
+    this.atArena(() => this.takePlace());
+  }
+  /** La ceinture change de mains. */
+  crown(bet: Bet, again = false): void {
+    bets.see(bet.id);
+    const who = crownedBy(bet);
+    const then = (): void => this.conclude(bet, again);
+    if (!who || calme() || !this.engine) return then();
+    const loser = loserOf(bet);
+    this.honour("sacre", who, bet.crown === "dodged" ? "Deux défis refusés de suite" : bet.crown === "first" ? "La ceinture a un maître" : loser.id === bets.me ? "Tu rends la ceinture" : `${loser.pseudo} rend la ceinture`, then);
+  }
+  /** La fiche du défi, ou sa propre statue quand on vient de prendre la ceinture. */
+  private conclude(bet: Bet, again: boolean): void {
+    const { me } = bets;
+    const won = crownedBy(bet)?.id === me;
+    const crowned = won && !again && !!bets.state.slate?.belts.some((b) => b.holder.id === me);
+    if (crowned) this.openStatue();
+    else this.openBet(bet.id);
+    if (!again && plays(bet, me)) this.speak(won ? "crowned" : bet.crown && bet.crown !== "first" ? "dethroned" : bet.winner !== me ? "lost" : bet.erased ? "erased" : "won");
+  }
+
+  private honour(kind: Gala["kind"], who: Player, line: string, then: () => void): void {
+    const look = lookOf(who.id);
+    const belt = bets.state.slate?.belts.find((b) => b.holder.id === who.id && b.photo);
+    const body = this.engine!.preter({ look, ceinture: kind === "entree" }, (e) => e.lutteur("gagne", 1, 600, 800));
+    this.engine!.regarder(null);
+    this.next = then;
+    this.set({ panel: null, talk: null, gala: { kind, who, line, body, photo: belt?.photo ? api.photoUrl(belt.group, belt.photo) : null, colors: colorsOf(look) } });
+  }
+  endGala(): void {
+    if (!this.state.gala) return;
+    const { next } = this;
+    this.next = null;
+    this.set({ gala: null });
+    next?.();
   }
 
   /** Un défi qui a bougé se montre une fois, en film ou par sa fiche. Une notification touchée mène à ce qui attend. */
@@ -592,28 +854,28 @@ class Game extends Store<UiState> {
     const { slate } = bets.state;
     const { me } = bets;
     if (!slate || !me) return false;
-    const { today } = app.state.view.ledger;
     const { called } = bets;
     bets.called = false;
+    const { today } = app.state.view.ledger;
     const first = inOrder(slate.bets, me, today).find((b) => (called ? awaits(b, me, today) : b.fresh));
     const scene = first?.fresh ? sceneOf(first, me) : null;
     if (first && scene) this.fight(first, scene);
+    else if (first?.fresh && first.crown) this.crown(first);
     else if (first) this.openBet(first.id);
-    else if (called) this.open("camp", 0, "camp");
+    else if (called) {
+      const step = (wanted: string) => slate.polls.find((p) => pollStep(p, me, today) === wanted);
+      const poll = step("say") ?? step("side");
+      if (poll) this.openPoll(poll.id);
+      else this.openBoard();
+    }
     return !!first || called;
   }
-
-  /* ── Simulation ── */
-  toggleStorm(): void {
-    const storm = !this.state.storm;
-    this.set({ storm, time: 0 });
-    if (!storm) return;
-    this.mark("orage");
-    if (++this.storms >= 10) this.mark("eclair");
-  }
-  travel(time: number): void {
-    if (YEARS[time]! >= 20) this.mark("fusee");
-    this.set({ time, storm: false });
+  /** « Un défi t'attend » : on y va. */
+  answerCall(): void {
+    this.atArena(() => {
+      bets.called = true;
+      this.tellBets();
+    });
   }
 
   /* ── Volcan ── */
@@ -722,13 +984,14 @@ class Game extends Store<UiState> {
     const s = this.state;
     if (app.state.phase !== "ready" || nav.state.arriving || nav.state.dialog || s.traveling || s.book || s.groups || s.owing || s.guest || s.draft || this.locked) return;
     const { progress } = app.state.facts;
-    if (bets.called && bets.state.slate && (s.map || s.island !== HOME || s.panel) && s.panel?.id !== "newBet") return this.goTo(HOME);
-    const idle = !s.map && !s.panel && !s.storm && !s.time && s.toast < 0 && !s.party;
+    if (bets.called && bets.state.slate && (s.map || s.island !== ARENA || s.panel) && s.panel?.id !== "newBet") return this.goTo(ARENA);
+    const idle = !s.map && !s.panel && s.toast < 0 && !s.party;
     if (idle && s.island === VOLCAN && isAwake(progress) && !("boussole" in progress.marks)) return this.watch();
     if (idle && s.island === HOME && progress.flags > progress.cheered) return this.plant();
     /* Son visage est sur le chemin des chapitres : il se dessine d'abord */
     if (idle && s.island === HOME && (this.drawn.me || !this.engine) && this.turnPage()) return;
-    if (idle && s.island === HOME && this.tellBets()) return;
+    if (idle && (s.island === HOME || s.island === ARENA) && this.tellBets()) return;
+    if (idle && s.island === HOME && !this.greeted && (bets.state.slate || bets.state.error || !bets.me)) this.speak("home");
     if (s.toast < 0) this.nextToast();
     if (!s.party) this.nextParty();
   }

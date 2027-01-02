@@ -46,6 +46,8 @@ export const monthsBefore = (iso: IsoDate, n: number): IsoDate => {
 
 /** Le lundi de la même semaine. */
 export const mondayOf = (iso: IsoDate): IsoDate => addDays(iso, -((fromIso(iso).getDay() + 6) % 7));
+/** Le prochain dimanche. Un dimanche, c'est celui d'après. */
+export const nextSunday = (iso: IsoDate): IsoDate => addDays(mondayOf(iso), weekday(iso) === "dimanche" ? 13 : 6);
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 export const weekday = (iso: IsoDate): string => DAYS[fromIso(iso).getDay()]!;
 
@@ -59,3 +61,5 @@ export const longDate = (iso: IsoDate): string => {
   const day = Number(iso.slice(8, 10));
   return `${day === 1 ? "1er" : day} ${monthYear(iso)}`;
 };
+/** « 31 janvier » */
+export const dayAndMonth = (iso: IsoDate): string => longDate(iso).slice(0, -5);

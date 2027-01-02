@@ -2,21 +2,24 @@ import { useEffect, useMemo } from "react";
 import { app, useApp } from "@/data/app";
 import { isAwake } from "@/domain/achievements";
 import { recentNeeds, result } from "@/domain/evolution";
-import { about, eur, percent, plural, signed } from "@/domain/format";
-import { afterStorm, grow, YEARS } from "@/domain/future";
+import { eur, percent, plural, signed } from "@/domain/format";
+import { reignDays } from "@/domain/bets";
 import { SUCCES, VOLCAN } from "@/engine/catalogue";
-import { game, HOME, nameOf, SIMULATION, THEATRE, useGame } from "../game";
+import { ARENA, game, HOME, nameOf, THEATRE, useGame } from "../game";
 import { useWaiting } from "../betList";
 import { nav } from "../nav";
-import { baseOf } from "./base";
+import { BeltIcon } from "../parts/Belt";
+import { useArena, useFriends } from "./friends";
 import { winsToWake } from "./Medals";
 import { worldName } from "../words";
+
+const callText = (calls: number): string => (calls > 1 ? `${calls} défis t'attendent` : "Un défi t'attend");
 
 /** Le total, et ce qu'il a fait : depuis le début, et aujourd'hui. */
 function HomeHead() {
   const { facts, view, loadingRecent } = useApp();
   const { ledger } = view;
-  const calls = useWaiting();
+  const { arena: calls, all: waiting } = useWaiting();
   useEffect(() => void app.updateRecent(recentNeeds(ledger)), [ledger]);
   const [day, all] = useMemo(() => [result(ledger, "day", Date.now()), result(ledger, "all", Date.now())], [ledger]);
   /* Sans prix d'achat, dire « +0 % depuis le début » serait faux */
@@ -33,7 +36,8 @@ function HomeHead() {
       ) : <p className="verdict jeu">Ajoute ton premier placement, et ta montagne se couvre de drapeaux.</p>}
       <div className="boutons">
         {!facts.movements.length && <button type="button" className="or choix" onClick={() => nav.go("add")}>Ajouter mes placements</button>}
-        <button type="button" className={`choix ${calls ? "or" : "sombre"}`} onClick={() => game.open("camp", 0, "camp")}>{calls > 1 ? `${calls} défis t'attendent` : calls ? "Un défi t'attend" : "Les défis"}</button>
+        {calls > 0 && <button type="button" className="or choix" onClick={() => game.answerCall()}>{callText(calls)}</button>}
+        {waiting > calls && <button type="button" className="sombre choix" onClick={() => game.openBook("journal", "slate")}>Une dette à confirmer</button>}
       </div>
     </>
   );
@@ -49,15 +53,34 @@ function TheatreHead() {
   );
 }
 
-function SimulationHead() {
-  const { storm, time } = useGame();
-  const { facts, view } = useApp();
-  const { pillars, wealth } = view.context;
+/** Qui porte la ceinture, et ce qu'il me reste à faire ici. */
+function ArenaHead() {
+  const { arena: calls } = useWaiting();
+  const { me } = useApp();
+  const { belt, rivals } = useArena();
+  const { loaded, error } = useFriends();
+  const challenge = (main: boolean) => <button type="button" className={`choix ${main ? "or" : "sombre"}`} onClick={() => game.newBet()}>Lancer un défi</button>;
+  if (!rivals.length) return (
+    <>
+      <div className="tresor jeu">L'Arène</div>
+      <p className="verdict jeu">{loaded || !me ? "Il manque juste un adversaire." : error || "Je vais chercher tes amis…"}</p>
+      {loaded && <div className="boutons"><button type="button" className="or choix" onClick={() => game.set({ groups: true })}>Inviter un ami</button></div>}
+    </>
+  );
+  const mine = belt?.holder.id === me?.id;
+  const days = belt ? reignDays(belt, Date.now()) : 0;
+  const choose = !!belt && mine && !belt.victim;
   return (
     <>
-      <p className="surtitre">{storm ? "Pendant la tempête" : time ? `Dans ${YEARS[time]} ans, à peu près` : "Aujourd'hui"}</p>
-      <div className="tresor jeu num">{storm ? eur(afterStorm(pillars) + facts.profile.emergencyFund) : time ? about(grow(baseOf(facts, view), YEARS[time]!)) : eur(wealth)}</div>
-      <div className="boutons"><button type="button" className="sombre choix" onClick={() => game.open("time")}>Voyager dans le temps</button><button type="button" className="sombre choix" onClick={() => game.open("whatIf")}>Et si…</button><button type="button" className="sombre choix" onClick={() => game.open("storm")}>Tempête</button></div>
+      <p className="surtitre">{belt ? "Champion en titre" : "Pas de champion"}</p>
+      <div className="tresor jeu">{!belt ? "À prendre" : mine ? "C'est toi" : belt.holder.pseudo}</div>
+      <div className="ceint"><BeltIcon /><p className="jeu">{!belt ? "Gagne, elle est à toi" : days ? `Depuis ${plural(days, "jour")}` : "Depuis aujourd'hui"}</p></div>
+      <div className="boutons">
+        {calls > 0 && <button type="button" className="or choix" onClick={() => game.answerCall()}>{callText(calls)}</button>}
+        {!calls && choose && <button type="button" className="or choix" onClick={() => game.openStatue()}>Choisir qui porte le chapeau</button>}
+        {challenge(!calls && !choose)}
+        <button type="button" className="sombre choix" onClick={() => game.openBoard()}>Les paris</button>
+      </div>
     </>
   );
 }
@@ -87,7 +110,7 @@ function GuestHead() {
   );
 }
 
-const HEADS: Record<number, () => React.ReactNode> = { [HOME]: () => <HomeHead />, [THEATRE]: () => <TheatreHead />, [SIMULATION]: () => <SimulationHead />, [VOLCAN]: () => <VolcanoHead /> };
+const HEADS: Record<number, () => React.ReactNode> = { [HOME]: () => <HomeHead />, [THEATRE]: () => <TheatreHead />, [ARENA]: () => <ArenaHead />, [VOLCAN]: () => <VolcanoHead /> };
 
 /** Le titre de l'île : un grand chiffre ou un nom, et ce qu'on peut y faire. */
 export function Head() {

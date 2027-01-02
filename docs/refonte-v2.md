@@ -173,7 +173,7 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
 
 | Sujet | Décision |
 |---|---|
-| Îles | Quatre : Accueil (0), Simulation (2), Théâtre (3), Succès (5). Patrimoine et Réglages sont retirées, et plus aucune île n'est dans la brume |
+| Îles | Quatre : Accueil (0), Arène (2), Théâtre (3), Succès (5). Patrimoine et Réglages sont retirées, et plus aucune île n'est dans la brume |
 | Accueil | Trois chiffres : total, hausse en % depuis le début, gain du jour. Dessus : montagne, journal, quêtes, maison, feu de camp |
 | Drapeaux | Quinze, de 1 000 € à 1 000 000 €. Un drapeau planté le reste, même si le marché baisse |
 | Mondes | Cinq mondes de trois niveaux : Prairie, Mer, Oasis, Banquise, Lave. Le monde avance tout seul à chaque drapeau |
@@ -183,7 +183,7 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
 | Décors | Seuls les objets gagnés se choisissent, depuis la maison. Les gros objets (montagne, maison, volcan, rideau) suivent le monde |
 | Quêtes | Utiles seulement, tirées du vrai portefeuille : deux au plus par semaine et par mois, aucune s'il n'y a rien d'utile |
 | Maison | Les douze derniers mois, gagnants et perdants, le meilleur et le pire. C'est là qu'on décore l'île |
-| Simulation | Un arbre qui pousse : voyage dans le temps, tempête, et « Et si… » (verser plus, un krach, moins de frais). Ni piliers ni conseils |
+| Arène | Là où on parie entre amis : ring, tableau, gong, gradins, statue du champion (section 2 septies). Elle a remplacé la Simulation le 02/01/2027 |
 | Succès | La grande île, un nid par catégorie. Le volcan dort jusqu'à 15 succès |
 | Personnage | On le nomme et on le dessine à la première visite des îles, à la façon des personnages de Wii. Modifiable au Théâtre |
 | Théâtre | Ouvert dès le début. Toucher un objet le met tout de suite, même pas encore gagné : dans ce cas, c'est à l'essai |
@@ -336,9 +336,66 @@ Toucher une notification peut n'ouvrir que l'accueil sur iPhone : une pastille s
 Les défis, les mises, les votes, les dettes, l'adresse de notification des appareils, le jour du versement et le dernier mois où il est fait.
 Le groupe voit les défis en cours ; l'ardoise n'est lue que par les deux personnes. Code : `server/bets.ts`, `server/push.ts`, `shared/bets.ts`.
 
-### Ensuite (proposé)
+## 2 septies. L'Arène (décidé et codé le 02/01/2027)
 
-Des succès et des objets de parieur, le bilan contre chaque ami, l'île Simulation refaite, des défis à plus de deux.
+L'île Simulation ne servait à rien : l'Analyse dit la même chose, mieux. À sa place, une île pour les amis. Chaque île a maintenant un sujet :
+l'Accueil pour toi et ton argent, l'Arène pour tes potes, le Théâtre pour ton personnage, les Succès pour tes trophées.
+
+De la Simulation, il reste deux tableaux dans l'Analyse (Objectif, Détails) : combien de temps pour remonter après une chute, et ce que rapportent
+des frais plus bas. Le voyage dans le temps et la tempête ne sont plus accessibles. Leur code dort encore dans le moteur 3D (ciel, mer, lumières) :
+il y est trop mêlé aux programmes graphiques pour être retiré sans risque.
+
+### Ce qu'on y voit
+
+- Sur le ring, le combat en cours : le sien d'abord. Sinon le ring est vide. Les autres amis sont dans les gradins, douze au plus.
+- Le tableau liste les paris, le gong en lance un. Toucher un ami montre votre histoire ; au coin du feu de l'Accueil, il mène à son île.
+- L'Arène change avec le décor : seize versions, une par niveau de chaque monde (`engine/arenes.js`).
+
+### La ceinture
+
+Une par groupe. Les règles de la boxe :
+
+- Libre, elle va au prochain défi gagné. Ensuite, il faut battre le champion pour la prendre.
+- Le champion la perd aussi s'il refuse, ou laisse tomber, deux défis de suite. Trente jours sans la défendre, et elle redevient libre.
+- Qui quitte le groupe la rend.
+
+Ce qu'elle donne : l'Arène à ses couleurs et sa statue chez tout le groupe, une entrée en scène avant son combat, sa photo scotchée sur la statue,
+le **chapeau de la honte** à mettre sur la tête de quelqu'un (âne, ventouse, caca, poulet), et le dernier mot quand un vote est à égalité.
+
+### Quitte ou double
+
+Dans la Revanche. La mise est la dette déjà due : gagnée, elle s'efface ; perdue, elle double. Une dette en euros se double jusqu'à 20 €,
+une chose une seule fois.
+
+### Le pari de tout le groupe
+
+Une question à laquelle on répond oui ou non. Chacun choisit son camp avant la date, avec la même mise. Ensuite, chacun dit ce qui s'est passé.
+Les perdants paient les gagnants. Si tout le monde est du même côté, personne ne doit rien.
+
+### Pio
+
+À l'Accueil et à l'Arène, Pio parle. Il se moque de celui qui porte le chapeau, et il est aux petits soins pour le champion (`ui/talk.ts`).
+Jamais dans l'Analyse.
+
+### Les notifications en plus
+
+La ceinture gagnée ou perdue, un quitte ou double proposé, et pour un pari de groupe : lancé, « Alors, oui ou non ? » le soir de la date puis
+3 jours après, gagné, perdu.
+
+### Les quêtes
+
+Le tableau des quêtes propose au plus un pari, tiré d'une quête du mois (« Parie une pizza que tu verses avant le 31 janvier »). Seulement avec un
+ami et sans pari en cours. **Aucune notification sur les quêtes.**
+
+### Ce que le serveur garde en plus
+
+Par groupe : qui a la ceinture, depuis quand, combien de défenses, qui porte quel chapeau, et la photo du champion. La photo est réduite sur
+l'appareil (452 × 480), sans sa position ni sa date. Seul le groupe la voit. Elle est effacée dès que la ceinture change de mains.
+Les paris de groupe gardent la question, la mise, et le camp de chacun. Code : `server/belts.ts`, `server/polls.ts`, `server/stakes.ts`.
+
+### Écarté
+
+L'arche et les bannières autour de la statue, le défi qu'on ne peut pas refuser, le pari de la semaine, et un décompte des dettes qui se compensent.
 
 ## 3. Comment ça marche (codé)
 

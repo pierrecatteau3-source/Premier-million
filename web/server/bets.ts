@@ -1,17 +1,17 @@
 import { Hono } from "hono";
-import { answerSchema, betSchema, debtSchema, MAX_BETWEEN, resultSchema, stakeText, voteSchema, type Bet, type BetState, type Debt, type Slate, type Stake } from "@shared/bets";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { answerSchema, betSchema, canDouble, debtSchema, MAX_BETWEEN, resultSchema, stakeText, twice, voteSchema, type Bet, type BetState, type Debt, type Slate } from "@shared/bets";
+import { afterDodge, afterWin, afterYes, beltsOf, freeBelts, lastWord } from "./belts";
 import { readBody, UserError, type AppEnv, type Ctx } from "./env";
+import { askPolls, pollsOf, settlePolls } from "./polls";
 import { after, notify, type Notice } from "./push";
 import { countAttempt, DAY, HOUR } from "./security";
 import { requireSession } from "./session";
+import { between, checkDay, columns, LIVE, parisDay, requireFriend, stakeOf, tooMuch } from "./stakes";
 
 type Env = AppEnv["Bindings"];
 /** Sans réponse, un défi tombe ; une victoire annoncée est acceptée ; un vote se clôt ; un pari oublié s'efface. */
 const WAIT: Record<Exclude<BetState, "won" | "off">, number> = { sent: 3 * DAY, on: 30 * DAY, claimed: 7 * DAY, vote: 2 * DAY };
-const LIVE = "('sent', 'on', 'claimed', 'vote')";
-
-/** Le jour et le mois à Paris : le serveur, lui, vit à l'heure de Londres. */
-export const parisDay = (now: number): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
 interface BetRow {
   id: string;
@@ -30,13 +30,14 @@ interface BetRow {
   nudges: number;
   seen_from: number;
   seen_to: number;
+  double_of: string | null;
+  erased: number;
+  crown: Bet["crown"];
   created_at: number;
   votes_from: number;
   votes_to: number;
   my_vote: string | null;
 }
-const stakeOf = (r: { euros: number | null; thing: string | null }): Stake => (r.euros === null ? { thing: r.thing ?? "" } : { euros: r.euros });
-const columns = (s: Stake): [number | null, string | null] => ("euros" in s ? [s.euros, null] : [null, s.thing]);
 
 const SELECT = `SELECT b.*, f.pseudo AS from_pseudo, t.pseudo AS to_pseudo,
   (SELECT COUNT(*) FROM votes v WHERE v.bet_id = b.id AND v.for_id = b.from_id) AS votes_from,
@@ -54,7 +55,7 @@ function shown(r: BetRow, me: string): Bet {
   const plays = r.from_id === me || r.to_id === me;
   return {
     id: r.id, from: { id: r.from_id, pseudo: r.from_pseudo }, to: { id: r.to_id, pseudo: r.to_pseudo }, text: r.text, stake: stakeOf(r), endsOn: r.ends_on, state: r.state, why: r.why,
-    winner: r.winner_id, claimedBy: r.claimed_by, votes: { from: r.votes_from, to: r.votes_to }, myVote: r.my_vote, fresh: plays && !(r.from_id === me ? r.seen_from : r.seen_to), createdAt: r.created_at,
+    winner: r.winner_id, claimedBy: r.claimed_by, votes: { from: r.votes_from, to: r.votes_to }, myVote: r.my_vote, fresh: plays && !(r.from_id === me ? r.seen_from : r.seen_to), double: !!r.double_of, erased: r.erased === 1, crown: r.crown, createdAt: r.created_at,
   };
 }
 
@@ -68,33 +69,64 @@ interface Step {
   /** Celui qui vient d'agir : lui a déjà vu */
   by?: string;
 }
-/** Fait avancer un pari, une seule fois même si deux demandes arrivent ensemble. Un pari gagné s'écrit dans l'ardoise du perdant. */
+/** La fin d'un pari dans l'ardoise. À quitte ou double, la dette d'avant s'efface ou double ; sinon, le perdant en a une nouvelle. */
+function write(env: Env, r: BetRow, winner: string, stamp: string, now: number): D1PreparedStatement[] {
+  const moved = "EXISTS (SELECT 1 FROM bets WHERE id = ?1 AND stamp = ?2)";
+  if (!r.double_of)
+    return [
+      env.DB.prepare(`INSERT OR IGNORE INTO debts (id, from_id, to_id, text, euros, thing, state, bet_id, created_at) SELECT ?3, ?4, ?5, text, euros, thing, 'open', id, ?6 FROM bets WHERE id = ?1 AND stamp = ?2`)
+        .bind(r.id, stamp, crypto.randomUUID(), other(r, winner), winner, now),
+    ];
+  const [euros, thing] = columns(twice(stakeOf(r)));
+  return [
+    env.DB.prepare("UPDATE bets SET erased = 1 WHERE id = ?1 AND stamp = ?2 AND EXISTS (SELECT 1 FROM debts WHERE id = ?3 AND from_id = ?4)").bind(r.id, stamp, r.double_of, winner),
+    env.DB.prepare(`UPDATE debts SET state = 'paid' WHERE id = ?3 AND from_id = ?4 AND ${moved}`).bind(r.id, stamp, r.double_of, winner),
+    env.DB.prepare(`UPDATE debts SET euros = ?5, thing = ?6, text = ?7, bet_id = ?1, created_at = ?8 WHERE id = ?3 AND to_id = ?4 AND ${moved}`).bind(r.id, stamp, r.double_of, winner, euros, thing, r.text, now),
+  ];
+}
+
+/** Fait avancer un pari, une seule fois même si deux demandes arrivent ensemble. L'ardoise et la ceinture suivent, d'un bloc. */
 async function move(env: Env, r: BetRow, to: Step, now: number): Promise<boolean> {
+  const stamp = crypto.randomUUID();
+  /* Un défi repris par celui qui l'a lancé n'est pas une dérobade */
+  const dodged = to.state === "off" && r.state === "sent" && to.by !== r.from_id;
   const [done] = await env.DB.batch([
-    env.DB.prepare("UPDATE bets SET state = ?1, why = ?2, winner_id = ?3, claimed_by = ?4, until = ?5, seen_from = (from_id = ?6), seen_to = (to_id = ?6) WHERE id = ?7 AND state = ?8")
-      .bind(to.state, to.why ?? null, to.winner ?? null, to.claimedBy ?? null, to.until ?? null, to.by ?? "", r.id, r.state),
-    env.DB.prepare(
-      `INSERT OR IGNORE INTO debts (id, from_id, to_id, text, euros, thing, state, bet_id, created_at)
-       SELECT ?1, CASE WHEN winner_id = from_id THEN to_id ELSE from_id END, winner_id, text, euros, thing, 'open', id, ?2 FROM bets WHERE id = ?3 AND state = 'won'`,
-    ).bind(crypto.randomUUID(), now, r.id),
+    env.DB.prepare("UPDATE bets SET state = ?1, why = ?2, winner_id = ?3, claimed_by = ?4, until = ?5, seen_from = (from_id = ?6), seen_to = (to_id = ?6), stamp = ?9 WHERE id = ?7 AND state = ?8")
+      .bind(to.state, to.why ?? null, to.winner ?? null, to.claimedBy ?? null, to.until ?? null, to.by ?? "", r.id, r.state, stamp),
+    ...(to.winner ? [...write(env, r, to.winner, stamp, now), ...afterWin(env, to.winner, other(r, to.winner), r.id, stamp, now)] : []),
+    ...(dodged ? afterDodge(env, r.from_id, r.to_id, r.id, stamp, now) : []),
+    ...(to.state === "on" ? afterYes(env, r.from_id, r.to_id, r.id, stamp) : []),
   ]);
   return !!done?.meta.changes;
 }
 
 const say = (to: string, title: string, body: string, r: { id: string }): Notice => ({ to, title, body, open: "defis", tag: r.id });
-const won = (r: BetRow, winner: string, by?: string): Notice[] => {
-  const loser = other(r, winner);
-  const stake = stakeText(stakeOf(r));
-  return [say(winner, "Gagné !", `${pseudoOf(r, loser)} te doit ${stake}. « ${r.text} »`, r), say(loser, "Perdu", `Tu dois ${stake} à ${pseudoOf(r, winner)}. « ${r.text} »`, r)].filter((n) => n.to !== by);
-};
+/** Ce que le pari a changé en se terminant. */
+const outcome = async (env: Env, r: BetRow): Promise<Pick<BetRow, "crown" | "erased">> => (await env.DB.prepare("SELECT crown, erased FROM bets WHERE id = ?").bind(r.id).first<Pick<BetRow, "crown" | "erased">>())!;
 
 async function win(env: Env, r: BetRow, winner: string, now: number, by?: string): Promise<Notice[]> {
-  return (await move(env, r, { state: "won", winner, ...(by && { by }) }, now)) ? won(r, winner, by) : [];
+  if (!(await move(env, r, { state: "won", winner, ...(by && { by }) }, now))) return [];
+  const loser = other(r, winner);
+  const { crown, erased } = await outcome(env, r);
+  const stake = stakeText(r.double_of ? twice(stakeOf(r)) : stakeOf(r));
+  const [up, down] = erased ? [`Ta dette envers ${pseudoOf(r, loser)} est effacée.`, `${pseudoOf(r, winner)} ne te doit plus rien.`] : [`${pseudoOf(r, loser)} te doit ${stake}.`, `Tu dois ${stake} à ${pseudoOf(r, winner)}.`];
+  return [
+    say(winner, crown ? "Gagné, et la ceinture est à toi !" : "Gagné !", `${up} « ${r.text} »`, r),
+    say(loser, crown === "taken" ? "Perdu, et la ceinture avec" : "Perdu", `${down} « ${r.text} »`, r),
+  ].filter((n) => n.to !== by);
 }
 
-/** Compte les voix. Sans majorité, le pari est annulé : personne ne doit rien. */
+/** Un défi sans oui : personne ne doit rien, mais un champion qui se dérobe deux fois de suite rend la ceinture. */
+async function drop(env: Env, r: BetRow, why: "refused" | "silent", now: number, by?: string): Promise<Notice[] | null> {
+  if (!(await move(env, r, { state: "off", why, ...(by && { by }) }, now))) return null;
+  if ((await outcome(env, r)).crown !== "dodged") return [];
+  return [say(r.from_id, "La ceinture est à toi !", `${r.to_pseudo} a laissé passer deux défis de suite.`, r), say(r.to_id, "Tu perds la ceinture", `Deux défis de suite sans dire oui. ${r.from_pseudo} la récupère.`, r)].filter((n) => n.to !== by);
+}
+
+/** Compte les voix. À égalité, celle du champion l'emporte ; sans elle, le pari est annulé et personne ne doit rien. */
 async function tally(env: Env, r: BetRow, now: number): Promise<Notice[]> {
-  if (r.votes_from !== r.votes_to) return win(env, r, r.votes_from > r.votes_to ? r.from_id : r.to_id, now);
+  const winner = r.votes_from === r.votes_to ? await lastWord(env, r.from_id, r.to_id, r.id) : r.votes_from > r.votes_to ? r.from_id : r.to_id;
+  if (winner) return win(env, r, winner, now);
   await move(env, r, { state: "off", why: "draw" }, now);
   return [];
 }
@@ -106,16 +138,18 @@ export async function settleDue(env: Env, now = Date.now()): Promise<Notice[]> {
   for (const r of results) {
     if (r.state === "vote") out.push(...(await tally(env, r, now)));
     else if (r.state === "claimed") out.push(...(await win(env, r, r.claimed_by!, now)));
-    else await move(env, r, { state: "off", why: r.state === "sent" ? "silent" : "forgotten" }, now);
+    else if (r.state === "sent") out.push(...((await drop(env, r, "silent", now)) ?? []));
+    else await move(env, r, { state: "off", why: "forgotten" }, now);
   }
-  return out;
+  await freeBelts(env, now);
+  return [...out, ...(await settlePolls(env, now))];
 }
 
 /** Le soir de la date prévue, puis trois jours plus tard : il reste à dire qui a gagné. */
 export async function askResults(env: Env, now = Date.now()): Promise<Notice[]> {
   const { results } = await env.DB.prepare(`${SELECT} WHERE b.state = 'on' AND ((b.nudges = 0 AND b.ends_on <= ?2) OR (b.nudges = 1 AND b.ends_on <= ?3)) LIMIT 20`).bind("", parisDay(now), parisDay(now - 3 * DAY)).all<BetRow>();
   if (results.length) await env.DB.batch(results.map((r) => env.DB.prepare("UPDATE bets SET nudges = nudges + 1 WHERE id = ?").bind(r.id)));
-  return results.flatMap((r) => [r.from_id, r.to_id].map((id) => say(id, "Alors, qui a gagné ?", `Contre ${pseudoOf(r, other(r, id))} : « ${r.text} »`, r)));
+  return [...results.flatMap((r) => [r.from_id, r.to_id].map((id) => say(id, "Alors, qui a gagné ?", `Contre ${pseudoOf(r, other(r, id))} : « ${r.text} »`, r))), ...(await askPolls(env, now))];
 }
 
 /** Le jour habituel du versement, s'il n'est pas déjà fait. Un mois court rappelle son dernier jour. */
@@ -146,53 +180,61 @@ async function readMine(c: Ctx): Promise<BetRow> {
 }
 const late = (): UserError => new UserError(409, "Ce défi a changé entre-temps. Rouvre-le.");
 
-async function requireFriend(c: Ctx, id: string): Promise<void> {
-  const me = c.get("user").id;
-  const row = id === me ? null : await c.env.DB.prepare("SELECT 1 FROM members a JOIN members b ON b.group_id = a.group_id WHERE a.user_id = ? AND b.user_id = ?").bind(me, id).first();
-  if (!row) throw new UserError(403, "Il faut partager un groupe avec cette personne");
-}
-
 export const bets = new Hono<AppEnv>();
 bets.use(requireSession);
 
 bets.get("/", async (c) => {
   const notices = await settleDue(c.env);
   const { id } = c.get("user");
-  const [list, debts] = await Promise.all([
+  const [list, debts, scores, belts, polls] = await Promise.all([
     c.env.DB.prepare(`${SELECT} WHERE b.from_id = ?1 OR b.to_id = ?1 OR (b.state IN ('on', 'claimed', 'vote') AND ?1 IN (${WITNESSES.replace("a.user_id = ? AND b.user_id = ?", "a.user_id = f.id AND b.user_id = t.id")})) ORDER BY b.created_at DESC LIMIT 100`).bind(id).all<BetRow>(),
-    c.env.DB.prepare("SELECT d.*, f.pseudo AS from_pseudo, t.pseudo AS to_pseudo FROM debts d JOIN users f ON f.id = d.from_id JOIN users t ON t.id = d.to_id WHERE (d.from_id = ?1 OR d.to_id = ?1) AND d.state <> 'paid' ORDER BY d.created_at DESC")
+    c.env.DB.prepare(`SELECT d.*, f.pseudo AS from_pseudo, t.pseudo AS to_pseudo, EXISTS (SELECT 1 FROM bets b WHERE b.double_of = d.id AND b.state IN ${LIVE}) AS doubling FROM debts d JOIN users f ON f.id = d.from_id JOIN users t ON t.id = d.to_id WHERE (d.from_id = ?1 OR d.to_id = ?1) AND d.state <> 'paid' ORDER BY d.created_at DESC`)
       .bind(id)
-      .all<{ id: string; from_id: string; to_id: string; from_pseudo: string; to_pseudo: string; text: string; euros: number | null; thing: string | null; state: Debt["state"]; created_at: number }>(),
+      .all<{ id: string; from_id: string; to_id: string; from_pseudo: string; to_pseudo: string; text: string; euros: number | null; thing: string | null; state: Debt["state"]; bet_id: string | null; doubling: number; created_at: number }>(),
+    c.env.DB.prepare("SELECT CASE WHEN from_id = ?1 THEN to_id ELSE from_id END AS friend, SUM(winner_id = ?1) AS mine, SUM(winner_id <> ?1) AS theirs FROM bets WHERE state = 'won' AND (from_id = ?1 OR to_id = ?1) GROUP BY friend").bind(id).all<{ friend: string; mine: number; theirs: number }>(),
+    beltsOf(c.env, id),
+    pollsOf(c.env, id),
   ]);
   await after(c, notify(c.env, notices));
   const slate: Slate = {
     bets: list.results.map((r) => shown(r, id)),
-    debts: debts.results.map((d) => ({ id: d.id, from: { id: d.from_id, pseudo: d.from_pseudo }, to: { id: d.to_id, pseudo: d.to_pseudo }, text: d.text, stake: stakeOf(d), state: d.state, createdAt: d.created_at })),
+    debts: debts.results.map((d) => ({ id: d.id, from: { id: d.from_id, pseudo: d.from_pseudo }, to: { id: d.to_id, pseudo: d.to_pseudo }, text: d.text, stake: stakeOf(d), state: d.state, bet: d.bet_id, doubling: d.doubling === 1, createdAt: d.created_at })),
+    polls,
+    belts,
+    records: Object.fromEntries(scores.results.map((r) => [r.friend, [r.mine, r.theirs]])),
   };
   return c.json(slate);
 });
 
+/** La dette remise en jeu : elle doit être entre nous, confirmée, et pas déjà jouée. */
+async function readDebt(c: Ctx, debt: string, me: string, friend: string) {
+  const row = await c.env.DB.prepare(`SELECT euros, thing, state, EXISTS (SELECT 1 FROM bets WHERE double_of = ?1 AND state IN ${LIVE}) AS doubling FROM debts WHERE id = ?1 AND ((from_id = ?2 AND to_id = ?3) OR (from_id = ?3 AND to_id = ?2))`)
+    .bind(debt, me, friend)
+    .first<{ euros: number | null; thing: string | null; state: Debt["state"]; doubling: number }>();
+  if (!row || !canDouble({ stake: stakeOf(row), state: row.state, doubling: row.doubling === 1 })) throw new UserError(409, "Cette dette ne peut plus se jouer à quitte ou double");
+  return stakeOf(row);
+}
+
 bets.post("/", async (c) => {
-  const { to, text, stake, endsOn } = await readBody(c, betSchema);
+  const { to, text, stake: chosen, endsOn, double } = await readBody(c, betSchema);
   const user = c.get("user");
   const now = Date.now();
   await countAttempt(c, `bet:${user.id}`, 30, HOUR);
   await requireFriend(c, to);
-  const today = parisDay(now);
-  if (endsOn < today || endsOn > parisDay(now + 366 * DAY)) throw new UserError(400, "Choisis une date d'ici un an");
+  checkDay(endsOn, now);
+  const stake = double ? await readDebt(c, double, user.id, to) : chosen!;
   const id = crypto.randomUUID();
   const [euros, thing] = columns(stake);
   /* Le plafond se vérifie en écrivant : deux défis envoyés ensemble ne passent pas à côté */
   const done = await c.env.DB.prepare(
-    `INSERT INTO bets (id, from_id, to_id, text, euros, thing, ends_on, state, until, created_at)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'sent', ?8, ?9 WHERE ?5 IS NULL OR ?5
-       + (SELECT COALESCE(SUM(euros), 0) FROM bets WHERE state IN ${LIVE} AND ((from_id = ?2 AND to_id = ?3) OR (from_id = ?3 AND to_id = ?2)))
-       + (SELECT COALESCE(SUM(euros), 0) FROM debts WHERE state <> 'paid' AND ((from_id = ?2 AND to_id = ?3) OR (from_id = ?3 AND to_id = ?2))) <= ${MAX_BETWEEN}`,
+    `INSERT INTO bets (id, from_id, to_id, text, euros, thing, ends_on, state, until, double_of, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'sent', ?8, ?9, ?10
+     WHERE (?5 IS NULL OR ?5 + ${between("?2", "?3")} <= ${MAX_BETWEEN}) AND (?9 IS NULL OR NOT EXISTS (SELECT 1 FROM bets WHERE double_of = ?9 AND state IN ${LIVE}))`,
   )
-    .bind(id, user.id, to, text, euros, thing, endsOn, now + WAIT.sent, now)
+    .bind(id, user.id, to, text, euros, thing, endsOn, now + WAIT.sent, double ?? null, now)
     .run();
-  if (!done.meta.changes) throw new UserError(409, `Vous avez déjà ${MAX_BETWEEN} € en jeu ou à régler entre vous. Réglez d'abord, ou pariez une pizza.`);
-  await after(c, notify(c.env, [say(to, `${user.pseudo} te défie`, `« ${text} » Mise : ${stakeText(stake)}`, { id })]));
+  if (!done.meta.changes) throw tooMuch();
+  await after(c, notify(c.env, [say(to, double ? `${user.pseudo} te propose quitte ou double` : `${user.pseudo} te défie`, `« ${text} » Mise : ${stakeText(stake)}`, { id })]));
   return c.json({ id }, 201);
 });
 
@@ -202,9 +244,15 @@ bets.post("/:id/answer", async (c) => {
   const row = await readMine(c);
   const user = c.get("user");
   if (row.state !== "sent" || (yes && row.to_id !== user.id)) throw late();
-  const until = Date.parse(row.ends_on) + WAIT.on;
-  if (!(await move(c.env, row, yes ? { state: "on", until, by: user.id } : { state: "off", why: "refused", by: user.id }, Date.now()))) throw late();
-  if (yes) await after(c, notify(c.env, [say(row.from_id, `${user.pseudo} accepte ton défi`, `« ${row.text} » Mise : ${stakeText(stakeOf(row))}`, row)]));
+  const now = Date.now();
+  if (!yes) {
+    const notices = await drop(c.env, row, "refused", now, user.id);
+    if (!notices) throw late();
+    await after(c, notify(c.env, notices));
+    return c.body(null, 204);
+  }
+  if (!(await move(c.env, row, { state: "on", until: Date.parse(row.ends_on) + WAIT.on, by: user.id }, now))) throw late();
+  await after(c, notify(c.env, [say(row.from_id, `${user.pseudo} accepte ton défi`, `« ${row.text} » Mise : ${stakeText(stakeOf(row))}`, row)]));
   return c.body(null, 204);
 });
 
@@ -271,7 +319,10 @@ debts.post("/:id/accept", async (c) => {
 
 /** « Réglé » : seul celui qui est payé le dit. Celui qui doit peut seulement refuser une dette qu'il n'a pas confirmée. */
 debts.post("/:id/settle", async (c) => {
-  const done = await c.env.DB.prepare("UPDATE debts SET state = 'paid' WHERE id = ?1 AND (to_id = ?2 OR (from_id = ?2 AND state = 'asked'))").bind(c.req.param("id"), c.get("user").id).run();
+  const id = c.req.param("id");
+  const playing = await c.env.DB.prepare(`SELECT 1 FROM bets WHERE double_of = ? AND state IN ${LIVE}`).bind(id).first();
+  if (playing) throw new UserError(409, "Cette dette se joue à quitte ou double. Attends la fin du pari.");
+  const done = await c.env.DB.prepare("UPDATE debts SET state = 'paid' WHERE id = ?1 AND (to_id = ?2 OR (from_id = ?2 AND state = 'asked'))").bind(id, c.get("user").id).run();
   if (!done.meta.changes) throw new UserError(403, "C'est à celui qui est payé de le dire");
   return c.body(null, 204);
 });

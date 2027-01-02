@@ -1,18 +1,10 @@
-import { useEffect } from "react";
 import type { GroupMember } from "@shared/api";
-import { useApp } from "@/data/app";
-import { inOrder, isLive } from "@/domain/bets";
 import { plural } from "@/domain/format";
-import { bets, useBets } from "../betList";
-import { game } from "../game";
+import { ARENA, game } from "../game";
 import { worldName } from "../words";
-import { BetRow } from "./Bets";
-import { Card, Part } from "./Card";
+import { Card } from "./Card";
 import { canVisit, Face, useFriends } from "./friends";
 import { ShareSwitch } from "./ShareSwitch";
-
-/** Les défis finis qu'on garde sous les yeux. */
-const PAST = 3;
 
 function about(m: GroupMember): string {
   const look = m.progress?.look;
@@ -21,19 +13,12 @@ function about(m: GroupMember): string {
   return look.flags ? `${worldName(look.flags)}. ${plural(look.flags, "drapeau planté", "drapeaux plantés")}` : "Au pied de la montagne";
 }
 
-/** Autour du feu : les défis, les amis, et le chemin vers leurs îles. */
+/** Autour du feu : les amis, le chemin vers leurs îles, et ce qu'on se doit. */
 export function Camp() {
   const { friends, loaded, error } = useFriends();
-  const { me, view } = useApp();
-  const { slate } = useBets();
-  useEffect(() => void bets.load(), []);
-  const all = slate && me ? inOrder(slate.bets, me.id, view.ledger.today) : [];
-  const shown = [...all.filter(isLive), ...all.filter((b) => !isLive(b)).slice(0, PAST)];
   return (
     <Card title="Autour du feu">
-      {friends.length > 0 && <div className="duo"><button type="button" className="lien or" onClick={() => game.newBet()}>Lancer un défi</button><button type="button" className="lien sombre" onClick={() => game.openBook("journal", "slate")}>L'ardoise</button></div>}
-      {shown.length > 0 && <><Part title="Les défis" /><ul className="paris">{shown.map((b) => <li key={b.id}><BetRow bet={b} /></li>)}</ul></>}
-      {shown.length > 0 && friends.length > 0 && <Part title="Tes amis" />}
+      {friends.length > 0 && <div className="duo"><button type="button" className="lien or" onClick={() => game.goTo(ARENA)}>Aller à l'Arène</button><button type="button" className="lien sombre" onClick={() => game.openBook("journal", "slate")}>L'ardoise</button></div>}
       {friends.length > 0 && (
         <ul className="amis">
           {friends.map((m) => (
