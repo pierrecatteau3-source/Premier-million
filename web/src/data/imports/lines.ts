@@ -1,6 +1,8 @@
 import type { SearchResult } from "@shared/api";
 import { formatInstrument, isIsin, parseInstrument } from "@shared/instruments";
 import { daysBetween, isIsoDate } from "@/domain/dates";
+import { sum } from "@/domain/analysis";
+import { pillarOfListed } from "@/domain/noted";
 import type { Asset, AssetKind, Facts, Movement } from "@/domain/types";
 import { firstOversold } from "@/domain/valuation";
 
@@ -110,11 +112,38 @@ const twinsOf = (facts: Facts, source: string, instrument: string): Movement[] =
   return facts.movements.filter((m) => m.assetId === mine?.id && m.externalId?.startsWith(`${source}:`));
 };
 
+/** Un ordre part quelques jours après le versement, et n'achète que des parts entières : le montant noté à la main est proche, rarement égal. */
+const SAME_DAYS = 7;
+const SAME_AMOUNT = 0.25;
+
+/** « J'ai versé », puis le fichier du courtier arrive : c'est le même achat. Celui du fichier est exact, il prend la place. */
+function handTwins(mine: Movement[], lines: Line[]): Movement[] {
+  const left = lines.filter((l) => l.type !== "income");
+  return mine.filter((m) => {
+    if (m.externalId || m.type === "income") return false;
+    const off = (amount: number): number => Math.abs(amount - m.amount) / m.amount;
+    const near = left.filter((l) => l.type === m.type && Math.abs(daysBetween(m.date, l.date)) <= SAME_DAYS).sort((a, b) => off(a.amount) - off(b.amount));
+    /* Un seul ordre, ou plusieurs qui font le compte ensemble */
+    const taken = near[0] && off(near[0].amount) <= SAME_AMOUNT ? [near[0]] : near.length && off(sum(near.map((l) => l.amount))) <= SAME_AMOUNT ? near : [];
+    for (const l of taken) left.splice(left.indexOf(l), 1);
+    return taken.length > 0;
+  });
+}
+
+/** Ce qu'un fichier a changé. `replaced` : les notes à la main qui disaient la même chose. */
+export interface Filed {
+  facts: Facts;
+  movements: Movement[];
+  replaced: Movement[];
+  known: number;
+}
+
 /** Range les placements choisis. Une opération déjà connue n'est jamais comptée deux fois. */
-export function addPlacements(facts: Facts, source: string, chosen: { placement: Placement; found: Found }[], today: string, newId: () => string): { facts: Facts; added: number; known: number } {
+export function addPlacements(facts: Facts, source: string, chosen: { placement: Placement; found: Found }[], today: string, newId: () => string): Filed {
   const seen = new Set(facts.movements.map((m) => m.externalId).filter(Boolean));
   const assets = [...facts.assets];
   const movements: Movement[] = [];
+  const replaced: Movement[] = [];
   let known = 0;
   for (const { placement, found } of chosen) {
     const twins = source === "bitpanda" ? twinsOf(facts, source, found.instrument) : [];
@@ -131,8 +160,10 @@ export function addPlacements(facts: Facts, source: string, chosen: { placement:
     });
     if (!fresh.length) continue;
     let asset = sameAsset(assets, found.instrument);
-    if (!asset) assets.push((asset = { id: newId(), name: found.name.slice(0, 60), pillar: placement.crypto ? "crypto" : "stocks", kind: found.kind, pricing: "market", instrument: found.instrument, createdAt: today }));
+    if (!asset) assets.push((asset = { id: newId(), name: found.name.slice(0, 60), pillar: placement.crypto ? "crypto" : pillarOfListed(found.kind, found.name), kind: found.kind, pricing: "market", instrument: found.instrument, createdAt: today }));
+    const { id } = asset;
+    replaced.push(...handTwins(facts.movements.filter((m) => m.assetId === id), fresh));
     for (const l of fresh) movements.push({ id: newId(), assetId: asset.id, type: l.type, date: l.date, quantity: l.quantity, amount: cents(l.amount), fees: cents(l.fees), externalId: `${source}:${l.id}` });
   }
-  return { facts: { ...facts, assets, movements: [...facts.movements, ...movements] }, added: movements.length, known };
+  return { facts: { ...facts, assets, movements: [...facts.movements.filter((m) => !replaced.includes(m)), ...movements] }, movements, replaced, known };
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { app, putMovement, useApp } from "@/data/app";
+import { app, useApp } from "@/data/app";
 import { price, quantity as showQuantity } from "@/domain/format";
+import { setMovement } from "@/domain/noted";
 import type { Asset, Movement } from "@/domain/types";
 import { firstOversold } from "@/domain/valuation";
 import { Dialog } from "../parts/Dialog";
@@ -45,7 +46,7 @@ export function MovementForm({ asset, movement, onClose }: Props) {
     const day = oversold([...others, draft]);
     if (day) return setRefused(kind === "sell" ? `Tu n'avais pas autant de parts le ${shortDate(day)}.` : `Avec ça, tu aurais vendu plus que ce que tu avais le ${shortDate(day)}.`);
     app.commit((f) => {
-      const next = putMovement(f, draft);
+      const next = setMovement(f, draft, movement);
       /* Corriger, c'est savoir : le prix et la date ne sont plus inconnus */
       const { costUnknown, dateUnknown, ...plain } = asset;
       const learned = kind === "buy" && (costUnknown || dateUnknown) ? { ...plain, ...(costUnknown && draft.amount === movement.amount ? { costUnknown } : {}), ...(dateUnknown && draft.date === movement.date ? { dateUnknown } : {}) } : null;
@@ -57,7 +58,7 @@ export function MovementForm({ asset, movement, onClose }: Props) {
     const day = oversold(others);
     if (day) return setRefused(`Impossible : tu aurais vendu plus que ce que tu avais le ${shortDate(day)}. Efface d'abord la vente.`);
     if (!sure) return setSure(true);
-    app.commit((f) => ({ ...f, movements: f.movements.filter((m) => m.id !== movement.id) }));
+    app.commit((f) => setMovement(f, null, movement));
     onClose();
   };
 

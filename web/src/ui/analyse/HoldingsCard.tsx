@@ -35,10 +35,10 @@ const READ: Record<Key, (r: Row) => number | string> = {
   name: (r) => r.name,
   value: (r) => r.value,
   gain: (r) => (r.asset.costUnknown ? -Infinity : (r.whole?.gain ?? 0)),
-  lately: (r) => r.lately?.ratio ?? 0,
+  lately: (r) => r.lately?.gain ?? 0,
 };
 
-export function HoldingsCard({ rows, held, ledger, onAdd }: { rows: Row[]; held: AssetState[]; ledger: Ledger; onAdd?: (() => void) | undefined }) {
+export function HoldingsCard({ rows, held, ledger, wide, onAdd }: { rows: Row[]; held: AssetState[]; ledger: Ledger; wide: boolean; onAdd?: (() => void) | undefined }) {
   const { period } = useNav();
   const [{ key, down }, setSort] = useState<{ key: Key; down: boolean }>({ key: "value", down: true });
   const prices = new Map(held.map((h) => [h.asset.id, priceNow(h)]));
@@ -53,26 +53,26 @@ export function HoldingsCard({ rows, held, ledger, onAdd }: { rows: Row[]; held:
     </th>
   );
   return (
-    <section className="o-bloc o-c8">
+    <section className={`o-bloc ${wide ? "o-c12" : "o-c8"}`}>
       <div className="o-tete o-droit" style={{ minHeight: 32, marginBottom: 8 }}>
         <h2>Placements</h2>
         {onAdd && <button type="button" className="o-bt o-pale" onClick={onAdd}>Ajouter</button>}
       </div>
       <table className="o-table" style={{ tableLayout: "auto" }}>
-        <thead><tr>{head("name", "Placement")}<th scope="col" className="o-large">Prix</th>{head("value", "Valeur")}<th scope="col" className="o-large">Part</th>{head("gain", "Gain total", "o-large")}{head("lately", periodOf(period).name)}<th scope="col" className="o-outil"><span className="lu">Modifier</span></th></tr></thead>
+        <thead><tr>{head("name", "Placement")}<th scope="col" className="o-large">Prix</th>{head("value", "Valeur")}<th scope="col" className="o-large">Part</th>{head("gain", "Gain total", "o-large")}{head("lately", period === "all" ? "Gain" : `Gain ${periodOf(period).name}`, period === "all" ? "o-etroit-case" : "")}<th scope="col" className="o-outil"><span className="lu">Modifier</span></th></tr></thead>
         <tbody>
           {list.map(({ asset, name, value, whole, lately }) => {
             const unit = prices.get(asset.id);
             const blank = asset.costUnknown || !whole;
-            const flat = !lately || lately.ratio === null || (period === "all" && asset.costUnknown);
+            const flat = !lately || (period === "all" && asset.costUnknown);
             return (
               <tr key={asset.id}>
                 <th scope="row" style={{ maxWidth: 0, width: "36%" }}><button type="button" style={{ width: "100%" }} title={asset.name} onClick={() => nav.focusOn({ type: "asset", id: asset.id })}><span className="o-coupe o-fort" style={{ display: "block" }}>{name}</span>{unit && <span className="o-etroit o-doux o-prix">{unit}</span>}</button></th>
                 <td className="o-large">{unit ?? <span className="o-doux">—</span>}</td>
                 <td className="o-fort">{eur(value)}</td>
                 <td className="o-large o-doux">{Math.round(total > 0 ? (value / total) * 100 : 0)} %</td>
-                <td className="o-large">{blank ? <span className="o-doux">—</span> : <><span className={tone(whole.gain)}>{signed(whole.gain)}</span> {whole.ratio !== null && <span className="o-doux">{percent(whole.ratio)}</span>}</>}</td>
-                <td>{flat ? <span className="o-doux">—</span> : <span className={tone(lately.ratio!)}>{percent(lately.ratio!)}</span>}</td>
+                <td className="o-large">{blank ? <span className="o-doux">—</span> : <><span className={tone(Math.round(whole.gain))}>{signed(whole.gain)}</span>{whole.ratio !== null && <span className="o-doux o-prix">{percent(whole.ratio)}</span>}</>}</td>
+                <td className={period === "all" ? "o-etroit-case" : undefined}>{flat ? <span className="o-doux">—</span> : <><span className={tone(Math.round(lately.gain))}>{signed(lately.gain)}</span>{lately.ratio !== null && <span className="o-doux o-prix">{percent(lately.ratio)}</span>}</>}</td>
                 <td className="o-outil">{isNoted(ledger, asset.id) && <button type="button" className="o-crayon" aria-label={`Modifier ${name}`} onClick={() => nav.open({ type: "noted", assetId: asset.id })}><Icon d={ICONS.pencil} size={17} /></button>}</td>
               </tr>
             );

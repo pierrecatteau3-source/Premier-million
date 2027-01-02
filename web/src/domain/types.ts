@@ -2,6 +2,8 @@ import type { IsoDate } from "@shared/api";
 import type { Avatar } from "@/engine/visages";
 
 export const PILLARS = ["stocks", "crypto", "realEstate", "other"] as const;
+/** Le nom de chaque pilier, le même partout. « Stable » : or, livrets, fonds en euros, obligations, et ce qui ne va pas ailleurs */
+export const PILLAR_NAMES = ["Actions", "Crypto", "Immobilier", "Stable"] as const;
 export type Pillar = (typeof PILLARS)[number];
 export type PerPillar = [number, number, number, number];
 
@@ -17,7 +19,7 @@ export interface Asset {
   instrument?: string;
   /** Noté à la main sans prix d'achat : aucune plus-value ne s'affiche */
   costUnknown?: boolean;
-  /** Noté à la main sans date d'achat : l'achat est posé loin derrière, voir noted.ts */
+  /** Noté à la main sans date d'achat : l'achat est posé loin derrière, voir noted.ts. Il ne gagne rien avant `createdAt` */
   dateUnknown?: boolean;
   createdAt: IsoDate;
 }

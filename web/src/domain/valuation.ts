@@ -103,7 +103,7 @@ export class Ledger {
   private fairCost(m: Movement): Movement {
     const { asset, movements } = this.perAsset.get(m.assetId)!;
     if (!asset.costUnknown || asset.pricing !== "market" || m.id !== movements[0]?.id) return m;
-    const price = this.priceAt(asset, m.date);
+    const price = this.priceAt(asset, this.sinceKnown(asset, m.date));
     return price ? { ...m, amount: price.value * m.quantity * splitFactor(this.splitsOf(asset), m.date) } : m;
   }
 
@@ -163,6 +163,11 @@ export class Ledger {
     return last;
   }
 
+  /** Date d'achat inconnue : on sait seulement qu'il était là le jour où il a été noté. Avant, son cours ne compte pas, et la courbe reste plate. */
+  private sinceKnown(asset: Asset, date: IsoDate): IsoDate {
+    return asset.dateUnknown && date < asset.createdAt ? asset.createdAt : date;
+  }
+
   /** Le cours à une heure précise, en euros. Sans cours à l'heure, c'est la clôture de la veille. */
   priceAtTime(asset: Asset, at: number): number {
     const date = toIso(new Date(at));
@@ -194,7 +199,7 @@ export class Ledger {
   valueAt(asset: Asset, date: IsoDate): number {
     if (asset.pricing === "market") {
       const q = this.quantityAt(asset, date);
-      return q > 0 ? q * (this.priceAt(asset, date)?.value ?? 0) : 0;
+      return q > 0 ? q * (this.priceAt(asset, this.sinceKnown(asset, date))?.value ?? 0) : 0;
     }
     return this.manualValue(asset.id, date);
   }
@@ -332,12 +337,31 @@ export class Ledger {
     const out: CurvePoint[] = [];
     for (let at = from; at < now; at += minutes * 60_000) {
       const date = toIso(new Date(at));
-      const value = this.assets.reduce((sum, a) => sum + (a.pricing === "market" ? Math.max(0, this.quantityAt(a, date)) * this.priceAtTime(a, at) : this.valueAt(a, date)), 0);
+      const live = (a: Asset): boolean => a.pricing === "market" && this.sinceKnown(a, date) === date;
+      const value = this.assets.reduce((sum, a) => sum + (live(a) ? Math.max(0, this.quantityAt(a, date)) * this.priceAtTime(a, at) : this.valueAt(a, date)), 0);
       out.push(this.point(date, at, value));
     }
     /* Le dernier point est la valeur affichée partout ailleurs */
     out.push(this.point(this.today, now, this.totalAt(this.today)));
     return out;
+  }
+
+  /** Les mêmes versements et retraits, aux mêmes dates, dans un seul autre placement. null : son cours n'est pas connu. */
+  inStead(asset: Asset): Ledger | null {
+    const splits = this.splitsOf(asset);
+    const movements: Movement[] = [];
+    let held = 0;
+    for (const m of this.movements) {
+      if (m.type === "income" || m.date > this.today) continue;
+      const each = this.priceAt(asset, m.date)?.value ?? 0;
+      if (!(each > 0)) return null;
+      /* On ne retire jamais plus que ce qu'il y aurait eu */
+      const amount = m.type === "buy" ? m.amount : Math.min(m.amount, held * each);
+      if (amount <= 0) continue;
+      held += ((m.type === "buy" ? 1 : -1) * amount) / each;
+      movements.push({ ...m, assetId: asset.id, amount, quantity: amount / each / splitFactor(splits, m.date) });
+    }
+    return new Ledger({ assets: [asset], movements, estimates: [] }, this.market, this.today);
   }
 
   private point(date: IsoDate, at: number, value: number): CurvePoint {

@@ -1,5 +1,6 @@
 import type { SearchResult } from "@shared/api";
-import type { Facts } from "@/domain/types";
+import type { Facts, Movement } from "@/domain/types";
+import { removeAsset, setMovement } from "@/domain/noted";
 import { addPlacements, find, missingBuys, placementsOf, sameAsset, type Found, type Parsed, type Placement } from "./lines";
 
 /** Un fichier choisi est rangé tout de suite. Chaque placement se retire ensuite d'un geste, sans toucher au reste. */
@@ -9,6 +10,8 @@ export interface Added {
   source: string;
   assetId: string;
   movementIds: string[];
+  /** Notés à la main avant le fichier, et remplacés par lui : ils reviennent si on le retire */
+  replaced?: Movement[];
   /** Le placement n'existait pas avant ce fichier */
   created: boolean;
   /** Acheté dans ce fichier, pour un placement qui existait déjà */
@@ -61,8 +64,8 @@ export function takeIn(facts: Facts, source: string, named: Named[], today: stri
       continue;
     }
     const result = addPlacements(next, source, [{ placement, found }], today, newId);
-    const movements = result.facts.movements.slice(next.movements.length);
-    const gap = movements.length ? missingBuys(fresh, before) : null;
+    const { movements, replaced } = result;
+    const gap = movements.length ? missingBuys(fresh, before.filter((m) => !replaced.includes(m))) : null;
     if (gap) {
       intake.short.push({ name, before: gap });
       continue;
@@ -73,15 +76,15 @@ export function takeIn(facts: Facts, source: string, named: Named[], today: stri
     }
     next = result.facts;
     const bought = movements.reduce((sum, m) => (m.type === "buy" ? sum + m.amount : m.type === "sell" ? sum - m.amount : sum), 0);
-    intake.added.push({ key: movements[0]!.id, source, assetId: movements[0]!.assetId, movementIds: movements.map((m) => m.id), created: !mine, bought });
+    intake.added.push({ key: movements[0]!.id, source, assetId: movements[0]!.assetId, movementIds: movements.map((m) => m.id), ...(replaced.length ? { replaced } : {}), created: !mine, bought });
   }
   return { facts: next, intake };
 }
 
 /** Retire exactement ce qui vient d'être ajouté. */
-export function takeOut(facts: Facts, { assetId, movementIds, created }: Pick<Added, "assetId" | "movementIds" | "created">): Facts {
+export function takeOut(facts: Facts, { assetId, movementIds, created, replaced = [] }: Pick<Added, "assetId" | "movementIds" | "created" | "replaced">): Facts {
   const gone = new Set(movementIds);
-  const movements = facts.movements.filter((m) => !gone.has(m.id));
-  const empty = created && !movements.some((m) => m.assetId === assetId);
-  return { ...facts, movements, ...(empty ? { assets: facts.assets.filter((a) => a.id !== assetId), estimates: facts.estimates.filter((e) => e.assetId !== assetId) } : {}) };
+  const left = facts.movements.filter((m) => gone.has(m.id)).reduce((f, m) => setMovement(f, null, m), facts);
+  const next = { ...left, movements: [...left.movements, ...replaced] };
+  return created && !next.movements.some((m) => m.assetId === assetId) ? removeAsset(next, assetId) : next;
 }

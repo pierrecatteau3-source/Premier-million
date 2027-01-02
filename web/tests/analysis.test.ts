@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balance, pathTo, risk, weights } from "@/domain/analysis";
+import { balance } from "@/domain/analysis";
 import { addDays, endOfMonth, isIsoDate, longDate, monthsBefore } from "@/domain/dates";
 import { eur, percent, readNumber, signed } from "@/domain/format";
 import { monthPlan } from "@/domain/quests";
@@ -19,10 +19,6 @@ describe("série de versements", () => {
 });
 
 describe("analyse", () => {
-  it("le risque reprend la formule de l'ancienne appli", () => {
-    expect(risk(weights([26096, 3261, 16200, 0])).score).toBe(32);
-    expect(risk([0, 0, 0, 0]).score).toBe(0);
-  });
   it("dit ce qu'il manque à chaque pilier, sans rien vendre", () => {
     const b = balance([4500, 0, 3000, 1000], DEFAULT_TARGETS, 300);
     expect(b.missing).toEqual([0, 1500, 0, 0]);
@@ -30,15 +26,6 @@ describe("analyse", () => {
     expect(b.balanced).toBe(false);
   });
   it("ignore un pilier dont la cible est zéro", () => expect(balance([100, 50, 0, 0], [100, 0, 0, 0], 100).missing).toEqual([0, 0, 0, 0]));
-  it("trace la route avec l'épargne et le rendement choisis", () => {
-    const flat = pathTo(12_000, 0, 1000, 0);
-    expect(flat).toMatchObject({ months: 12, grown: flat.saved });
-    expect(flat.grown).toHaveLength(6);
-    expect(pathTo(100, 100, 0, 0.06).months).toBe(0);
-    const never = pathTo(1e6, 0, 0, 0.06);
-    expect([never.months, never.grown.length]).toEqual([null, 41]);
-    expect(pathTo(20_000, 10_000, 0, 0.12).grown[1]).toBeCloseTo(10_000 * 1.01 ** 12);
-  });
 });
 
 describe("quêtes du mois", () => {

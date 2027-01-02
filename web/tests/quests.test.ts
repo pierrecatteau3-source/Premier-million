@@ -115,3 +115,18 @@ describe("Les quêtes suivent le chapitre", () => {
   });
   it("restent deux au plus", () => expect(ids({ profile: { ...aims, monthlyExpenses: 2_000 }, progress: at(12) })).toHaveLength(2));
 });
+
+describe("Un fichier importé le mois suivant", () => {
+  const start = [buy(fund, "2026-01-02", 9_000, 90), buy(flat, "2026-01-02", 1_000)];
+  const saver = profile({ monthlySaving: 500, createdAt: "2026-01-01" });
+  const late = (movements: Facts["movements"], p = saver) => run({ assets: [fund, flat], movements, profile: p }, "2027-02-03").done.filter((id) => !id.startsWith("2027-02"));
+  it("coche quand même le versement fait à temps, jusqu'à trois mois en arrière", () => {
+    expect(late([...start, buy(fund, "2027-01-05", 500, 5)])).toEqual(["2027-01:verser"]);
+    expect(late([...start, ...["2026-10-05", "2026-11-05", "2026-12-05", "2027-01-05"].map((d) => buy(fund, d, 500, 5))]).sort()).toEqual(["2026-11:verser", "2026-12:verser", "2027-01:verser"]);
+  });
+  it("suit la répartition visée quand elle est choisie", () => expect(late([...start, buy(flat, "2027-01-05", 600)], aims)).toContain("2027-01:realEstate"));
+  it("ne compte ni un mois trop court, ni ce qui s'est passé avant l'arrivée", () => {
+    expect(late([...start, buy(fund, "2027-01-05", 100, 1)])).toEqual([]);
+    expect(late([...start, buy(fund, "2027-01-05", 500, 5)], { ...saver, createdAt: "2027-01-20" })).toEqual([]);
+  });
+});

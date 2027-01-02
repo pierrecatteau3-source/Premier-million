@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useApp } from "@/data/app";
 import { ActionsDialog } from "./analyse/ActionsDialog";
+import { CurveDetail } from "./analyse/CurveDetail";
+import { GoalDetail } from "./analyse/GoalCard";
+import { SplitDetail } from "./analyse/SplitDetail";
 import { AdminForm, DeleteAccountForm, InstallForm, PasswordForm } from "./forms/AccountForms";
 import { EditAssetForm } from "./forms/AssetForm";
 import { BitpandaForm, RestoreForm } from "./forms/DataForms";
@@ -8,7 +11,7 @@ import { EstimateForm } from "./forms/EstimateForm";
 import { JoinGroupForm, NewGroupForm } from "./forms/GroupForms";
 import { MovementForm } from "./forms/MovementForm";
 import { NotedForm } from "./forms/NotedForm";
-import { OperationForm } from "./forms/OperationForm";
+import { OperationForm, PaidForm } from "./forms/OperationForm";
 import { nav, useNav, type DialogState } from "./nav";
 
 const close = (): void => nav.closeDialog();
@@ -21,6 +24,10 @@ const SIMPLE: Record<Exclude<DialogState["type"], "asset" | "noted" | "estimate"
   install: () => <InstallForm onClose={close} />,
   newGroup: () => <NewGroupForm onClose={close} />,
   joinGroup: () => <JoinGroupForm onClose={close} />,
+  paid: () => <PaidForm onClose={close} />,
+  curve: () => <CurveDetail onClose={close} />,
+  goal: () => <GoalDetail onClose={close} />,
+  split: () => <SplitDetail onClose={close} />,
   actions: () => <ActionsDialog onClose={close} />,
 };
 

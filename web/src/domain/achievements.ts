@@ -1,7 +1,8 @@
 import { isPrivateAchievement } from "@shared/achievements";
-import { isBalanced, risk, sum, weights } from "./analysis";
+import { isBalanced, sum } from "./analysis";
 import { daysBetween, monthOf, monthsBefore } from "./dates";
 import { eur, percent, plural, whole } from "./format";
+import { fallOf } from "./future";
 import { hasFullYear, streak, type Streak } from "./streak";
 import type { Facts, PerPillar } from "./types";
 import type { AssetState, Ledger, MonthSummary } from "./valuation";
@@ -28,7 +29,6 @@ export interface Context {
   /** Les mois vécus dans l'appli. Un import remplit le passé, il ne fait pas gagner des mois de régularité */
   lived: MonthSummary[];
   streak: Streak;
-  riskScore: number;
   balanced: boolean;
   /** Emplacements de Pio et îles qui portent un objet gagné */
   wornSlots: number;
@@ -59,7 +59,6 @@ export function buildContext(facts: Facts, ledger: Ledger, wornSlots: number, de
     months,
     lived: livedMonths(ledger, months, facts.profile.createdAt),
     streak: streak(months, monthOf(ledger.today)),
-    riskScore: risk(weights(pillars)).score,
     balanced: facts.profile.targetsChosen && isBalanced(pillars, facts.profile.targets),
     wornSlots,
     decoratedIslands,
@@ -169,7 +168,7 @@ const RULES: Record<string, Rule> = {
     return { ok: have === 4, part: have / 4, text: count(have, 4) };
   },
   panier: is((c) => c.value > 0 && c.holdings.every((h) => h.value < c.value / 4)),
-  vagues: is((c) => c.value > 0 && c.riskScore < 25),
+  vagues: is((c) => founded(0.1)(c) >= 2 && fallOf(c.pillars) < 0.15),
   /* Au moins trois piliers visés : tout miser sur un seul n'est pas un équilibre */
   balance: is((c) => c.balanced && c.facts.profile.targets.filter((t) => t > 0).length >= 3, "Suis tes quêtes, sur l'île d'accueil"),
   /* Sang-froid */

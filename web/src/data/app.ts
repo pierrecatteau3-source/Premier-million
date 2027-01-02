@@ -1,6 +1,7 @@
 import type { Me } from "@shared/api";
 import { todayIso } from "@/domain/dates";
-import type { Facts, Market, Movement } from "@/domain/types";
+import { WORLD_FUND } from "@/domain/detail";
+import type { Facts, Market } from "@/domain/types";
 import { api, ServerError } from "./api";
 import { deriveKey } from "./key";
 import { fetchRecent, isPriced, merge, refresh } from "./prices";
@@ -35,6 +36,9 @@ const readLast = (): Me | null => {
 type Won = (achievements: string[], quests: string[]) => void;
 
 const PRICE_EVERY = 5 * 60_000;
+
+/** De quoi demander le cours du fonds monde comme celui d'un placement. */
+const SEED = { id: WORLD_FUND.id, assetId: WORLD_FUND.id, type: "buy" as const, quantity: 1, amount: 1, fees: 0 };
 
 class App extends Store<AppState> {
   private vault: Vault | null = null;
@@ -128,7 +132,7 @@ class App extends Store<AppState> {
     clearTimeout(this.sendTimer);
     const vault = this.vault;
     this.vault = null;
-    this.saved = this.savedMeta = null;
+    this.saved = this.savedMeta = this.compared = null;
     void this.saving.then(() => vault?.close());
     const [facts, market, meta] = [emptyFacts(), emptyMarket(), emptyMeta()];
     this.set({ phase: "signedOut", me: null, facts, market, meta, view: settle(facts, market, meta, todayIso(), true).view, priced: true });
@@ -222,7 +226,9 @@ class App extends Store<AppState> {
     try {
       do {
         this.again = false;
-        const r = await refresh(this.state.facts, this.state.market, api);
+        const { assets, movements } = this.state.facts;
+        const wanted = this.compared ? { assets: [...assets, WORLD_FUND], movements: [...movements, { ...SEED, date: this.compared }] } : { assets, movements };
+        const r = await refresh(wanted, this.state.market, api);
         if (this.vault !== vault) return;
         for (const s of r.series) this.hopeless.delete(s.instrument);
         for (const i of r.missing) this.hopeless.add(i);
@@ -237,6 +243,13 @@ class App extends Store<AppState> {
       this.set({ loadingPrices: false });
       if (this.vault && this.vault !== vault) void this.updatePrices();
     }
+  }
+
+  /** Depuis quand on se compare au fonds monde. Son cours n'est demandé que si la question est posée. */
+  private compared: string | null = null;
+  async compareSince(date: string): Promise<void> {
+    if (!this.compared || date < this.compared) this.compared = date;
+    await this.updatePrices();
   }
 
   private asking = new Set<string>();
@@ -284,4 +297,3 @@ export const app = new App();
 export const useApp = (): AppState => useStore(app);
 
 export const newId = (): string => crypto.randomUUID();
-export const putMovement = (facts: Facts, m: Movement): Facts => ({ ...facts, movements: facts.movements.some((x) => x.id === m.id) ? facts.movements.map((x) => (x.id === m.id ? m : x)) : [...facts.movements, m] });

@@ -3,7 +3,7 @@ import { NAME_LENGTH } from "@shared/api";
 import { parseInstrument } from "@shared/instruments";
 import { isIsoDate } from "@/domain/dates";
 import { FLAGS } from "@/domain/flags";
-import { emptyProgress, PILLARS, type Facts } from "@/domain/types";
+import { emptyProgress, PILLAR_NAMES, PILLARS, type Facts } from "@/domain/types";
 import type { AssetState } from "@/domain/valuation";
 
 /* ── Sauvegarde : un fichier que toi seul gardes ── */
@@ -68,7 +68,6 @@ const cell = (value: string | number): string => {
   return /[";\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 };
 const TYPES = { buy: "Achat", sell: "Vente", income: "Revenu" };
-const PILLAR_NAMES = ["Actions", "Crypto", "Immobilier", "Autre"];
 
 /** Un tableau que la version française d'Excel ouvre d'un double-clic : point-virgule, virgule décimale, accents gardés. */
 export function writeCsv(facts: Facts, holdings: AssetState[]): string {

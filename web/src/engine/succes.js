@@ -133,7 +133,7 @@ const SUCCES = [
   [3, 0, 'pouce', 'Coup de main', 'Finir ta première quête', {}],
   [3, 1, 'cerises', 'Tutti frutti', 'Réunir un fonds, une action, une crypto et de l\'immobilier', {}],
   [3, 1, 'panier', 'Pas dans le même panier', 'Garder chaque placement sous 25 % de ton total', {}],
-  [3, 1, 'vagues', 'Mer calme', 'Garder un risque sous 25 sur 100', {}],
+  [3, 1, 'vagues', 'Mer calme', 'Perdre moins de 15 % si tout chute, avec au moins deux piliers', {}],
   [3, 2, 'balance', 'Île droite', 'Mettre tous tes piliers à la cible que tu as choisie', {}],
   [4, 0, 'lit', 'Matelas à plumes', 'Mettre 1 000 € de côté', {}],
   [4, 0, 'parapluie', 'Trois mois d\'avance', 'Mettre trois mois de dépenses de côté', {}],

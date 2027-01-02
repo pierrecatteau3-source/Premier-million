@@ -1,14 +1,13 @@
 import type { Asset, AssetKind, Movement, PerPillar, Pillar } from "@/domain/types";
-import { PILLARS } from "@/domain/types";
+import { PILLAR_NAMES, PILLARS } from "@/domain/types";
 import { PAID, type AssetState, type PriceInfo } from "@/domain/valuation";
 import { GOLD } from "@/domain/noted";
 import { fromIso, longDate } from "@/domain/dates";
-import { eur, price, quantity } from "@/domain/format";
+import { eur, num, price, quantity } from "@/domain/format";
 import { DRAPEAUX, MONDES, mondeDe } from "@/engine/mondes-liste";
 import type { MonthPlan } from "@/domain/quests";
 
 export const pillarOf = (a: Asset): number => PILLARS.indexOf(a.pillar);
-const PILLAR_NAMES = ["Actions", "Crypto", "Immobilier", "Autre"];
 export const pillarName = (i: number): string => PILLAR_NAMES[i]!;
 
 export const KINDS: { value: AssetKind; name: string; pillar: Pillar }[] = [
@@ -24,10 +23,12 @@ export const KINDS: { value: AssetKind; name: string; pillar: Pillar }[] = [
 ];
 
 /** « en actions », « dans l'immobilier »… dans une phrase. */
-export const inPillar = ["en actions", "en crypto", "dans l'immobilier", "dans Autre"];
+export const inPillar = ["en actions", "en crypto", "dans l'immobilier", "en stable"];
 
 export const GOALS = [500_000, 1_000_000, 2_000_000];
 export const goalName = (goal: number): string => (goal === 500_000 ? "500 000 €" : goal === 1e6 ? "1 million" : goal === 2e6 ? "2 millions" : eur(goal));
+/** « Ton million », « Tes 500 000 € » */
+export const myGoal = (goal: number): string => (goal === 1e6 ? "Ton million" : `Tes ${goalName(goal)}`);
 
 /** « Mer, niveau 2 », pour un nombre de drapeaux plantés. */
 export function worldName(flags: number): string {
@@ -36,6 +37,20 @@ export function worldName(flags: number): string {
 }
 /** « 1er », « 2e »… */
 export const nth = (n: number): string => (n === 1 ? "1er" : `${n}e`);
+
+/** « 6 % », « 5,8 % » : un rendement par an. */
+export const rateText = (rate: number): string => `${num(rate * 100, Math.round(rate * 1000) % 10 ? 1 : 0)}\u00a0%`;
+
+/** L'année où l'on arrive. */
+export const yearIn = (months: number, today: string): number => Number(today.slice(0, 4)) + Math.floor((Number(today.slice(5, 7)) - 1 + months) / 12);
+/** « En 2049, à 50 ans », « Dans 8 mois ». null : pas en 50 ans. */
+export function whenIs(months: number | null, today: string, birthYear = 0): string {
+  if (months === null) return "Dans plus de 50 ans";
+  if (months < 1) return "C'est fait";
+  if (months < 24) return `Dans ${Math.round(months)} mois`;
+  const year = yearIn(months, today);
+  return `En ${year}${birthYear ? `, à ${year - birthYear} ans` : ""}`;
+}
 
 export const duration = (months: number): string => (months < 1 ? "moins d'un mois" : months < 24 ? `${Math.round(months)} mois` : `${Math.floor(months / 12)} ans`);
 

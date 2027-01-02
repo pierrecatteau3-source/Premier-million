@@ -13,7 +13,7 @@ export type DialogState =
   | { type: "asset"; asset: Asset }
   | { type: "noted" | "estimate"; assetId: string }
   | { type: "movement"; assetId: string; kind: Movement["type"]; movement?: Movement }
-  | { type: "bitpanda" | "restore" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" | "actions" };
+  | { type: "bitpanda" | "restore" | "password" | "deleteAccount" | "admin" | "install" | "newGroup" | "joinGroup" | "paid" | "curve" | "goal" | "split" | "actions" };
 
 export interface NavState {
   view: View;

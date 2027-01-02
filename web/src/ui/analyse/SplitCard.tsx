@@ -37,7 +37,7 @@ export function SplitCard() {
       : holdings.map((h) => ({ key: h.asset.id, name: nick(h.asset.name), color: COLORS[pillarOf(h.asset)]!, value: h.value, target: null, filter: { type: "asset" as const, id: h.asset.id } }));
   const shown = all ? parts : parts.slice(0, SHOWN);
   return (
-    <section className="o-bloc o-c4">
+    <section className="o-bloc o-c4 o-objectif" style={{ gap: 0 }}>
       <h2 style={{ marginBottom: 14 }}>Répartition</h2>
       <div className="o-large-seg"><Choices label="Répartir par" options={WAYS} value={by} onChange={setBy} /></div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 14 }}>
@@ -61,6 +61,7 @@ export function SplitCard() {
       </div>
       {parts.length > SHOWN && <button type="button" className="o-lien" onClick={() => setAll(!all)}>{all ? "Voir moins" : `Voir les ${parts.length - SHOWN} autres`}</button>}
       <p className="o-doux o-large" style={{ fontSize: 13.5, marginTop: 12, textWrap: "pretty" }}>{by === "pillar" && `Le trait clair marque ${targetsChosen ? "ta cible" : `le repère du chapitre ${n}`}. `}Touche une ligne pour ne voir qu'elle.</p>
+      <div className="o-gestes o-pousse"><button type="button" className="o-bt o-pale" onClick={() => nav.open({ type: "split" })}>Détails</button></div>
     </section>
   );
 }

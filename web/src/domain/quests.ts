@@ -17,10 +17,9 @@ export interface MonthPlan extends Balance {
 const NO_PLAN: Omit<MonthPlan, "chosen"> = { missing: [0, 0, 0, 0], total: 0, monthly: [0, 0, 0, 0], balanced: false, done: [false, false, false, false], quests: [] };
 
 /** Ce qui manque se compte aujourd'hui. Les montants du mois, eux, partent du 1er : ils ne bougent pas pendant que tu verses. */
-export function monthPlan(facts: Pick<Facts, "profile">, ledger: Ledger): MonthPlan {
+export function monthPlan(facts: Pick<Facts, "profile">, ledger: Ledger, month = monthOf(ledger.today)): MonthPlan {
   const { targets, targetsChosen, monthlySaving } = facts.profile;
   if (!targetsChosen) return { ...NO_PLAN, chosen: false };
-  const month = monthOf(ledger.today);
   const eve = addDays(`${month}-01`, -1);
   const start = [0, 0, 0, 0] as PerPillar;
   for (const a of ledger.assets) start[PILLARS.indexOf(a.pillar)]! += ledger.valueAt(a, eve);
@@ -48,7 +47,7 @@ export interface Quests {
 }
 
 type Known = Pick<Facts, "profile" | "decisions" | "progress">;
-const IN_PILLAR = ["les actions", "la crypto", "l'immobilier", "tes autres placements"];
+const IN_PILLAR = ["les actions", "la crypto", "l'immobilier", "le stable"];
 /** Une phrase par chapitre : la même quête n'a pas la même raison au début et à la fin. */
 const told = ({ progress }: Pick<Facts, "progress">, ...words: [first: string, second: string, third: string]): string => words[chapterOf(progress.flags).n - 1]!;
 
@@ -118,9 +117,8 @@ function restrained(known: Known, ledger: Ledger): string | null {
 const FIRST = [0, -1, 3];
 const CRYPTO = 1;
 
-function reinforce(known: Known, ledger: Ledger, plan: MonthPlan): Quest | null {
+function reinforce(known: Known, ledger: Ledger, plan: MonthPlan, month = monthOf(ledger.today)): Quest | null {
   const { profile, progress } = known;
-  const month = monthOf(ledger.today);
   const { n } = chapterOf(progress.flags);
   const need = profile.monthlySaving > 0 ? plan.monthly : plan.missing;
   const weigh = (i: number): number => need[i]! * (i === FIRST[n - 1] ? 2 : i === CRYPTO && n !== 2 ? 0.5 : 1);
@@ -138,12 +136,21 @@ function reinforce(known: Known, ledger: Ledger, plan: MonthPlan): Quest | null 
 }
 
 /** Au premier chapitre, sans répartition choisie : verser compte plus que choisir. */
-function save({ profile }: Known, ledger: Ledger): Quest | null {
+function save({ profile }: Known, ledger: Ledger, month = monthOf(ledger.today)): Quest | null {
   const { monthlySaving, targetsChosen } = profile;
   if (targetsChosen || monthlySaving <= 0 || !ledger.holdings().length) return null;
-  const month = monthOf(ledger.today);
   const paid = sum(PILLARS.map((_, i) => ledger.netInPillar(i, month)));
   return { id: `${month}:verser`, text: "Verse ce que tu avais prévu ce mois-ci", why: `${eur(monthlySaving)}. À ce stade, c'est ce qui compte le plus`, done: paid >= monthlySaving * 0.95, do: "add" };
+}
+
+/** Le fichier du courtier arrive souvent le mois d'après : un versement fait à temps compte quand même, jusqu'à trois mois en arrière. */
+const LATE = 3;
+function paidLate(known: Known, ledger: Ledger): string[] {
+  return Array.from({ length: LATE }, (_, i) => addMonths(monthOf(ledger.today), -1 - i)).flatMap((month) => {
+    if (known.profile.createdAt > `${month}-01`) return [];
+    const quest = reinforce(known, ledger, monthPlan(known, ledger, month), month) ?? save(known, ledger, month);
+    return quest?.done ? [quest.id] : [];
+  });
 }
 
 /** L'argent de côté n'a pas d'historique : une fois finie, la quête se relit dans ce qui est noté. */
@@ -209,5 +216,5 @@ function crossed(facts: Known, ledger: Ledger, before: Known): string[] {
 export function finished(facts: Known, ledger: Ledger, { week, month }: Quests, priced: boolean, before: Known = facts): string[] {
   const last = priced ? restrained(facts, ledger) : null;
   const done = [...week, ...(priced ? month : [])].filter((q) => q.done).map((q) => q.id);
-  return [...new Set([...done, ...crossed(facts, ledger, before), ...(last ? [last] : [])])].filter((id) => !(id in facts.progress.quests));
+  return [...new Set([...done, ...crossed(facts, ledger, before), ...(last ? [last] : []), ...(priced ? paidLate(facts, ledger) : [])])].filter((id) => !(id in facts.progress.quests));
 }

@@ -41,17 +41,19 @@ export function PositionCard({ h, ledger, total }: { h: AssetState; ledger: Ledg
 const SHOWN = 6;
 
 /** Tout ce qui a été noté ou importé sur ce placement, du plus récent au plus ancien. Une ligne se corrige. */
-export function MovesCard({ h, ledger }: { h: AssetState; ledger: Ledger }) {
+export function MovesCard({ h, ledger, wide }: { h: AssetState; ledger: Ledger; wide: boolean }) {
   const [all, setAll] = useState(false);
   const moves = [...ledger.movementsOf(h.asset.id)].reverse();
+  /* Seul le premier achat peut être sans prix ou sans date : les suivants ont été notés le jour même */
+  const first = moves.at(-1);
   const open = (movement: Movement) => () => nav.open({ type: "movement", assetId: h.asset.id, kind: movement.type, movement });
   return (
-    <section className="o-bloc o-c5">
+    <section className={`o-bloc ${wide ? "o-c12" : "o-c5"}`}>
       <h2 style={{ marginBottom: 6 }}>Opérations</h2>
       {(all ? moves : moves.slice(0, SHOWN)).map((m) => (
         <button key={m.id} type="button" className="o-ligne" style={{ padding: "11px 0" }} onClick={open(m)}>
-          <span><span style={{ display: "block", fontWeight: 500 }}>{verb(m, h.asset)}</span><span className="o-doux o-petit num">{h.asset.dateUnknown ? "Date à ajouter" : shortDate(m.date)}{m.quantity > 0 && h.asset.instrument !== GOLD ? `, ${roughly(m.quantity)} ${m.quantity >= 2 ? "parts" : "part"}` : ""}</span></span>
-          <span className="num o-nw o-fort">{h.asset.costUnknown && m.type === "buy" ? "—" : `${m.type === "sell" ? "−" : "+"}${eur(m.amount)}`}</span>
+          <span><span style={{ display: "block", fontWeight: 500 }}>{verb(m, h.asset)}</span><span className="o-doux o-petit num">{h.asset.dateUnknown && m === first ? "Date à ajouter" : shortDate(m.date)}{m.quantity > 0 && h.asset.instrument !== GOLD ? `, ${roughly(m.quantity)} ${m.quantity >= 2 ? "parts" : "part"}` : ""}</span></span>
+          <span className="num o-nw o-fort">{h.asset.costUnknown && m === first ? "—" : `${m.type === "sell" ? "−" : "+"}${eur(m.amount)}`}</span>
         </button>
       ))}
       {moves.length > SHOWN && <button type="button" className="o-lien" onClick={() => setAll(!all)}>{all ? "Voir moins" : `Voir les ${moves.length} opérations`}</button>}

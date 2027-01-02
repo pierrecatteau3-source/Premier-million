@@ -48,7 +48,7 @@ Pour déployer depuis ce PC : `npx cf auth login`, puis `npm run deploy`.
 
 | Dossier | Contenu |
 |---|---|
-| `src/domain` | Les calculs : valeur, courbe, risque, quêtes, succès. Sans écran ni réseau |
+| `src/domain` | Les calculs : valeur, courbe, avenir, quêtes, succès. Sans écran ni réseau |
 | `src/data` | Le coffre local, les cours, la sauvegarde, l'avancée envoyée au serveur |
 | `src/engine` | Les îles en 3D |
 | `src/ui` | Les écrans : `analyse`, `add` (import et saisie), `settings`, `tool` (barres et style communs), `islands` (le jeu) |

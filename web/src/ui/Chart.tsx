@@ -17,6 +17,8 @@ type Props = {
   gains?: boolean;
   marks?: { id: string; at: number; value: number; type: "buy" | "sell" }[];
   color?: string;
+  /** La couleur du repère, quand il raconte aussi une histoire. null : pas de repère */
+  baseColor?: string | null;
   /** L'écran Analyse : une seule teinte, des repères courts */
   plain?: boolean;
 };
@@ -27,7 +29,7 @@ export const GOLD = "#f2c75c";
 const widthOf = (label: string): number => [...label].reduce((sum, c) => sum + (/[\s,]/.test(c) ? 0.5 : 1), 0);
 
 /** Une courbe et son repère. Entre les deux, vert quand tu gagnes, rouge quand tu perds. Le doigt, la souris ou les flèches lisent un point. */
-export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD, plain = false }: Props) {
+export function Chart({ points, hourly, label, names, format, gains = false, marks = [], color = GOLD, baseColor = "#b39c76", plain = false }: Props) {
   const [at, setAt] = useState<number | null>(null);
   const id = useId();
   const n = points.length - 1;
@@ -74,7 +76,7 @@ export function Chart({ points, hourly, label, names, format, gains = false, mar
             <path d={`${drawn.value}L1000 -20L0 -20Z`} fill="#ff7a5c" fillOpacity=".24" clipPath={`url(#${id}-bas)`} />
           </>
         )}
-        <path d={drawn.base} fill="none" stroke="#b39c76" strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+        {baseColor && <path d={drawn.base} fill="none" stroke={baseColor} strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />}
         <path d={drawn.value} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
       {drawn.grads.map((g) => <span key={g.value} className="grad num" style={{ top: `${y(g.value) / 3}%` }}>{g.label}</span>)}

@@ -159,9 +159,9 @@ describe("Ranger les placements", () => {
   it("ne compte jamais deux fois la même opération", () => {
     const chosen = [{ placement: placementsOf([line(), line({ id: "2", type: "sell", amount: 260, quantity: 0.5 })])[0]!, found: FOUND }];
     const first = addPlacements(facts(), "xtb", chosen, "2026-12-29", newId);
-    expect([first.added, first.known, first.facts.assets.length, first.facts.movements.length]).toEqual([2, 0, 1, 2]);
+    expect([first.movements.length, first.known, first.facts.assets.length, first.facts.movements.length]).toEqual([2, 0, 1, 2]);
     const again = addPlacements(first.facts, "xtb", [{ placement: placementsOf([...chosen[0]!.placement.lines, line({ id: "3" })])[0]!, found: FOUND }], "2026-12-29", newId);
-    expect([again.added, again.known, again.facts.assets.length, again.facts.movements.length]).toEqual([1, 2, 1, 3]);
+    expect([again.movements.length, again.known, again.facts.assets.length, again.facts.movements.length]).toEqual([1, 2, 1, 3]);
   });
 
   it("ajoute à un placement déjà sur l'île", () => {
@@ -182,6 +182,30 @@ describe("Ranger les placements", () => {
     expect(after.movements).toHaveLength(4);
     expect(intake.added.reduce(takeOut, after)).toEqual(start);
     expect(takeIn(after, "xtb", named.slice(0, 2), "2026-12-29", newId)).toMatchObject({ facts: after, intake: { added: [], known: 2 } });
+  });
+
+  it("remplace « J'ai versé » par l'ordre du fichier, et le rend si on retire le fichier", () => {
+    const mine = asset();
+    const noted = [buy(mine, "2026-03-02", 300, 0.6), buy(mine, "2026-04-02", 300, 0.6)];
+    const start = facts({ assets: [mine], movements: [buy(mine, "2026-01-02", 500, 1, { externalId: "xtb:0" }), ...noted] });
+    /* Mars : un ordre deux jours plus tard, en parts entières. Avril : deux ordres qui font le compte */
+    const lines = [line({ id: "1", date: "2026-03-04", amount: 262 }), line({ id: "2", date: "2026-04-03", amount: 150 }), line({ id: "3", date: "2026-04-06", amount: 148 })];
+    const { facts: after, intake } = takeIn(start, "xtb", [{ placement: placementsOf(lines)[0]!, found: FOUND }], "2026-12-29", newId);
+    expect(after.movements.map((m) => m.externalId)).toEqual(["xtb:0", "xtb:1", "xtb:2", "xtb:3"]);
+    expect(intake.added[0]!.replaced).toEqual(noted);
+    expect(takeOut(after, intake.added[0]!)).toEqual(start);
+  });
+
+  it("garde un versement que le fichier ne connaît pas", () => {
+    const mine = asset();
+    const start = facts({ assets: [mine], movements: [buy(mine, "2026-01-02", 500, 1, { externalId: "xtb:0" }), buy(mine, "2026-03-02", 300, 0.6), buy(mine, "2026-05-02", 900, 1.8)] });
+    const lines = [line({ id: "1", date: "2026-03-20", amount: 300 }), line({ id: "2", date: "2026-05-03", amount: 300 })];
+    expect(takeIn(start, "xtb", [{ placement: placementsOf(lines)[0]!, found: FOUND }], "2026-12-29", newId).facts.movements).toHaveLength(5);
+  });
+
+  it("met un fonds d'obligations dans le stable", () => {
+    const found: Found = { instrument: "equity:AGGH.AS", name: "iShares Core Global Aggregate Bond", kind: "fund" };
+    expect(addPlacements(facts(), "xtb", [{ placement: placementsOf([line()])[0]!, found }], "2026-12-29", newId).facts.assets[0]!.pillar).toBe("other");
   });
 
   it("voit qu'il manque des achats", () => {

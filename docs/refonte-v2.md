@@ -114,10 +114,48 @@ le fichier n'est pas reconnu. Un achat déjà pris par clé n'est pas compté de
 
 **Courtier demandé** : le serveur garde le nom du courtier et combien de fois il a été demandé, jamais qui l'a demandé.
 
-**Équilibrer** (`src/domain/actions.ts`) : un bouton dans le bloc Risque ouvre quelques gestes, avec la note de risque
-avant et après. On vise la cible choisie, ou à défaut le repère du chapitre (section 2 quinquies) : où verser l'épargne du
-mois, puis quoi déplacer. Sans cible choisie, un déplacement ne dépasse pas un dixième du total et ne monte jamais le risque.
+**Équilibrer** (`src/domain/actions.ts`) : un bouton dans le détail de la répartition ouvre quelques gestes. Chacun dit ce qu'il
+change : la date du million, et ce qu'on perdrait si tout chute. On vise la cible choisie, ou à défaut le repère du chapitre (section 2 quinquies) : où verser l'épargne du
+mois, puis quoi déplacer. Sans cible choisie, un déplacement ne dépasse pas un dixième du total et n'aggrave jamais la chute.
 Jamais de vente d'immobilier. L'ordre des gestes et leurs raisons changent avec le chapitre.
+
+### Une page courte, des chiffres justes (décidé et codé le 02/01/2027)
+
+Une revue de l'appli a jugé l'analyse trop longue, et quelques chiffres faux. Pierre a validé le plan qui suit. Cette partie
+l'emporte sur ce qui précède.
+
+**Quatre blocs, toujours dans cet ordre** : ton total et sa courbe, avec « J'ai versé » ; l'objectif ; la répartition ; les placements.
+Tout le reste s'ouvre au toucher, par « Détails ».
+
+| Bloc | Ce que le détail ajoute |
+|---|---|
+| Courbe | Versé, revenus, frais, gain par an. Mois par mois. Année par année. La pire baisse. Comparé à un fonds monde |
+| Objectif | Trois scénarios, le total en euros d'aujourd'hui, et ce que change un versement plus gros |
+| Répartition | Ce qu'on perdrait si tout chute, et ce qui pèse le plus |
+| Un placement | La courbe de son prix, avec les achats, les ventes et le prix payé en moyenne |
+
+« Qui gagne, qui perd » et la note de risque sur 100 sont retirés. Les gains en euros sont dans Placements. Le pays, le secteur et
+les impôts (PEA, CTO) ont été laissés de côté.
+
+**Un seul total** : placements et argent de côté, partout le même nombre.
+
+**Un seul nom par catégorie** (`PILLAR_NAMES`) : Actions, Crypto, Immobilier, Stable. À l'import, un fonds d'obligations ou d'or va dans
+Stable, un produit qui suit le bitcoin dans Crypto (`pillarOfListed`). Ce qui était déjà importé garde sa catégorie : elle se change dans
+« Nom et catégorie ».
+
+**Rien d'inventé** : sans date d'achat, un placement reste plat jusqu'au jour où il a été noté, même s'il a un cours. Il compte dans le
+total, jamais dans le gain. Cette règle remplace celle du tableau « Ce qui manque ».
+
+**Verser** : noter à la main un placement déjà là ajoute un achat, et un lien permet de corriger plutôt sa valeur. « J'ai versé » fait la même
+chose en deux touches. Si un fichier de courtier apporte ensuite le même achat (moins de 7 jours et de 25 % d'écart), il remplace la note,
+et la croix du fichier la remet. Un achat daté du mois passé, arrivé en retard, coche la quête de ce mois, jusqu'à trois mois en arrière.
+
+**L'avenir** (`src/domain/future.ts`) : le rendement se déduit de la répartition, 7 % par an pour les actions et la crypto, 4 % pour
+l'immobilier, 2,5 % pour le stable. Prudent et Bon encadrent Moyen. L'inflation est comptée à 2 % par an. Ce sont des hypothèses, toutes au
+début du fichier. Le réglage « Rendement par an » est retiré.
+
+**Le fonds monde** (`src/domain/detail.ts`) : les mêmes versements, aux mêmes dates, dans Amundi MSCI World. Son cours n'est demandé au serveur
+que lorsqu'on ouvre ce détail (`app.compareSince`), comme n'importe quel autre prix : le serveur n'apprend rien sur les placements.
 
 **Le prix de chaque placement** (ajouté le 02/01/2027, demandé par Pierre) : une colonne « Prix » dans Placements, sous le nom
 sur téléphone. Un placement touché montre son prix sous le montant détenu, puis, dans « Ta position », le prix actuel, la
@@ -213,13 +251,11 @@ tout mettre au même endroit, puis ne pas perdre ce qu'on a mis des années à b
 |---|---|---|---|
 | Sa phrase | Versé en un an, face à gagné | Ce que coûte la chute du plus gros pilier | Ce qu'un krach reprendrait, en années d'épargne |
 | Ses trois règles | Versement du mois, argent de côté, rien de trop lourd | Plus gros pilier, argent de côté, rien de trop lourd | Argent de côté, part de stable, rien de trop lourd |
-| Risque élevé à partir de | 65 | 60 | 50 |
 | « Équilibrer », dans l'ordre | Mettre de côté, verser. Rien à vendre si on épargne | Choisir sa cible, verser, déplacer | Choisir sa cible, mettre de côté, déplacer vers du stable |
 | « Et si… » s'ouvre sur | Je verse plus | Ça chute | Ça chute |
 | Pilier à renforcer d'abord | Les actions comptent double | Le plus en retard | Le stable compte double |
 
-- **Le repère sert de cible** tant qu'aucune n'est choisie : trait clair dans Répartition et sur la note de risque. Une cible choisie passe
-  toujours devant.
+- **Le repère sert de cible** tant qu'aucune n'est choisie : trait clair dans Répartition. Une cible choisie passe toujours devant.
 - **La fiche du chapitre** se relit depuis les quêtes et depuis la fiche d'un drapeau.
 - **Les quêtes** suivent le chapitre, toujours deux par mois au plus, et seulement si elles servent. La même quête n'a ni les mêmes mots ni la
   même raison d'un chapitre à l'autre. Nouvelles : l'argent de côté, verser ce
@@ -238,6 +274,10 @@ Dans presque tous les mondes, l'éruption traversait un décor, et le zoom entra
   se lève avant l'obstacle et garde la même visée. Vaut pour les films, les trajets entre îles, la carte et le zoom.
 - **Un film est toujours le même** (`engine/film.js`) : l'île se remet de face pendant que la caméra s'élance, d'où qu'on parte.
 - **Rien ne passe devant** : un animal ou un ballon tout proche de la caméra rapetisse jusqu'à disparaître, et la navette au ponton s'efface.
+- **Un drapeau se plante de face** : la montagne tournait dans le mauvais sens, et le drapeau arrivait caché derrière elle dans presque tous
+  les mondes. Elle se remet maintenant de face (`approcher`).
+- **Le film d'un chapitre a ses plans pour le téléphone** (`etroit`, dans `film.js`) : l'image y est moins large, la caméra recule et vise la
+  montagne, qui sortait du cadre. Les quinze drapeaux y vont par cinq, un rang par chapitre.
 - Un nouveau décor posé près des îles n'a rien à déclarer : il est relevé tout seul, sauf s'il est transparent ou vivant.
 
 ### La Lave, refaite

@@ -1,6 +1,6 @@
 import type { IsoDate } from "@shared/api";
 import { addDays, monthsBefore } from "./dates";
-import type { Asset, AssetKind, Estimate, Facts, Movement } from "./types";
+import type { Asset, AssetKind, Estimate, Facts, Movement, Pillar } from "./types";
 import type { Ledger } from "./valuation";
 
 /** Ce qui est noté à la main : une valeur suffit, le prix et la date d'achat viennent quand on les connaît. */
@@ -16,7 +16,7 @@ export function onlyBuy(ledger: Ledger, assetId: string): Movement | null {
   return trades.length === 1 && trades[0]!.type === "buy" ? trades[0]! : null;
 }
 
-/** Une date d'achat inconnue se pose avant toutes les périodes : 1 jour, 1 mois et 1 an n'y gagnent rien d'inventé. */
+/** Une date d'achat inconnue se pose avant toutes les périodes : 1 jour, 1 mois et 1 an n'y gagnent rien d'inventé. Même avec un cours, rien ne compte avant le jour où il a été noté (voir `sinceKnown`, dans valuation.ts). */
 function longAgo(ledger: Ledger): IsoDate {
   const year = addDays(monthsBefore(ledger.today, 12), -1);
   return ledger.firstDate && ledger.firstDate < year ? ledger.firstDate : year;
@@ -69,6 +69,27 @@ export function editNoted(facts: Facts, asset: Asset, note: Note, ledger: Ledger
   return { ...facts, estimates: [...estimates, { id: newId(), assetId: asset.id, date: ledger.today, value: note.value }] };
 }
 
+const flowOf = (m: Movement): number => (m.type === "buy" ? m.amount : m.type === "sell" ? -m.amount : 0);
+
+/**
+ * Ajoute une opération, en corrige une, ou l'efface (`next` : null).
+ * Un bien sans cours, déjà évalué ce jour-là, vaut ce versement en plus : sa valeur ne le contenait pas.
+ */
+export function setMovement(facts: Facts, next: Movement | null, old: Movement | null = null): Facts {
+  const { assetId } = (next ?? old)!;
+  const movements = [...facts.movements.filter((m) => m.id !== old?.id), ...(next ? [next] : [])];
+  const manual = facts.assets.some((a) => a.id === assetId && a.pricing === "manual");
+  /* Le tout premier achat va avec la valeur notée en même temps que lui : elle ne bouge pas */
+  const first = facts.movements.filter((m) => m.assetId === assetId && m.type !== "income").sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+  if (!manual || !first || first.id === old?.id) return { ...facts, movements };
+  const estimates = facts.estimates.map((e) => {
+    if (e.assetId !== assetId) return e;
+    const change = (next?.date === e.date ? flowOf(next) : 0) - (old?.date === e.date ? flowOf(old) : 0);
+    return change ? { ...e, value: Math.max(0, e.value + change) } : e;
+  });
+  return { ...facts, movements, estimates };
+}
+
 export const removeAsset = (facts: Facts, assetId: string): Facts => ({
   ...facts,
   assets: facts.assets.filter((a) => a.id !== assetId),
@@ -80,6 +101,17 @@ const plain = (name: string): string => name.normalize("NFD").replace(/\p{M}/gu,
 
 /** « Or », « Or physique », « Pièces d'or »… mais pas « Ordinateur » ni « Oracle ». */
 export const isGold = (name: string): boolean => /(^|[\s'’])or($|[\s,])/.test(plain(name));
+
+/** La catégorie d'un placement coté. Un fonds d'obligations ou d'or n'est pas une action, et un titre adossé au bitcoin est une crypto. */
+export function pillarOfListed(kind: AssetKind, name: string): Pillar {
+  if (kind === "crypto") return "crypto";
+  const text = plain(name);
+  if (kind !== "fund" && !/\b(etf|etc|etp|etn|physical|bullion)\b|xetra-gold/.test(text)) return "stocks";
+  /* Un fonds de mines d'or ou d'entreprises de la blockchain reste un fonds d'actions */
+  if (/\b(miners?|mining|producers?|equity|equities|companies|blockchain|innovators)\b/.test(text)) return "stocks";
+  if (/\b(bitcoin|ethereum|solana|crypto)\b/.test(text)) return "crypto";
+  return /\bgold\b|\bor physique\b|\b(bonds?|obligations?|oblig|obligataires?|treasury|treasuries|gilts?|govt|government|aggregate|fixed income|high yield|overnight|monetaire|money market|estr|eonia|iboxx)\b|€str/.test(text) ? "other" : "stocks";
+}
 
 /** La nature d'un bien noté à la main, devinée à son nom. */
 export function kindOf(pillar: Asset["pillar"], name: string): AssetKind {

@@ -1,21 +1,22 @@
 import { useEffect, useMemo } from "react";
 import { app, useApp } from "@/data/app";
-import { evolution, recentNeeds, yearlyReturn } from "@/domain/evolution";
+import { monthOf } from "@/domain/dates";
+import { evolution, recentNeeds } from "@/domain/evolution";
 import { eur, percent, signed } from "@/domain/format";
-import type { Ledger } from "@/domain/valuation";
 import { Chart } from "../Chart";
-import { useNav } from "../nav";
+import { nav, useNav } from "../nav";
 import { periodOf } from "../periods";
 import { LINE, tone } from "../tool/scale";
+import { useShown } from "./shown";
 
 const NAMES: [string, string] = ["de valeur", "versés"];
 
-/** La valeur, ce que la période a rapporté, et la courbe. */
-export function CurveCard({ ledger, name, unit, wide }: { ledger: Ledger; name: string; unit: string | null; wide: boolean }) {
+/** Le total, ce que la période a rapporté, la courbe, et le geste du mois. */
+export function CurveCard({ unit, wide }: { unit: string | null; wide: boolean }) {
   const { period } = useNav();
-  const { loadingPrices, loadingRecent, offline } = useApp();
+  const { ledger, name } = useShown();
+  const { facts, loadingPrices, loadingRecent, offline } = useApp();
   const own = useMemo(() => evolution(ledger, period, Date.now()), [ledger, period]);
-  const yearly = useMemo(() => yearlyReturn(ledger), [ledger]);
   const hourly = own?.hourly ?? false;
   useEffect(() => {
     if (hourly) void app.updateRecent(recentNeeds(ledger));
@@ -24,18 +25,17 @@ export function CurveCard({ ledger, name, unit, wide }: { ledger: Ledger; name: 
   /* Sans prix d'achat, dire « +0 € depuis le début » serait faux */
   const unknown = period === "all" && ledger.assets.every((a) => a.costUnknown);
   const lost = own && Math.round(own.gain) < 0;
-  const facts = own && [
-    { name: "Versé", value: unknown ? "—" : signed(own.put) },
-    { name: "Revenus reçus", value: eur(own.income) },
-    { name: "Frais", value: eur(own.fees) },
-    { name: "Par an, depuis le début", value: yearly !== null ? percent(yearly) : ledger.assets.every((a) => a.costUnknown || a.dateUnknown) ? "—" : "Trop tôt" },
-  ];
+  const placed = ledger.totalAt(ledger.today);
+  const { emergencyFund: aside, monthlySaving } = facts.profile;
+  const month = monthOf(ledger.today);
+  const paid = useMemo(() => Math.max(0, ledger.months().find((m) => m.month === month)?.net ?? 0), [ledger, month]);
   return (
     <section className={`o-bloc o-courbe ${wide ? "o-c12" : "o-c8"}`} aria-label="Évolution">
       <div className="o-tete" style={{ alignItems: "flex-end" }}>
         <div>
-          <p className="o-doux">{name}</p>
-          <p className="o-valeur">{eur(ledger.totalAt(ledger.today))}</p>
+          <p className="o-doux">{name || "Ton total"}</p>
+          <p className="o-valeur">{eur(name ? placed : placed + aside)}</p>
+          {!name && aside > 0 && <p className="o-doux num">{eur(placed)} placés, {eur(aside)} de côté</p>}
           {unit && <p className="o-doux num">Prix actuel : <b className="o-fort" style={{ color: "#fff3d2" }}>{unit}</b></p>}
         </div>
         {own && (
@@ -46,16 +46,20 @@ export function CurveCard({ ledger, name, unit, wide }: { ledger: Ledger; name: 
         )}
       </div>
       {(loadingPrices || offline) && <p className="o-doux o-petit" role="status" style={{ marginTop: 8 }}>{offline ? "Pas de réseau. Derniers cours connus." : "Je vais chercher les cours…"}</p>}
-      {own && facts && (
+      {own && (
         <>
           <div style={{ opacity: hourly && loadingRecent ? 0.5 : 1 }}>
             <Chart plain points={own.points} hourly={hourly} label={`Valeur ${text}`} names={NAMES} format={eur} color={LINE} />
           </div>
           <div className="o-legende o-doux">
-            <span><i style={{ background: LINE }} aria-hidden="true" />Valeur</span>
+            <span><i style={{ background: LINE }} aria-hidden="true" />{name ? "Valeur" : "Tes placements"}</span>
             <span><i className="o-tirets" aria-hidden="true" />{own.whole ? "Ce que tu as versé" : "Départ et versements"}</span>
           </div>
-          <dl className="o-kpis num">{facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>
+          <div className="o-gestes">
+            {!name && (monthlySaving > 0 || paid > 0) && <p className="o-doux num">{eur(paid)}{monthlySaving > 0 ? ` sur ${eur(monthlySaving)}` : " versés"} ce mois-ci</p>}
+            {!name && <button type="button" className="o-bt o-or" onClick={() => nav.open({ type: "paid" })}>J'ai versé</button>}
+            <button type="button" className="o-bt o-pale" onClick={() => nav.open({ type: "curve" })}>Détails</button>
+          </div>
         </>
       )}
     </section>

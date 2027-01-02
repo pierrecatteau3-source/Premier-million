@@ -3,12 +3,12 @@ import { useApp } from "@/data/app";
 import { STORM_DROP, sum } from "@/domain/analysis";
 import { chapterOf } from "@/domain/chapters";
 import { about, eur, num, percent } from "@/domain/format";
-import { afterStorm, BASE_RATE, grow, monthsUntil, recovery, SPREAD, YEARS, type Way } from "@/domain/future";
+import { afterStorm, grow, monthsUntil, recovery, scenarios, YEARS, type Way } from "@/domain/future";
 import { game, useGame } from "../game";
 import { nav } from "../nav";
 import { Choices } from "../parts/Choices";
 import { stormSays } from "../pio";
-import { duration, goalName } from "../words";
+import { duration, goalName, rateText } from "../words";
 import { baseOf } from "./base";
 import { Card } from "./Card";
 
@@ -16,15 +16,13 @@ import { Card } from "./Card";
 const Nothing = () => <><p>Ajoute tes placements, et tu verras où ils peuvent te mener.</p><button type="button" className="or lien" onClick={() => nav.go("add")}>Ajouter mes placements</button></>;
 const SayHow = () => <button type="button" className="sombre lien" onClick={() => nav.go("settings", { tab: "infos" })}>Dire combien j'épargne par mois</button>;
 
-const rateOf = (rate: number): string => `${num(rate * 100, Number.isInteger(Math.round(rate * 1000) / 10) ? 0 : 1)}\u00a0%`;
-
 /** La machine : l'arbre pousse, et le total avec lui. */
 export function TimeCard() {
   const { time } = useGame();
   const { facts, view } = useApp();
   const base = baseOf(facts, view);
   const years = YEARS[time]!;
-  const range = [{ name: "Si ça va mal", rate: BASE_RATE - SPREAD }, { name: "Au milieu", rate: BASE_RATE }, { name: "Si ça va bien", rate: BASE_RATE + SPREAD }];
+  const range = scenarios(view.context.pillars);
   return (
     <Card title="Voyager dans le temps">
       <Choices wide label="Dans combien de temps" value={time} options={YEARS.slice(1).map((y, i) => ({ value: i + 1, name: `${y} ans` }))} onChange={(i) => game.travel(i)} />
@@ -32,7 +30,7 @@ export function TimeCard() {
         <>
           <p><b className="jeu grand num">{about(grow(base, years))}</b>dans {years} ans, {base.saving > 0 ? `en versant ${eur(base.saving)} par mois` : "sans rien verser de plus"}.</p>
           <dl className="chiffres trois">{range.map((r) => <div key={r.name}><dt>{r.name}</dt><dd className="num">{about(grow(base, years, r.rate))}</dd></div>)}</dl>
-          <p className="petit">Avec {range.slice(0, -1).map((r) => rateOf(r.rate)).join(", ")} ou {rateOf(range.at(-1)!.rate)} de rendement par an.</p>
+          <p className="petit">Avec {range.slice(0, -1).map((r) => rateText(r.rate)).join(", ")} ou {rateText(range[2].rate)} de rendement par an.</p>
           {!base.saving && <SayHow />}
           <button type="button" className="sombre lien" onClick={() => game.travel(0)}>Revenir à aujourd'hui</button>
         </>
@@ -85,7 +83,7 @@ function Fees() {
   return (
     <>
       <Choices wide label="Combien de frais en moins par an" value={fee} options={[0.5, 1, 1.5].map((v) => ({ value: v, name: `−${num(v, v % 1 ? 1 : 0)} %` }))} onChange={setFee} />
-      <p><b className="jeu grand num">+{about(grow(base, 20) - grow(base, 20, BASE_RATE - fee / 100))}</b>dans 20 ans, avec les mêmes placements et les mêmes versements. Seuls les frais baissent de {num(fee, fee % 1 ? 1 : 0)} % par an.</p>
+      <p><b className="jeu grand num">+{about(grow(base, 20) - grow(base, 20, base.rate - fee / 100))}</b>dans 20 ans, avec les mêmes placements et les mêmes versements. Seuls les frais baissent de {num(fee, fee % 1 ? 1 : 0)} % par an.</p>
     </>
   );
 }

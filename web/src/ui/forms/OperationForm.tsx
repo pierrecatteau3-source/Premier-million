@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { app, newId, putMovement, useApp } from "@/data/app";
+import { app, newId, useApp } from "@/data/app";
+import { nextBuy, type NextBuy } from "@/domain/evolution";
 import { eur, price } from "@/domain/format";
-import { GOLD } from "@/domain/noted";
+import { GOLD, setMovement } from "@/domain/noted";
 import type { Asset, Movement } from "@/domain/types";
 import { firstOversold, splitFactor } from "@/domain/valuation";
 import { nav } from "../nav";
@@ -14,15 +15,27 @@ import { amountOf, dateFault, optional, positive, typed } from "./amounts";
 type Kind = Movement["type"];
 const KINDS: { value: Kind; name: string }[] = [{ value: "buy", name: "Achat" }, { value: "sell", name: "Vente" }, { value: "income", name: "Revenu" }];
 
-/** Un achat, une vente ou un revenu : un montant suffit, le nombre de parts se déduit du cours du jour. */
-export function OperationForm({ asset, kind: first, onClose }: { asset: Asset; kind: Kind; onClose: () => void }) {
+/** Combien de placements se proposent avant « Tous ». */
+const FEW = 5;
+
+/** « J'ai versé » : le montant et le placement sont déjà là, il reste à confirmer. */
+export function PaidForm({ onClose }: { onClose: () => void }) {
+  const { facts, view } = useApp();
+  const [next] = useState(() => nextBuy(view.ledger, facts.profile.monthlySaving));
+  return next && <OperationForm asset={next.assets[0]!} kind="buy" among={next} onClose={onClose} />;
+}
+
+/** Un achat, une vente ou un revenu : un montant suffit, le nombre de parts se déduit du cours du jour. `among` : les placements entre lesquels choisir. */
+export function OperationForm({ asset: start, kind: first, among, onClose }: { asset: Asset; kind: Kind; among?: NextBuy; onClose: () => void }) {
   const { facts, view } = useApp();
   const { ledger } = view;
   const { today } = ledger;
+  const [asset, setAsset] = useState(start);
+  const [every, setEvery] = useState(false);
   const market = asset.pricing === "market";
   const gold = asset.instrument === GOLD;
   const [kind, setKind] = useState(first);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(among ? typed(among.amountFor(start)) : "");
   const [everything, setEverything] = useState(false);
   const [details, setDetails] = useState(false);
   const [date, setDate] = useState(today);
@@ -51,7 +64,7 @@ export function OperationForm({ asset, kind: first, onClose }: { asset: Asset; k
     const over = market ? firstOversold([...facts.movements.filter((m) => m.assetId === asset.id), draft], ledger.splitsOf(asset)) : null;
     if (over) return setRefused(`Tu n'avais pas autant de parts le ${shortDate(over)}.`);
     app.commit((f) => {
-      const next = putMovement(f, draft);
+      const next = setMovement(f, draft);
       return !market && all ? { ...next, estimates: [...next.estimates.filter((e) => !(e.assetId === asset.id && e.date === date)), { id: newId(), assetId: asset.id, date, value: 0 }] } : next;
     });
     onClose();
@@ -61,11 +74,25 @@ export function OperationForm({ asset, kind: first, onClose }: { asset: Asset; k
     setEverything(on);
     if (on && !amount.trim()) setAmount(typed(Math.round(ledger.valueAt(asset, date) * 100) / 100));
   };
+  const pick = (a: Asset): void => {
+    setAsset(a);
+    setParts("");
+    setRefused("");
+    /* Un montant tapé reste, un montant proposé suit le placement */
+    if (among && amount === typed(among.amountFor(asset))) setAmount(typed(among.amountFor(a)));
+  };
   return (
-    <Dialog title={nick(asset.name)} onClose={onClose}>
+    <Dialog title={among ? "J'ai versé" : nick(asset.name)} onClose={onClose}>
       <form noValidate style={{ padding: 0 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <div className="o-large-seg"><Choices label="Opération" options={KINDS} value={kind} onChange={(k) => { setKind(k); setRefused(""); }} /></div>
+        {!among && <div className="o-large-seg"><Choices label="Opération" options={KINDS} value={kind} onChange={(k) => { setKind(k); setRefused(""); }} /></div>}
         <div className="o-montant"><Field label="Montant, €" inputMode="decimal" value={amount} onChange={(t) => { setAmount(t); setRefused(""); }} placeholder="0" help={help || undefined} /></div>
+        {among && (
+          <div className="o-idees" role="group" aria-label="Sur quel placement">
+            {(every ? among.assets : among.assets.slice(0, FEW)).map((a) => <button key={a.id} type="button" className="o-bt o-pale" aria-pressed={a.id === asset.id} onClick={() => pick(a)}><span className="o-coupe">{nick(a.name)}</span></button>)}
+            {!every && among.assets.length > FEW && <button type="button" className="o-bt o-pale o-jaune" onClick={() => setEvery(true)}>Tous ({among.assets.length})</button>}
+            <button type="button" className="o-bt o-pale o-jaune" onClick={() => nav.go("add", { source: "hand" })}>Un nouveau</button>
+          </div>
+        )}
         {kind === "sell" && <label style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44 }}><input type="checkbox" checked={everything} onChange={(e) => sellAll(e.target.checked)} style={{ width: 22, height: 22, accentColor: "#e3b341" }} />J'ai tout vendu</label>}
         {details && (
           <div className="o-deux">

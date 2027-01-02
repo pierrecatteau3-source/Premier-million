@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyProgress, type Facts, type Profile } from "@/domain/types";
-import { checks, riskSays, says, stormSays } from "@/ui/pio";
+import { checks, says, stormSays } from "@/ui/pio";
 import { priceNow } from "@/ui/words";
 import { asset, buy, facts, ledger, manual, market, profile, quote } from "./helpers";
 
@@ -55,16 +55,10 @@ describe("Les trois règles du chapitre", () => {
   });
 });
 
-describe("Le même risque, lu à chaque chapitre", () => {
-  it("se rattrape, se répartit, puis se met à l'abri", () => {
-    const read = CHAPTERS.map((flags) => plain(riskSays(at(flags, held, known)[0], [9_500, 0, 0, 0])));
-    expect(read[0]).toContain("soit 2 mois de versements. À ce stade, ça se rattrape vite.");
-    expect(read[1]).toContain("Ajoute un pilier");
-    expect(read[2]).toContain("en mettre à l'abri");
-  });
-  it("compare un krach au repère", () => {
+describe("Un krach, lu à chaque chapitre", () => {
+  it("se rattrape, puis se compare au repère", () => {
     const storm = CHAPTERS.map((flags) => plain(stormSays(at(flags, held, known)[0], [10_000, 0, 0, 0])));
-    expect(storm).toEqual(["À ce stade, ça se rattrape : c'est 6 mois de versements.", "Avec le repère du chapitre, ce serait 2 375 €.", "C'est 6 mois d'épargne. Avec le repère du chapitre, ce serait 1 625 €."]);
+    expect(storm).toEqual(["À ce stade, ça se rattrape : c'est 6 mois de versements.", "Avec le repère du chapitre, tu perdrais 2 375 €.", "C'est 6 mois d'épargne. Avec le repère du chapitre, tu perdrais 1 625 €."]);
     expect(stormSays(at(5, held)[0], [0, 0, 10_000, 0])).toContain("moins qu'avec le repère");
   });
 });

@@ -1,8 +1,6 @@
 import type { PerPillar } from "./types";
 
-/** Agitation des prix, part facile à revendre, et chute dans le scénario de tempête. Ordre : actions, crypto, immobilier, autre */
-const VOLATILITY: PerPillar = [15, 65, 8, 5];
-const ILLIQUIDITY: PerPillar = [0.1, 0.15, 0.75, 0.1];
+/** Ce que perd chaque pilier quand tout chute d'un coup. Ordre : actions, crypto, immobilier, stable */
 export const STORM_DROP: PerPillar = [0.3, 0.6, 0.05, 0];
 
 export const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
@@ -10,50 +8,6 @@ export const weights = (values: PerPillar): PerPillar => {
   const total = sum(values);
   return values.map((v) => (total > 0 ? v / total : 0)) as PerPillar;
 };
-
-export interface Risk {
-  /** Sur 100 */
-  score: number;
-  volatility: number;
-  concentration: number;
-  illiquidity: number;
-}
-
-export function risk(share: PerPillar): Risk {
-  if (sum(share) <= 0) return { score: 0, volatility: 0, concentration: 0, illiquidity: 0 };
-  const volatility = Math.min(sum(share.map((w, i) => (w * VOLATILITY[i]!) / 10)), 5) * 10;
-  const concentration = Math.min(sum(share.map((w) => w * w)) * 2, 2) * 10;
-  const illiquidity = Math.min(sum(share.map((w, i) => w * ILLIQUIDITY[i]!)) * 2, 2) * 10;
-  return { score: Math.round(volatility + concentration + illiquidity), volatility, concentration, illiquidity };
-}
-
-export interface Path {
-  /** null : pas en 50 ans */
-  months: number | null;
-  /** Une valeur par an, la première aujourd'hui */
-  grown: number[];
-  /** La même épargne, sans rendement */
-  saved: number[];
-}
-
-/** La route vers un montant, avec l'épargne et le rendement choisis par la personne. L'épargne ne bouge pas. */
-export function pathTo(target: number, wealth: number, monthlySaving: number, yearlyRate: number): Path {
-  const LONGEST = 600;
-  const next = (value: number, rate: number): number => value * (1 + rate / 12) + monthlySaving;
-  let months = 0;
-  for (let v = wealth; v < target && months < LONGEST; months++) v = next(v, yearlyRate);
-  const never = months >= LONGEST;
-  const years = never ? 40 : Math.max(5, Math.ceil(months / 12) + 2);
-  const follow = (rate: number): number[] => {
-    const out = [wealth];
-    for (let m = 1, v = wealth; m <= years * 12; m++) {
-      v = next(v, rate);
-      if (m % 12 === 0) out.push(v);
-    }
-    return out;
-  };
-  return { months: never ? null : months, grown: follow(yearlyRate), saved: follow(0) };
-}
 
 /** À une cible près : l'écart toléré, en points. */
 export const TOLERANCE = 2;

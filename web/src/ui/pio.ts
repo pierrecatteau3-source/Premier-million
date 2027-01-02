@@ -1,10 +1,10 @@
 import { PILLARS, type Facts, type PerPillar } from "@/domain/types";
-import { risk, STORM_DROP, sum, TOLERANCE, weights } from "@/domain/analysis";
-import { chapterOf, dropOf } from "@/domain/chapters";
+import { sum, STORM_DROP, TOLERANCE, weights } from "@/domain/analysis";
+import { chapterOf } from "@/domain/chapters";
 import { monthOf } from "@/domain/dates";
 import { result } from "@/domain/evolution";
 import { eur, proportion } from "@/domain/format";
-import { afterStorm } from "@/domain/future";
+import { afterStorm, fallOf } from "@/domain/future";
 import { heaviest as tooHeavy } from "@/domain/quests";
 import type { Ledger } from "@/domain/valuation";
 import { duration, heaviest, inPillar } from "./words";
@@ -15,7 +15,6 @@ type Known = Pick<Facts, "profile" | "progress" | "decisions">;
 const [CRYPTO, ESTATE, STABLE] = [1, 2, 3];
 /** Un pilier peut dépasser son repère de dix points avant de porter trop à lui seul. */
 const MARGIN = 0.1;
-const ofMix = (mix: PerPillar): number => sum(mix.map((part, i) => (part / 100) * STORM_DROP[i]!));
 const aimOf = ({ profile, progress }: Known): PerPillar => (profile.targetsChosen ? profile.targets : chapterOf(progress.flags).mix);
 
 /** Au premier chapitre : ce qui a été versé face à ce qui a été gagné. */
@@ -92,33 +91,15 @@ export function checks(facts: Known, ledger: Ledger): Check[] {
   return n === 1 ? [rules.paid, rules.aside, rules.alone] : n === 2 ? [rules.spread, rules.aside, rules.alone] : [rules.aside, rules.stable, rules.alone];
 }
 
-/** La note de risque d'une répartition qui suit le repère du chapitre. */
-export const riskMark = ({ progress }: Pick<Facts, "progress">): number => risk(weights(chapterOf(progress.flags).mix)).score;
-
-/** Ce que vaut la même note de risque, selon le chapitre. */
-export function riskSays({ profile, progress }: Known, pillars: PerPillar): string {
-  const { n, mix } = chapterOf(progress.flags);
-  const [mine, mark] = [risk(weights(pillars)), risk(weights(mix))];
-  const over = mine.score > mark.score + TOLERANCE;
-  if (n === 1) {
-    const { loss, months } = dropOf(sum(pillars), profile.monthlySaving);
-    return `Une baisse de 10 % te coûterait ${eur(loss)}${months === null ? "" : `, soit ${duration(months)} de versements`}.${months !== null && months <= 6 ? " À ce stade, ça se rattrape vite." : ""}`;
-  }
-  if (!over) return n === 2 ? "Tu y es : tes piliers s'équilibrent." : "Tu y es. Tiens le cap, sans rien ajouter de risqué.";
-  const causes = [[mine.volatility - mark.volatility, "des prix qui bougent beaucoup"], [mine.concentration - mark.concentration, "trop d'argent au même endroit"], [mine.illiquidity - mark.illiquidity, "de l'argent bloqué"]] as const;
-  const cause = causes.reduce((a, b) => (b[0] > a[0] ? b : a))[1];
-  return n === 2 ? `Tu es au-dessus. Ce qui pèse le plus : ${cause}. Ajoute un pilier plutôt que de grossir le premier.` : `Tu es au-dessus. Ce qui pèse le plus : ${cause}. Avec cette somme, c'est le moment d'en mettre à l'abri.`;
-}
-
 /** Ce que veut dire un krach : vite rattrapé au début, amorti au milieu, à éviter à la fin. */
 export function stormSays({ profile: { monthlySaving }, progress }: Known, pillars: PerPillar): string {
   const { n, mix } = chapterOf(progress.flags);
   const lost = sum(pillars) - afterStorm(pillars);
   if (lost < 1) return "";
-  const spared = sum(pillars) * ofMix(mix);
+  const spared = sum(pillars) * fallOf(mix);
   const time = monthlySaving > 0 ? duration(lost / monthlySaving) : "";
   if (n === 1) return time ? `À ce stade, ça se rattrape : c'est ${time} de versements.` : "";
-  const less = `Avec le repère du chapitre, ce serait ${eur(spared)}.`;
+  const less = `Avec le repère du chapitre, tu perdrais ${eur(spared)}.`;
   const fine = "C'est déjà moins qu'avec le repère du chapitre.";
   const compared = lost > spared * 1.05 ? less : lost < spared * 0.95 ? fine : "C'est ce que donne le repère du chapitre.";
   return n === 2 || !time ? compared : `C'est ${time} d'épargne. ${compared}`;

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-type Props = { title: string; onClose: () => void; children: ReactNode; wide?: boolean };
+type Props = { title: string; onClose: () => void; children: ReactNode; wide?: boolean; roomy?: boolean };
 
-/** Une fenêtre par-dessus l'île. Le navigateur gère le focus et la touche Échap. */
-export function Dialog({ title, onClose, children, wide = false }: Props) {
+/** Une fenêtre par-dessus l'écran. Le navigateur gère le focus et la touche Échap. `wide` : tout l'écran des îles. `roomy` : la place d'un graphique. */
+export function Dialog({ title, onClose, children, wide = false, roomy = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
@@ -20,7 +20,7 @@ export function Dialog({ title, onClose, children, wide = false }: Props) {
     };
   }, [wide]);
   return (
-    <dialog ref={ref} className={`fenetre${wide ? " vaste" : ""}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className={`fenetre${wide ? " vaste" : roomy ? " o-ample" : ""}`} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <div className="corps">
         <div className="haut">
           <h2 id={id} ref={heading} tabIndex={-1} className="jeu t28">{title}</h2>

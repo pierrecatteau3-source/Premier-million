@@ -1,5 +1,6 @@
 import type { IsoDate } from "@shared/api";
 import { addDays, addMonths, daysBetween, monthOf, monthsBefore, startOfDay } from "./dates";
+import type { Asset, Movement } from "./types";
 import type { CurvePoint, Ledger, MonthSummary } from "./valuation";
 
 /** Comment un compte a évolué : une période, sa courbe, et ce qu'elle a rapporté sans confondre versement et gain. */
@@ -42,7 +43,7 @@ export interface Result {
 
 export interface Evolution extends Read, Result {}
 
-interface Span {
+export interface Span {
   from: number;
   start: IsoDate;
   hourly: boolean;
@@ -52,7 +53,7 @@ interface Span {
 }
 
 /** D'où part la courbe. Sur un jour, ou quand tout a moins d'une semaine, on la lit à l'heure près. */
-function spanOf(ledger: Ledger, period: Period, now: number): Span | null {
+export function spanOf(ledger: Ledger, period: Period, now: number): Span | null {
   const { firstDate: first, today } = ledger;
   if (!first || first > today) return null;
   const born = startOfDay(first);
@@ -114,6 +115,11 @@ export function recentNeeds(ledger: Ledger): string[] {
 
 /** Avant deux mois, un rendement par an ne veut rien dire. */
 const SETTLED = 60;
+/** Ce qui se compare dans le temps : ni prix ni date inventés, et assez de recul. null : trop tôt. */
+export function settled(ledger: Ledger, keep: (asset: Asset) => boolean = () => true): Ledger | null {
+  const known = ledger.only((a) => !a.costUnknown && !a.dateUnknown && keep(a));
+  return known.firstDate && known.firstDate <= addDays(ledger.today, -SETTLED) ? known : null;
+}
 
 /**
  * Le rendement par an qui explique la valeur d'aujourd'hui, versement par versement. null quand c'est trop tôt.
@@ -121,8 +127,8 @@ const SETTLED = 60;
  */
 export function yearlyReturn(ledger: Ledger): number | null {
   const { today } = ledger;
-  const known = ledger.only((a) => !a.costUnknown && !a.dateUnknown);
-  if (!known.firstDate || known.firstDate > addDays(today, -SETTLED)) return null;
+  const known = settled(ledger);
+  if (!known) return null;
   const flows = known.movements.filter((m) => m.date <= today).map((m) => [daysBetween(m.date, today) / 365, m.type === "buy" ? -(m.amount + m.fees) : m.amount - m.fees] as const);
   flows.push([0, known.totalAt(today)]);
   const worth = (rate: number): number => flows.reduce((sum, [years, amount]) => sum + amount * (1 + rate) ** years, 0);
@@ -146,6 +152,33 @@ export function usualSaving(ledger: Ledger): number | null {
   const middle = bought.length >> 1;
   const usual = bought.length % 2 ? bought[middle]! : (bought[middle - 1]! + bought[middle]!) / 2;
   return Math.round(usual / 10) * 10 || null;
+}
+
+/** Les achats dont la date est vraie : celle d'un bien noté sans date a été posée loin derrière. */
+const boughtOn = (ledger: Ledger, { id, dateUnknown }: Asset) => ledger.movementsOf(id).filter((m) => m.type === "buy").slice(dateUnknown ? 1 : 0);
+
+/** Ce que « J'ai versé » propose : les placements du dernier acheté au plus ancien, celui dont c'est le tour, et son montant habituel. */
+export interface NextBuy {
+  assets: Asset[];
+  amountFor: (asset: Asset) => number;
+}
+export function nextBuy(ledger: Ledger, monthlySaving: number): NextBuy | null {
+  const month = monthOf(ledger.today);
+  const list = ledger.holdings().map(({ asset, value }) => ({ asset, value, buys: boughtOn(ledger, asset) })).map((x) => ({ ...x, last: x.buys.at(-1) }));
+  if (!list.length) return null;
+  /* Plusieurs placements chaque mois : celui du mois dernier, pas encore servi, passe d'abord */
+  const waiting = (last: Movement | undefined): boolean => !!last && monthOf(last.date) === addMonths(month, -1);
+  list.sort((a, b) => Number(waiting(b.last)) - Number(waiting(a.last)) || (a.last?.date === b.last?.date ? b.value - a.value : (a.last?.date ?? "") < (b.last?.date ?? "") ? 1 : -1));
+  const paid = ledger.movements.reduce((sum, m) => (m.type === "buy" && monthOf(m.date) === month ? sum + m.amount + m.fees : sum), 0);
+  return {
+    assets: list.map((x) => x.asset),
+    amountFor: (asset) => {
+      const { buys = [], last } = list.find((x) => x.asset.id === asset.id) ?? {};
+      /* Un seul achat est souvent la mise de départ : l'épargne du mois est plus sûre */
+      const usual = buys.length > 1 || monthlySaving <= 0 ? (last?.amount ?? 0) : monthlySaving - paid > 0 ? monthlySaving - paid : monthlySaving;
+      return Math.round(usual);
+    },
+  };
 }
 
 export interface MonthReturn {

@@ -17,14 +17,12 @@ export interface Chapter {
   story: [past: string, idea: string, plan: string];
   /** Les trois règles à retenir, en gros */
   rules: [number: string, text: string][];
-  /** Un repère de répartition, en pour cent : actions, crypto, immobilier, autre */
+  /** Un repère de répartition, en pour cent : actions, crypto, immobilier, stable */
   mix: PerPillar;
   /** La part d'une action à elle seule à ne pas dépasser, en pour cent */
   alone: number;
   /** L'argent de côté qu'il faut, en mois de dépenses */
   aside: number;
-  /** La note de risque à partir de laquelle il devient moyen, puis élevé : on en supporte de moins en moins */
-  levels: [medium: number, high: number];
   /** Les succès qui vont avec, puis celui qui tombe au bout */
   wins: string[];
   last: string;
@@ -48,7 +46,6 @@ export const CHAPTERS: Chapter[] = [
     mix: [80, 5, 0, 15],
     alone: 30,
     aside: 3,
-    levels: [40, 65],
     wins: ["cochon", "euro", "calendrier", "parapluie"],
     last: "marches",
   },
@@ -66,7 +63,6 @@ export const CHAPTERS: Chapter[] = [
     mix: [55, 10, 25, 10],
     alone: 20,
     aside: 3,
-    levels: [35, 60],
     wins: ["avion", "tabouret", "panier", "balance"],
     last: "mallette",
   },
@@ -84,7 +80,6 @@ export const CHAPTERS: Chapter[] = [
     mix: [40, 5, 25, 30],
     alone: 10,
     aside: 6,
-    levels: [30, 50],
     wins: ["vagues", "cle", "tortue", "ancre"],
     last: "trophee",
   },

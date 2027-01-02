@@ -2,19 +2,17 @@ import { useMemo } from "react";
 import { app, useApp } from "@/data/app";
 import { usualSaving } from "@/domain/evolution";
 import { eur } from "@/domain/format";
-import { PILLARS } from "@/domain/types";
 import { nav, useNav } from "../nav";
 import { PERIODS } from "../periods";
 import { Icon, ICONS } from "../tool/Icon";
-import { nick, pillarName, pillarOf, priceNow } from "../words";
+import { pillarName, pillarOf, priceNow } from "../words";
 import { CurveCard } from "./CurveCard";
 import { GoalCard } from "./GoalCard";
 import { HoldingsCard, useRows } from "./HoldingsCard";
-import { MonthsCard } from "./MonthsCard";
 import { MovesCard, PositionCard } from "./PositionCard";
-import { RiskCard } from "./RiskCard";
+import { PriceCard } from "./PriceCard";
+import { useShown } from "./shown";
 import { SplitCard } from "./SplitCard";
-import { WinnersCard } from "./WinnersCard";
 
 /** Les fichiers des courtiers disent déjà ce qui est versé chaque mois : on demande juste si c'est vrai. */
 function SavingBanner() {
@@ -40,19 +38,17 @@ function SavingBanner() {
 
 const addIn = (pillar: number) => (): void => nav.go("add", { source: "hand", pillar });
 
-/** Tout le patrimoine sur un écran : une catégorie ou un placement touché filtre le reste. */
+/** Quatre blocs, dans l'ordre où l'on se pose les questions : combien, quand, réparti comment, et dans quoi. Le reste s'ouvre en touchant. */
 export function Analyse() {
   const { facts, view } = useApp();
-  const { filter, period } = useNav();
+  const { period } = useNav();
   const { ledger } = view;
+  const { ledger: own, name, asset, pillar } = useShown();
   const { holdings, value: total } = view.context;
-  const asset = filter?.type === "asset" ? facts.assets.find((a) => a.id === filter.id) : undefined;
-  const pillar = filter?.type === "pillar" ? filter.pillar : -1;
-  const own = useMemo(() => (asset ? ledger.only((a) => a.id === asset.id) : pillar >= 0 ? ledger.only((a) => a.pillar === PILLARS[pillar]) : ledger), [ledger, asset, pillar]);
   const rows = useRows(own);
   const held = holdings.filter((h) => (asset ? h.asset.id === asset.id : pillar < 0 || pillarOf(h.asset) === pillar));
   const state = asset ? (held[0] ?? ledger.state(asset)) : null;
-  const name = asset ? nick(asset.name) : pillar >= 0 ? pillarName(pillar) : "";
+  const unit = state && priceNow(state);
 
   return (
     <main className="o o-page">
@@ -80,13 +76,20 @@ export function Analyse() {
         </section>
       ) : (
         <div className="o-grille">
-          <CurveCard ledger={own} name={name || "Mes placements"} unit={state && priceNow(state)} wide={pillar >= 0} />
-          {state ? <PositionCard h={state} ledger={ledger} total={total} /> : pillar < 0 && <SplitCard />}
-          {!state && <HoldingsCard rows={rows} held={held} ledger={ledger} onAdd={pillar >= 0 ? addIn(pillar) : undefined} />}
-          {!state && <WinnersCard rows={rows} />}
-          <MonthsCard ledger={own} wide={state ? "o-c7" : "o-c6"} />
-          {state ? <MovesCard h={state} ledger={ledger} /> : <RiskCard ledger={own} />}
-          {!name && <GoalCard />}
+          <CurveCard unit={unit} wide={pillar >= 0} />
+          {state ? (
+            <>
+              <PositionCard h={state} ledger={ledger} total={total} />
+              <PriceCard asset={state.asset} ledger={ledger} />
+              <MovesCard h={state} ledger={ledger} wide={!unit} />
+            </>
+          ) : (
+            <>
+              {!name && <GoalCard />}
+              {!name && <SplitCard />}
+              <HoldingsCard rows={rows} held={held} ledger={ledger} wide={!!name} onAdd={name ? addIn(pillar) : undefined} />
+            </>
+          )}
         </div>
       )}
     </main>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { actions } from "@/domain/actions";
-import { risk, weights } from "@/domain/analysis";
+import { fallOf, monthsUntil, rateOf } from "@/domain/future";
 import { monthPlan } from "@/domain/quests";
 import { emptyProgress, type PerPillar, type Profile } from "@/domain/types";
 import { ledger, manual, profile } from "./helpers";
@@ -14,15 +14,14 @@ const suggest = (values: PerPillar, patch: Partial<Profile>, flags = 5) => {
   expect(l.pillars()).toEqual(values);
   return actions(values, { profile: p, progress: { ...emptyProgress(), flags } }, monthPlan({ profile: p }, l));
 };
-const score = (values: PerPillar): number => risk(weights(values)).score;
 const TARGETS: PerPillar = [50, 10, 30, 10];
 
 describe("quoi faire pour équilibrer", () => {
-  it("sans cible, propose d'en choisir une, et ce qui baisse le risque", () => {
+  it("sans cible, propose d'en choisir une, et ce qui adoucit un krach", () => {
     const list = suggest([2000, 8000, 0, 0], { monthlySaving: 200 });
     expect(list.map((a) => a.type)).toEqual(["target", "monthly", "move"]);
     expect(list[2]).toMatchObject({ from: 1, amount: 1000 });
-    for (const a of list) if ("after" in a) expect(a.after).toBeLessThan(score([2000, 8000, 0, 0]));
+    for (const a of list) if ("after" in a) expect(a.after.fall).toBeLessThan(fallOf([2000, 8000, 0, 0]));
   });
   it("ne propose jamais de vendre un morceau d'immobilier", () => {
     expect(suggest([0, 0, 90_000, 0], {}).map((a) => a.type)).toEqual(["target"]);
@@ -33,7 +32,7 @@ describe("quoi faire pour équilibrer", () => {
     expect(list.map((a) => a.type)).toEqual(["monthly", "move"]);
     expect(list[0]).toMatchObject({ done: false });
     /* 3 000 € de crypto en trop, 2 000 € d'immobilier en moins */
-    expect(list[1]).toMatchObject({ from: 1, to: 2, amount: 2000, after: score([4000, 2000, 3000, 1000]) });
+    expect(list[1]).toMatchObject({ from: 1, to: 2, amount: 2000, after: { fall: fallOf([4000, 2000, 3000, 1000]) } });
   });
   it("sans épargne du mois, dit ce qu'il faut ajouter", () => {
     const [first] = suggest([5000, 1000, 2000, 1000], { targetsChosen: true, targets: TARGETS });
@@ -44,7 +43,7 @@ describe("quoi faire pour équilibrer", () => {
     expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS })).toEqual([]);
   });
   it("rappelle trois mois de dépenses de côté, si on connaît les dépenses", () => {
-    expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS, monthlyExpenses: 1000, emergencyFund: 1800 })).toEqual([{ type: "cushion", months: 3, missing: 1200 }]);
+    expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS, monthlyExpenses: 1000, emergencyFund: 1800 })).toMatchObject([{ type: "cushion", months: 3, missing: 1200 }]);
   });
   it("ne dit rien d'un compte vide", () => expect(actions([0, 0, 0, 0], { profile: profile(), progress: emptyProgress() }, monthPlan({ profile: profile() }, ledger({})))).toEqual([]));
 });
@@ -66,12 +65,30 @@ describe("équilibrer, selon le chapitre", () => {
   });
   it("demande un mois de côté, puis ce que veut le chapitre", () => {
     const aside = (flags: number, emergencyFund: number) => suggest([5000, 1000, 3000, 1000], { monthlyExpenses: 1000, emergencyFund }, flags).find((a) => a.type === "cushion");
-    expect([aside(0, 200), aside(5, 1000), aside(10, 1000), aside(10, 6000)]).toEqual([{ type: "cushion", months: 1, missing: 800 }, { type: "cushion", months: 3, missing: 2000 }, { type: "cushion", months: 6, missing: 5000 }, undefined]);
+    expect([aside(0, 200), aside(5, 1000), aside(10, 1000)]).toMatchObject([{ months: 1, missing: 800 }, { months: 3, missing: 2000 }, { months: 6, missing: 5000 }]);
+    expect(aside(10, 6000)).toBeUndefined();
   });
   it("sans cible, l'épargne suit le repère du chapitre", () => {
     const split = (flags: number) => suggest([8000, 500, 0, 1500], { monthlySaving: 200 }, flags).find((a) => a.type === "monthly");
     /* Au premier, c'est déjà le repère. Au dernier, il manque surtout du stable et de l'immobilier */
     expect(split(0)).toMatchObject({ split: [160, 10, 0, 30] });
     expect(split(10)).toMatchObject({ split: [0, 10, 100, 90] });
+  });
+});
+
+describe("ce que change un geste", () => {
+  const date = (values: PerPillar, aside: number) => monthsUntil(1e6, { value: values.reduce((a, b) => a + b), aside, saving: 1_000, rate: rateOf(values) })!;
+  const calm: PerPillar = [10_000, 0, 20_000, 70_000];
+  const list = suggest(calm, { targetsChosen: true, targets: TARGETS, monthlySaving: 1_000, monthlyExpenses: 2_000, emergencyFund: 2_000 });
+  const after = (type: string) => { const a = list.find((x) => x.type === type)!; return "after" in a ? a.after : null; };
+  it("plus d'actions avance la date, et creuse la chute", () => {
+    expect(after("monthly")!.months).toBeLessThan(date(calm, 2_000));
+    expect(after("move")!.months).toBeLessThan(date(calm, 2_000));
+    expect(after("move")!.fall).toBeGreaterThan(fallOf(calm));
+  });
+  it("remplir l'argent de côté recule un peu la date, sans toucher à la chute", () => {
+    expect(after("cushion")!.months! - date(calm, 2_000)).toBeGreaterThanOrEqual(0);
+    expect(after("cushion")!.months! - date(calm, 2_000)).toBeLessThan(6);
+    expect(after("cushion")!.fall).toBe(fallOf(calm));
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readBackup, writeBackup } from "@/data/backup";
 import { evolution } from "@/domain/evolution";
-import { editNoted, GOLD, isGold, isNoted, kindOf, noteAsset, onlyBuy, removeAsset, type Note } from "@/domain/noted";
+import { editNoted, GOLD, isGold, isNoted, kindOf, noteAsset, onlyBuy, pillarOfListed, removeAsset, setMovement, type Note } from "@/domain/noted";
 import type { Facts } from "@/domain/types";
 import { asset, buy, estimate, facts, ledger, manual, market, series } from "./helpers";
 
@@ -78,12 +78,18 @@ describe("l'or", () => {
   it("suit son cours au gramme", () => {
     const f = noteAsset(facts(), gold, note({ quantity: 20, value: 2200, paid: 1480 }), read(facts(), m), newId);
     expect(read(f, m).state(f.assets[0]!)).toMatchObject({ quantity: 20, value: 2200, cost: 1480, gain: 720 });
-    expect(gains(f, m)).toEqual([0, 200, 600, 720]);
+    /* Noté aujourd'hui : on ne sait pas s'il était déjà là le mois dernier */
+    expect(gains(f, m)).toEqual([0, 0, 0, 720]);
   });
 
-  it("n'affiche que ce que le cours a fait quand le prix manque", () => {
-    const f = noteAsset(facts(), gold, note({ quantity: 20, value: 2200 }), read(facts(), m), newId);
-    expect(gains(f, m)).toEqual([0, 200, 600, 600]);
+  it("ne gagne que depuis le jour où il est noté, quand la date manque", () => {
+    const noted = { ...gold, createdAt: "2026-11-29" };
+    const f = noteAsset(facts(), noted, note({ quantity: 20, value: 2000 }), ledger(facts(), m, "2026-11-29"), newId);
+    expect(gains(f, m)).toEqual([0, 200, 200, 200]);
+    const known = noteAsset(facts(), noted, note({ quantity: 20, value: 2000, paid: 1480 }), ledger(facts(), m, "2026-11-29"), newId);
+    expect(gains(known, m)).toEqual([0, 200, 200, 720]);
+    /* Sur aucune période il ne gagne plus que depuis le début */
+    expect(read(known, m).valueAt(known.assets[0]!, "2025-12-30")).toBe(2000);
   });
 
   it("se reconnaît à son nom", () => {
@@ -94,5 +100,42 @@ describe("l'or", () => {
   it("n'est plus « noté à la main » dès qu'un fichier parle de lui", () => {
     const f = facts({ assets: [gold], movements: [buy(gold, "2026-01-05", 1, 1), buy(gold, "2026-02-05", 1, 1, { externalId: "xtb:1" })] });
     expect(isNoted(read(f, m), gold.id)).toBe(false);
+  });
+});
+
+describe("un achat de plus", () => {
+  const livret = manual({ name: "Livret A", pillar: "other", kind: "savings", createdAt: TODAY });
+  const first = noteAsset(facts(), livret, note({ value: 5000, paid: 5000 }), read(facts()), newId);
+  const more = { ...buy(livret, TODAY, 300), id: "plus" };
+  it("s'ajoute au premier, même le jour où la valeur a été notée", () => {
+    const f = setMovement(first, more);
+    expect(f.movements).toHaveLength(2);
+    expect(read(f).totalAt(TODAY)).toBe(5300);
+    expect(read(f).gainAt(TODAY)).toBe(0);
+  });
+  it("se corrige et s'efface sans laisser de trace", () => {
+    const f = setMovement(first, more);
+    expect(read(setMovement(f, { ...more, amount: 200 }, more)).totalAt(TODAY)).toBe(5200);
+    expect(read(setMovement(f, null, more)).totalAt(TODAY)).toBe(5000);
+  });
+  it("ne change pas la valeur quand c'est le premier achat qu'on corrige", () => {
+    const old = first.movements[0]!;
+    expect(read(setMovement(first, { ...old, amount: 4200 }, old)).totalAt(TODAY)).toBe(5000);
+  });
+  it("compte ses parts quand il y a un cours", () => {
+    const fund = asset();
+    const f = setMovement(facts({ assets: [fund], movements: [buy(fund, "2026-01-05", 1600, 4)] }), buy(fund, TODAY, 200, 0.5));
+    expect(read(f, market({ series: [series("equity:CW8.PA", [["2026-01-02", 400]])] })).totalAt(TODAY)).toBe(1800);
+  });
+});
+
+describe("la catégorie d'un placement coté", () => {
+  const of = (names: string[], kind: "fund" | "stock" = "fund") => names.map((name) => pillarOfListed(kind, name));
+  it("met les obligations et l'or dans le stable", () => expect(new Set(of(["iShares Core € Corp Bond", "Vanguard Global Aggregate Bond", "Amundi Euro Government Bond 7-10Y", "Lyxor Smart Overnight Return", "Amundi Physical Gold ETC", "Xetra-Gold"]))).toEqual(new Set(["other"])));
+  it("laisse les fonds d'actions aux actions, mines d'or et blockchain comprises", () => expect(new Set(of(["Amundi MSCI World", "VanEck Gold Miners", "Vanguard FTSE All-World High Dividend Yield", "iShares Blockchain Technology", "Amundi PEA Monde"]))).toEqual(new Set(["stocks"])));
+  it("reconnaît un titre adossé au bitcoin", () => expect(of(["CoinShares Physical Bitcoin", "21Shares Ethereum Staking ETP"])).toEqual(["crypto", "crypto"]));
+  it("ne confond pas une entreprise avec un fonds", () => {
+    expect(of(["Goldman Sachs", "Barrick Gold", "Bitcoin Group"], "stock")).toEqual(["stocks", "stocks", "stocks"]);
+    expect(of(["Invesco Physical Gold ETC"], "stock")).toEqual(["other"]);
   });
 });

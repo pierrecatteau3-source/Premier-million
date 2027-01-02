@@ -1,37 +1,59 @@
 import { useMemo, useState } from "react";
 import { app, useApp } from "@/data/app";
-import { pathTo } from "@/domain/analysis";
 import { eur, num } from "@/domain/format";
-import { BASE_RATE } from "@/domain/future";
+import { inTodaysMoney, monthsUntil, monthsUntilReal, savingFor, scenarios } from "@/domain/future";
+import { baseOf } from "../islands/base";
 import { nav } from "../nav";
-import { COLORS, labels, LINE, place, scale, shift, trace } from "../tool/scale";
-import { goalName } from "../words";
+import { Dialog } from "../parts/Dialog";
+import { COLORS, LINE } from "../tool/scale";
+import { goalName, myGoal, rateText, whenIs, yearIn } from "../words";
+import { GoalChart } from "./GoalChart";
+import { Lines, Part } from "./Lines";
 
-const RATE = BASE_RATE * 100;
-const DASHED = { stroke: "#c9b694", strokeWidth: 1.5, strokeDasharray: "6 4" };
-
-/** Quand l'objectif est atteint. Les deux curseurs sont un essai : rien ne change dans tes infos sans le demander. */
-export function GoalCard() {
+/** Où ça mène, avec les placements et l'épargne d'aujourd'hui, dans les trois scénarios. */
+function useRoute() {
   const { facts, view } = useApp();
-  const { goal, monthlySaving, birthYear, emergencyFund } = facts.profile;
-  const { wealth } = view.context;
-  const [tried, setTried] = useState<number | null>(null);
-  const [rate, setRate] = useState(RATE);
-  const saving = tried ?? monthlySaving;
-  const today = view.ledger.today;
-  const year = Number(today.slice(0, 4));
+  const { goal, birthYear } = facts.profile;
+  const { pillars, wealth } = view.context;
+  const base = useMemo(() => baseOf(facts, view), [facts, view]);
+  const ways = useMemo(() => scenarios(pillars), [pillars]);
+  return { goal, birthYear, wealth, base, ways, today: view.ledger.today };
+}
 
-  const { months, grown, saved, s } = useMemo(() => {
-    /* L'argent de côté compte, mais on ne lui suppose aucun rendement */
-    const path = pathTo(goal - emergencyFund, wealth - emergencyFund, saving, rate / 100);
-    const [up, flat] = [path.grown, path.saved].map((list) => list!.map((v) => v + emergencyFund)) as [number[], number[]];
-    return { months: path.months, grown: up, saved: flat, s: scale(0, Math.max(goal, path.months === null ? 0 : up.at(-1)!) * 1.02) };
-  }, [goal, emergencyFund, wealth, saving, rate]);
-  const last = grown.length - 1;
-  const names = labels(s.marks);
-  const line = (list: number[]): string => trace(list.map((v, i) => [(i / last) * 1000, Math.max(0, place(s, v)) * 3]));
-  const arrival = months === null ? 0 : year + Math.floor((Number(today.slice(5, 7)) - 1 + months) / 12);
-  const when = wealth >= goal ? "C'est fait" : months === null ? "Pas à ce rythme" : months < 24 ? `Dans ${Math.max(1, months)} mois` : `En ${arrival}${birthYear ? `, à ${arrival - birthYear} ans` : ""}`;
+/** Sans date en vue : ce qu'il faudrait verser pour qu'il y en ait une. */
+const SOON = 30;
+
+/** Quand l'objectif est atteint. */
+export function GoalCard() {
+  const { goal, birthYear, wealth, base, ways, today } = useRoute();
+  const [low, middle, high] = ways.map((w) => monthsUntil(goal, base, w.rate)) as [number | null, number | null, number | null];
+  const done = wealth >= goal;
+  const range = high === null ? "" : low === null ? `Au plus tôt en ${yearIn(high, today)}` : yearIn(high, today) === yearIn(low, today) ? "" : `Entre ${yearIn(high, today)} et ${yearIn(low, today)}`;
+  return (
+    <section className="o-bloc o-c4 o-objectif">
+      <h2>Objectif : {goalName(goal)}</h2>
+      <p style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2 }}>{whenIs(middle, today, birthYear)}</p>
+      <div>
+        <div className="o-tete o-doux num"><span>{num((wealth / goal) * 100, 1)} % du chemin</span>{!done && middle !== null && range && <span>{range}</span>}</div>
+        <span className="o-jauge" role="img" aria-label={`${num((wealth / goal) * 100, 1)} % du chemin`}><i style={{ width: `${Math.min(100, (wealth / goal) * 100)}%`, background: LINE }} /></span>
+      </div>
+      {!done && middle === null && <p className="o-doux" style={{ textWrap: "pretty" }}>Avec {eur(savingFor(goal, base, SOON))} par mois, tu y serais en {SOON} ans.</p>}
+      <div className="o-large o-pousse"><GoalChart base={base} goal={goal} ways={ways} today={today} height={250} small /></div>
+      <div className="o-gestes"><button type="button" className="o-bt o-pale" onClick={() => nav.open({ type: "goal" })}>Détails</button></div>
+    </section>
+  );
+}
+
+/** Derrière la date : l'épargne à essayer, les trois scénarios, et ce que vaudra vraiment la somme. */
+export function GoalDetail({ onClose }: { onClose: () => void }) {
+  const { goal, birthYear, wealth, base, ways, today } = useRoute();
+  const [tried, setTried] = useState<number | null>(null);
+  const saving = tried ?? base.saving;
+  const route = useMemo(() => ({ ...base, saving }), [base, saving]);
+  const months = monthsUntil(goal, route);
+  const real = monthsUntilReal(goal, route);
+  const done = wealth >= goal;
+  /* Le curseur ne change rien dans tes infos sans le demander */
   const keep = (): void => {
     app.commit((f) => ({ ...f, profile: { ...f.profile, monthlySaving: saving } }));
     app.setMeta({ savingChecked: true });
@@ -39,50 +61,29 @@ export function GoalCard() {
     nav.say("Épargne enregistrée");
   };
   return (
-    <section className="o-bloc o-c12">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "24px 44px", alignItems: "center" }}>
-        <div style={{ flex: "1 1 300px", display: "flex", flexDirection: "column", gap: 14 }}>
-          <div>
-            <h2>Objectif : {goalName(goal)}</h2>
-            <p style={{ fontSize: 34, fontWeight: 600, lineHeight: 1.2, marginTop: 6 }}>{when}</p>
-            <p className="o-doux">Tu en es à {num((wealth / goal) * 100, 1)} %{emergencyFund > 0 && `, argent de côté compris (${eur(emergencyFund)})`}.</p>
-          </div>
-          <div>
-            <label htmlFor="essai-epargne" className="o-tete" style={{ fontWeight: 500, fontSize: 14 }}><span>Épargne par mois</span><b className="num">{eur(saving)}</b></label>
-            <input id="essai-epargne" type="range" min={0} max={Math.max(2500, Math.ceil(monthlySaving / 50) * 50)} step={50} value={saving} onChange={(e) => setTried(Number(e.target.value))} />
-            {tried !== null && tried !== monthlySaving && <button type="button" className="o-lien" onClick={keep}>Garder {eur(tried)} par mois</button>}
-          </div>
-          <div>
-            <label htmlFor="essai-rendement" className="o-tete" style={{ fontWeight: 500, fontSize: 14 }}><span>Rendement par an</span><b className="num">{num(rate, rate % 1 ? 1 : 0)} %</b></label>
-            <input id="essai-rendement" type="range" min={0} max={10} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} />
-          </div>
-        </div>
-        <div className="o-trace" style={{ flex: "2.4 1 520px" }}>
-          <div className="o-axe num" style={{ height: 230 }}>{s.marks.map((m, i) => <i key={m} style={{ right: 0, top: `${place(s, m)}%`, transform: "translateY(-50%)" }}>{names[i]}</i>)}</div>
-          <div className="o-dessin">
-            <svg viewBox="0 0 1000 300" preserveAspectRatio="none" role="img" aria-label={`Projection jusqu'en ${year + last}, objectif ${goalName(goal)}`} fill="none">
-              <path d={s.marks.map((m) => `M0 ${(place(s, m) * 3).toFixed(1)}H1000`).join("")} stroke="#33261a" />
-              <path d={`M0 ${(place(s, goal) * 3).toFixed(1)}H1000`} {...DASHED} />
-              <path d={line(saved)} stroke={COLORS[3]} strokeWidth={2} />
-              <path d={line(grown)} stroke={LINE} strokeWidth={2} />
-            </svg>
-          </div>
-          <span />
-          <div className="o-axe num" style={{ height: 24, marginTop: 7 }}>
-            {[0, 1, 2, 3, 4].map((k) => {
-              const i = Math.round((k / 4) * last);
-              const x = (i / last) * 100;
-              return <i key={k} className={k % 2 ? "o-un" : undefined} style={{ left: `${x}%`, transform: shift(x) }}>{year + i}</i>;
-            })}
-          </div>
-          <span />
+    <Dialog roomy title={`Objectif : ${goalName(goal)}`} onClose={onClose}>
+      <div>
+        <p style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2 }} aria-live="polite">{whenIs(months, today, birthYear)}</p>
+        <label htmlFor="essai-epargne" className="o-tete" style={{ marginTop: 12 }}><span>En versant chaque mois</span><b className="num" style={{ fontSize: 18 }}>{eur(saving)}</b></label>
+        <input id="essai-epargne" type="range" min={0} max={Math.max(3000, Math.ceil((base.saving * 2) / 50) * 50)} step={50} value={saving} onChange={(e) => setTried(Number(e.target.value))} />
+        {tried !== null && tried !== base.saving && <button type="button" className="o-lien" onClick={keep}>Garder {eur(tried)} par mois</button>}
+      </div>
+      {!done && (
+        <div>
+          <GoalChart base={route} goal={goal} ways={ways} today={today} height={200} />
           <div className="o-legende o-doux">
-            <span><i style={{ background: LINE }} aria-hidden="true" />Avec rendement</span>
-            <span><i style={{ background: COLORS[3] }} aria-hidden="true" />Épargne seule</span>
+            <span><i style={{ background: LINE }} aria-hidden="true" />Moyen, entre prudent et bon</span>
+            <span><i style={{ background: COLORS[3] }} aria-hidden="true" />Ce que tu verses</span>
             <span><i className="o-tirets" aria-hidden="true" />Objectif</span>
           </div>
         </div>
-      </div>
-    </section>
+      )}
+      {!done && <Part title="Trois scénarios"><Lines lines={[...ways].reverse().map((w) => ({ name: `${w.name}, ${rateText(w.rate)} par an`, value: whenIs(monthsUntil(goal, route, w.rate), today, birthYear) }))} /></Part>}
+      {!done && months !== null && (
+        <Part title="Avec la hausse des prix">
+          <Lines lines={[{ name: `${myGoal(goal)}, en ${yearIn(months, today)}, vaudra`, value: `${eur(Math.round(inTodaysMoney(goal, months) / 1000) * 1000)} d'aujourd'hui` }, { name: `L'équivalent de ${goalName(goal)} d'aujourd'hui`, value: whenIs(real, today, birthYear) }]} />
+        </Part>
+      )}
+    </Dialog>
   );
 }
