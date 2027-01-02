@@ -45,7 +45,7 @@ Object.assign(Ile.prototype, {
   /* La caméra s'approche d'une cible et la suit. Sans nom, elle revient */
   approcher(nom, serre) {
     const c = nom ? this.cible(this.actif, nom) : null; if (!c) { this.suivie = null; this.dezoomer(); return; }
-    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; if (/^d\d/.test(nom)) this.montrerFace(c.zone); if (this.fixe) this.lancer();
+    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; /* les drapeaux se voient de face */ if (/^d\d/.test(nom)) this.pivoter(0, 1.1); if (this.fixe) this.lancer();
   },
   /* Place prise par un panneau, en pixels, à droite et en bas : l'île se décale pour rester visible */
   caler(droite, bas) { this.calX = droite / 2; this.calY = bas / 2; if (this.neuve && this.t < 1) { this.decX = this.calX; this.decY = this.calY || (this.large ? 0 : this.h * -0.085); this.cadre = -1; } if (this.fixe) this.lancer(); },

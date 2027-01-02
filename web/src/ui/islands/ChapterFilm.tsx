@@ -47,7 +47,7 @@ function Pillars({ mix }: { mix: readonly number[] }) {
   );
 }
 
-const WAVE = `M0 20 ${Array.from({ length: 12 }, () => "q30 -24 60 0 t60 0").join(" ")} V160 H0 Z`;
+const WAVE = `M-240 20 ${Array.from({ length: 14 }, () => "q30 -24 60 0 t60 0").join(" ")} V160 H-240 Z`;
 /** Le voilier prend la tempête, puis jette l'ancre. */
 function Boat() {
   return (

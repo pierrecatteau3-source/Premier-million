@@ -101,12 +101,12 @@
 .parts{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0;padding:0}.parts li{display:grid;grid-template-columns:16px 1fr;gap:2px 10px;align-items:center}.parts i{width:16px;height:16px;border-radius:5px}.parts span{font-size:17px;color:#e6d3ab}.parts b{grid-column:2;font-size:34px;line-height:1.05;color:#fff0c2}
 .regles{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0;padding:0}.regles li{display:grid;gap:4px;align-content:start;padding:14px 18px 16px;border-radius:16px;background:#33261a;border:2px solid #503b20;animation:leve .5s both}.regles b{font-size:27px;line-height:1.1;color:#f8dd8c}.regles span{font-size:16px;line-height:1.35}
 @media(max-width:1080px){
-.film-chapitre{padding-inline:16px}.avance{align-items:start;padding-top:4px}.parole{gap:14px;min-height:84px}.parole img{width:64px;height:64px;border-width:3px}.parole p{font-size:18px}.titre-chapitre{padding:20px 12px}.titre-chapitre>p{font-size:26px}
-.fanions-plantes{padding:10px 12px;gap:6px 8px;max-width:330px}.fanions-plantes svg{width:24px;height:32px}.bilan-chapitre{gap:16px}
+.film-chapitre{padding-inline:16px}.avance{align-items:start;padding-top:4px}.parole{gap:14px;min-height:84px}.parole img{width:64px;height:64px;border-width:3px}.parole p{font-size:18px}.titre-chapitre{padding:20px 12px 24px;border-radius:22px;background:rgba(20,12,6,.72)}.titre-chapitre>p{font-size:26px}
+.fanions-plantes{padding:10px 12px;gap:6px 10px;max-width:190px}.fanions-plantes svg{width:24px;height:32px}.bilan-chapitre{gap:16px}
 .toile{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px 18px 22px}.dessin{height:min(190px,24vh)}.duel{gap:16px}.duel span{font-size:16px}.duel b{font-size:32px}
-.strategie h3{font-size:25px}.melange{height:44px}.parts{grid-template-columns:repeat(2,1fr);gap:8px 12px}.parts span{font-size:16px}.parts b{font-size:26px}.regles{grid-template-columns:minmax(0,1fr);gap:8px}.regles li{grid-template-columns:96px 1fr;align-items:center;padding:9px 14px}.regles b{font-size:21px}.regles span{font-size:15px}
+.strategie{gap:10px;padding:14px 16px 16px}.strategie h3{font-size:23px}.melange{height:30px;border-radius:10px}.parts{grid-template-columns:repeat(2,1fr);gap:8px 12px}.parts span{font-size:16px}.parts b{font-size:26px}.regles{grid-template-columns:minmax(0,1fr);gap:8px}.regles li{grid-template-columns:96px 1fr;align-items:center;padding:6px 12px}.regles b{font-size:21px}.regles span{font-size:15px}
 }
 @media(max-width:1080px) and (max-height:760px){
-.plan-chapitre{padding-block:8px}.parole{min-height:66px;margin-bottom:8px}.parole img{width:52px;height:52px}.parole p{font-size:16px}.toile{padding:12px 14px 16px;gap:10px}.dessin{height:20vh}.duel{gap:10px}.duel b{font-size:27px}
+.plan-chapitre{padding-block:8px}.parole{min-height:66px;margin-bottom:8px}.parole img{width:52px;height:52px}.parole p{font-size:16px}.toile{padding:12px 14px 16px;gap:10px}.dessin{height:17vh}.duel{gap:10px}.duel b{font-size:27px}
 .strategie h3{display:none}.melange{height:30px}.parts{gap:4px 12px}.parts b{font-size:21px}.regles{gap:6px}.regles li{grid-template-columns:84px 1fr;padding:6px 12px}.regles b{font-size:18px}.regles span{font-size:14px;line-height:1.25}
 }

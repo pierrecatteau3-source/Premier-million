@@ -148,6 +148,7 @@ input[type="date"].saisie{min-width:0;color-scheme:dark}
 .reponse{padding:12px 15px;border-radius:13px;font-weight:600;line-height:1.35;background:#4a1f15;border:2px solid #a8452f;color:#ffd5c8}.reponse.bien{background:#24351a;border-color:#5f8a41;color:#d3efb8}
 .code{font-size:30px;line-height:1.1;letter-spacing:.06em;color:#f8dd8c;user-select:all}
 .membre{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 14px;padding:13px 0;border-top:2px solid #3a2a19}
+.etapes{list-style:none;display:grid;gap:14px;margin:0;padding:0}.etapes li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;text-align:left}
 .rond{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:20px;background:linear-gradient(#f8dd8c,#dba945);color:#2a1a08;box-shadow:0 3px 0 #7d5a1f}
 .petites{--t:30px;display:flex;flex-wrap:wrap;gap:5px;grid-column:2/-1}
 .alerte{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px 18px;border-radius:16px;background:#3b2a12;border:2px solid #c8943a}.alerte p{flex:1 1 260px}

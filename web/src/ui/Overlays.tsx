@@ -28,7 +28,7 @@ export function Party() {
   return (
     <div className="annonce" role="status">
       <div className="jeu" style={{ fontSize: "clamp(40px, 5.4vw, 76px)", lineHeight: 1, color: "#f8dd8c", textShadow: "0 3px 0 #c8943a, 0 6px 0 #7d5a1f" }}>{party.title}</div>
-      <div className="jeu" style={{ marginTop: 16, fontSize: 22 }}>{party.text}</div>
+      <div className="jeu" style={{ marginTop: 16, fontSize: 22, textWrap: "balance" }}>{party.text}</div>
     </div>
   );
 }
