@@ -1,6 +1,7 @@
 import type { Asset, AssetKind, Movement, PerPillar, Pillar } from "@/domain/types";
 import { PILLARS } from "@/domain/types";
-import type { PriceInfo } from "@/domain/valuation";
+import { PAID, type AssetState, type PriceInfo } from "@/domain/valuation";
+import { GOLD } from "@/domain/noted";
 import { fromIso, longDate } from "@/domain/dates";
 import { eur, price, quantity } from "@/domain/format";
 import { DRAPEAUX, MONDES, mondeDe } from "@/engine/mondes-liste";
@@ -40,12 +41,16 @@ export const duration = (months: number): string => (months < 1 ? "moins d'un mo
 
 const hour = (d: Date): string => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
 
+/** Le cours d'une part, ou d'un gramme d'or. null : seul le prix payé est connu, ou c'est un bien sans cours. */
+export const priceNow = ({ asset, price: p }: Pick<AssetState, "asset" | "price">): string | null => (p && p.source !== PAID ? `${price(p.value)}${asset.instrument === GOLD ? " le g" : ""}` : null);
+
+/** De quand date ce cours, et d'où il vient. */
 export function priceLine(p: PriceInfo | null, today: string): string {
   if (!p) return "Pas encore de cours.";
-  if (p.source === "Prix payé") return `Cours introuvable pour l'instant. Compté au prix payé, ${price(p.value)} la part.`;
-  const day = p.date === today ? "aujourd'hui" : `le ${longDate(p.date)}`;
+  if (p.source === PAID) return `Cours introuvable pour l'instant. Compté au prix payé, ${price(p.value)} la part.`;
+  const day = p.date === today ? "d'aujourd'hui" : `du ${longDate(p.date)}`;
   const time = p.at ? hour(new Date(p.at)) : "";
-  return `Une part vaut ${price(p.value)}, ${day}${time ? ` à ${time}` : " à la clôture"} (${p.source}).`;
+  return `Prix ${day}${time ? ` à ${time}` : ", à la clôture"} (${p.source}).`;
 }
 
 /** « ce mois-ci : 300 € en crypto et 120 € dans l'immobilier » */

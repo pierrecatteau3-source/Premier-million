@@ -7,13 +7,15 @@ export const whole = (n: number): string => num(Math.round(n) || 0);
 export const eur = (n: number): string => `${whole(n)}${NBSP}€`;
 /** Une somme lointaine : trois chiffres suffisent, le reste serait faux. */
 export const about = (n: number): string => eur(Number(n.toPrecision(3)));
-/** Un prix unitaire garde ses centimes, et plus de décimales s'il est minuscule. */
-export const price = (n: number): string => `${num(n, n !== 0 && Math.abs(n) < 1 ? 4 : 2)}${NBSP}€`;
+/** Un prix unitaire garde ses centimes, plus de décimales s'il est minuscule, et aucune s'il est énorme. */
+export const price = (n: number): string => `${num(n, n !== 0 && Math.abs(n) < 1 ? 4 : Math.abs(n) >= 10_000 ? 0 : 2)}${NBSP}€`;
 export const signed = (n: number): string => `${Math.round(n) < 0 ? "−" : "+"}${eur(Math.abs(n))}`;
 export const percent = (ratio: number, digits = 1): string => {
   const text = num(Math.abs(ratio) * 100, digits);
   return `${ratio < 0 && Number(text.replace(",", ".")) !== 0 ? "−" : "+"}${text}${NBSP}%`;
 };
+/** Une part d'un tout, sans signe : « 42 % ». */
+export const proportion = (ratio: number): string => `${whole(ratio * 100)}${NBSP}%`;
 export const quantity = (n: number): string => clean(n.toLocaleString("fr-FR", { maximumFractionDigits: 8 }));
 export const plural = (n: number, one: string, many = `${one}s`): string => `${whole(n)} ${Math.abs(n) > 1 ? many : one}`;
 

@@ -11,7 +11,7 @@ import { LINE, tone } from "../tool/scale";
 const NAMES: [string, string] = ["de valeur", "versés"];
 
 /** La valeur, ce que la période a rapporté, et la courbe. */
-export function CurveCard({ ledger, name, wide }: { ledger: Ledger; name: string; wide: boolean }) {
+export function CurveCard({ ledger, name, unit, wide }: { ledger: Ledger; name: string; unit: string | null; wide: boolean }) {
   const { period } = useNav();
   const { loadingPrices, loadingRecent, offline } = useApp();
   const own = useMemo(() => evolution(ledger, period, Date.now()), [ledger, period]);
@@ -36,6 +36,7 @@ export function CurveCard({ ledger, name, wide }: { ledger: Ledger; name: string
         <div>
           <p className="o-doux">{name}</p>
           <p className="o-valeur">{eur(ledger.totalAt(ledger.today))}</p>
+          {unit && <p className="o-doux num">Prix actuel : <b className="o-fort" style={{ color: "#fff3d2" }}>{unit}</b></p>}
         </div>
         {own && (
           <div className="num" style={{ paddingBottom: 4 }}>

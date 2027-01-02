@@ -114,10 +114,15 @@ le fichier n'est pas reconnu. Un achat déjà pris par clé n'est pas compté de
 
 **Courtier demandé** : le serveur garde le nom du courtier et combien de fois il a été demandé, jamais qui l'a demandé.
 
-**Équilibrer** (`src/domain/actions.ts`) : un bouton dans le bloc Risque ouvre deux ou trois gestes, avec la note de risque
-avant et après. Avec une cible, on la vise : où verser l'épargne du mois, puis quoi déplacer. Sans cible, on propose d'en
-choisir une, et le déplacement d'un dixième du total qui baisse le plus la note. Jamais de vente d'immobilier. Trois mois de
-dépenses de côté sont rappelés si on connaît les dépenses.
+**Équilibrer** (`src/domain/actions.ts`) : un bouton dans le bloc Risque ouvre quelques gestes, avec la note de risque
+avant et après. On vise la cible choisie, ou à défaut le repère du chapitre (section 2 quinquies) : où verser l'épargne du
+mois, puis quoi déplacer. Sans cible choisie, un déplacement ne dépasse pas un dixième du total et ne monte jamais le risque.
+Jamais de vente d'immobilier. L'ordre des gestes et leurs raisons changent avec le chapitre.
+
+**Le prix de chaque placement** (ajouté le 02/01/2027, demandé par Pierre) : une colonne « Prix » dans Placements, sous le nom
+sur téléphone. Un placement touché montre son prix sous le montant détenu, puis, dans « Ta position », le prix actuel, la
+quantité et le prix payé en moyenne. L'or se lit au gramme. Un bien sans cours, ou dont le cours est introuvable, affiche « — » :
+le prix payé n'est jamais montré comme un prix du jour.
 
 **Réglages** : trois onglets, Connexions, Mes infos, Données.
 
@@ -200,12 +205,28 @@ tout mettre au même endroit, puis ne pas perdre ce qu'on a mis des années à b
   l'ancien repère au nouveau, et trois règles). Il finit sur un récapitulatif. Un clic passe à la scène suivante, « Passer » va au récapitulatif.
   Il se joue une fois par chapitre (`progress.marks`, « chapitre:2 »), y compris la première fois pour quelqu'un qui arrive, et se revoit depuis
   la fiche du chapitre. Le quinzième drapeau joue l'épilogue. Si l'appareil demande moins d'animations, seul le récapitulatif s'affiche.
-- **Ton chiffre à toi** : 10 % de baisse sur tes placements, en euros et en mois d'épargne. Calculé sur l'appareil, jamais envoyé.
+- **Ce que dit Pio** (`ui/pio.ts`, demandé par Pierre le 02/01/2027) : le personnage touché donne une phrase sur les vrais placements, puis
+  les trois règles du chapitre, tenues ou pas. La phrase se relit dans la fiche du chapitre et en haut d'« Équilibrer ». Tout est calculé sur
+  l'appareil, jamais envoyé.
+
+| | 1. Poser les bases | 2. Élargir | 3. Protéger |
+|---|---|---|---|
+| Sa phrase | Versé en un an, face à gagné | Ce que coûte la chute du plus gros pilier | Ce qu'un krach reprendrait, en années d'épargne |
+| Ses trois règles | Versement du mois, argent de côté, rien de trop lourd | Plus gros pilier, argent de côté, rien de trop lourd | Argent de côté, part de stable, rien de trop lourd |
+| Risque élevé à partir de | 65 | 60 | 50 |
+| « Équilibrer », dans l'ordre | Mettre de côté, verser. Rien à vendre si on épargne | Choisir sa cible, verser, déplacer | Choisir sa cible, mettre de côté, déplacer vers du stable |
+| « Et si… » s'ouvre sur | Je verse plus | Ça chute | Ça chute |
+| Pilier à renforcer d'abord | Les actions comptent double | Le plus en retard | Le stable compte double |
+
+- **Le repère sert de cible** tant qu'aucune n'est choisie : trait clair dans Répartition et sur la note de risque. Une cible choisie passe
+  toujours devant.
 - **La fiche du chapitre** se relit depuis les quêtes et depuis la fiche d'un drapeau.
-- **Les quêtes** suivent le chapitre, toujours deux par mois au plus, et seulement si elles servent. Nouvelles : l'argent de côté, verser ce
+- **Les quêtes** suivent le chapitre, toujours deux par mois au plus, et seulement si elles servent. La même quête n'a ni les mêmes mots ni la
+  même raison d'un chapitre à l'autre. Nouvelles : l'argent de côté, verser ce
   qui était prévu (chapitre 1, sans répartition choisie), revoir sa répartition une fois au début des chapitres 2 et 3.
 - **Les succès** : pas de nouveau. Quatre par chapitre sont mis en avant, avec leur objet. Les caps à 25 000 € et 145 000 € passent à 20 000 €
   et 150 000 €, pour tomber pile à la fin d'un chapitre. Ils étaient déjà privés.
+- Les phrases du film ne supposent plus rien sur la personne (argent de côté, piliers) : seul le nombre de drapeaux est sûr.
 - `domain/chapters.ts` : les chapitres et leurs repères, lus par les quêtes et par l'écran. Le chapitre se déduit du nombre de drapeaux,
   il n'est pas enregistré. Rien de plus ne part au serveur.
 

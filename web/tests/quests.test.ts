@@ -38,14 +38,14 @@ describe("Les quêtes du mois", () => {
     const before = run({ assets: [fund, flat, coin], movements: start, profile: aims });
     expect(before.month).toHaveLength(1);
     expect(before.month[0]).toMatchObject({ id: "2026-12:realEstate", done: false });
-    expect(before.month[0]!.text).toBe("Verse ce mois-ci dans l'immobilier, ton pilier le plus en retard");
+    expect(before.month[0]!.text).toBe("Fais ton versement du mois dans l'immobilier");
     expect(run({ assets: [fund, flat, coin], movements: [...start, buy(flat, "2026-12-10", 600)], profile: aims }).done).toEqual(["2026-12:realEstate"]);
   });
   const heavy = [buy(fund, "2026-01-02", 6_000, 60), buy(coin, "2026-01-02", 4_000, 1)];
   const quest = (movements: Facts["movements"], today?: string) => run({ assets: [fund, coin], movements, profile: aims }, today);
   const lighten = (r: ReturnType<typeof run>) => r.month.find((q) => q.id.endsWith(":alleger"));
   it("disent quand une crypto pèse trop lourd, jamais quand c'est un fonds", () => {
-    expect(lighten(quest(heavy))).toMatchObject({ text: "Bitcoin pèse trop lourd, allège-le ou n'en rachète pas", done: false });
+    expect(lighten(quest(heavy))).toMatchObject({ text: "Bitcoin pèse trop lourd, n'en rachète pas ce mois-ci", done: false });
     expect(lighten(run({ assets: [fund], movements: [buy(fund, "2026-01-02", 6_000, 60)], profile: aims }))).toBeUndefined();
   });
   it("se cochent quand il est allégé, ou quand le mois finit sans rachat", () => {
@@ -99,6 +99,19 @@ describe("Les quêtes suivent le chapitre", () => {
     const held = { assets: [fund, share], movements: [buy(fund, "2026-01-02", 8_500, 85), buy(share, "2026-01-02", 1_500, 10)] };
     const heavy = (flags: number) => run({ ...held, progress: at(flags) }).month.some((q) => q.id.endsWith(":alleger"));
     expect([0, 5, 10].map(heavy)).toEqual([false, false, true]);
+  });
+  it("la même quête ne dit pas la même chose", () => {
+    const said = (flags: number, f: Partial<Facts>, end: string) => run({ ...f, progress: at(flags) }).month.find((q) => q.id.endsWith(end));
+    const held = { assets: [fund, coin], movements: [buy(fund, "2026-01-02", 6_000, 60), buy(coin, "2026-01-02", 4_000, 1)], profile: { ...profile(), monthlyExpenses: 1_000, emergencyFund: 1_500 } };
+    for (const end of [":coussin3", ":alleger"]) expect(said(0, held, end)?.why, end).not.toBe(said(5, held, end)?.why);
+    expect(said(10, held, ":alleger")?.text).toBe("Allège Bitcoin, ou au moins n'en rachète pas");
+  });
+  it("renforcent le fonds d'abord au premier, le stable d'abord au dernier", () => {
+    const first = (flags: number, movements: Facts["movements"]) => run({ assets: [fund, flat, coin], movements, profile: aims, progress: at(flags, { quests: { "2026-11:repartition2": "2026-11-03", "2026-11:repartition3": "2026-11-03" } }) }).month.find((q) => q.do === "add")?.id;
+    const estate = [buy(flat, "2026-01-02", 10_000)];
+    expect([0, 5, 10].map((flags) => first(flags, estate))).toEqual(["2026-12:stocks", "2026-12:stocks", "2026-12:stocks"]);
+    const mixed = [buy(flat, "2026-01-02", 6_000), buy(fund, "2026-01-02", 7_500, 75)];
+    expect([5, 10].map((flags) => first(flags, mixed))).toEqual(["2026-12:crypto", "2026-12:other"]);
   });
   it("restent deux au plus", () => expect(ids({ profile: { ...aims, monthlyExpenses: 2_000 }, progress: at(12) })).toHaveLength(2));
 });

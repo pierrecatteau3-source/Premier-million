@@ -1,8 +1,10 @@
 import { useApp } from "@/data/app";
 import { risk, STORM_DROP, sum, weights } from "@/domain/analysis";
+import { chapterOf } from "@/domain/chapters";
 import { eur } from "@/domain/format";
 import type { Ledger } from "@/domain/valuation";
 import { nav } from "../nav";
+import { riskMark, riskSays } from "../pio";
 import { DOWN, LINE, UP } from "../tool/scale";
 import { pillarName } from "../words";
 
@@ -19,10 +21,12 @@ function List({ title, lines }: { title: string; lines: [name: string, value: st
 
 /** La note de risque, d'où elle vient, et ce que coûterait une chute de tout en même temps. */
 export function RiskCard({ ledger }: { ledger: Ledger }) {
-  const { view } = useApp();
+  const { facts, view } = useApp();
   const pillars = ledger.pillars();
   const { score, volatility, concentration, illiquidity } = risk(weights(pillars));
-  const level = score < 35 ? "faible" : score < 60 ? "moyen" : "élevé";
+  const { n, levels: [medium, high] } = chapterOf(facts.progress.flags);
+  const level = score < medium ? "faible" : score < high ? "moyen" : "élevé";
+  const mark = riskMark(facts);
   const falls = pillars.map((v, i) => v * STORM_DROP[i]!);
   const left = sum(pillars) - sum(falls);
   /* Équilibrer se fait sur l'ensemble, pas sur une seule catégorie */
@@ -30,7 +34,8 @@ export function RiskCard({ ledger }: { ledger: Ledger }) {
   return (
     <section className="o-bloc o-c6">
       <div className="o-tete"><h2>Risque</h2><p className="num o-fort" style={{ fontSize: 19 }}>{score} sur 100, {level}</p></div>
-      <div role="img" aria-label={`Risque ${score} sur 100, ${level}`} style={{ height: 10, borderRadius: 5, background: "#2e2216", margin: "14px 0 18px" }}><div style={{ width: `${score}%`, height: "100%", borderRadius: 5, background: score < 35 ? UP : score < 60 ? LINE : DOWN }} /></div>
+      <div role="img" aria-label={`Risque ${score} sur 100, ${level}`} className="o-jauge" style={{ height: 10, margin: whole ? "14px 0 12px" : "14px 0 18px" }}><i style={{ width: `${score}%`, background: score < medium ? UP : score < high ? LINE : DOWN }} />{whole && <i className="o-cible" style={{ left: `${mark}%` }} />}</div>
+      {whole && <p className="o-doux" style={{ marginBottom: 18, textWrap: "pretty" }}>Repère du chapitre {n} : {mark}. {riskSays(facts, pillars)}</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: "20px 30px" }}>
         <List title="D'où il vient" lines={[["Des prix qui bougent", points(volatility)], ["Trop au même endroit", points(concentration)], ["De l'argent bloqué", points(illiquidity)]]} />
         <List title="Si tout chute d'un coup" lines={[...falls.flatMap((fall, i): [string, string][] => (fall > 0.5 ? [[`${pillarName(i)} −${Math.round(STORM_DROP[i]! * 100)} %`, `−${eur(fall)}`]] : [])), ["Il te resterait", eur(left)]]} />

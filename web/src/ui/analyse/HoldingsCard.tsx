@@ -8,7 +8,7 @@ import { nav, useNav } from "../nav";
 import { periodOf } from "../periods";
 import { Icon, ICONS } from "../tool/Icon";
 import { tone } from "../tool/scale";
-import { nick } from "../words";
+import { nick, priceNow } from "../words";
 
 export interface Row {
   asset: Asset;
@@ -41,15 +41,15 @@ const READ: Record<Key, (r: Row) => number | string> = {
 export function HoldingsCard({ rows, held, ledger, onAdd }: { rows: Row[]; held: AssetState[]; ledger: Ledger; onAdd?: (() => void) | undefined }) {
   const { period } = useNav();
   const [{ key, down }, setSort] = useState<{ key: Key; down: boolean }>({ key: "value", down: true });
-  const ids = new Set(held.map((h) => h.asset.id));
-  const list = rows.filter((r) => ids.has(r.asset.id)).sort((a, b) => {
+  const prices = new Map(held.map((h) => [h.asset.id, priceNow(h)]));
+  const list = rows.filter((r) => prices.has(r.asset.id)).sort((a, b) => {
     const [x, y] = [READ[key](a), READ[key](b)];
     return (typeof x === "string" ? x.localeCompare(String(y), "fr") : x === y ? 0 : x < Number(y) ? -1 : 1) * (down ? -1 : 1);
   });
   const total = list.reduce((sum, r) => sum + r.value, 0);
   const head = (k: Key, name: string, className = "") => (
     <th scope="col" className={className} aria-sort={key === k ? (down ? "descending" : "ascending") : undefined}>
-      <button type="button" onClick={() => setSort({ key: k, down: key === k ? !down : k !== "name" })}>{name} {key === k ? (down ? "↓" : "↑") : ""}</button>
+      <button type="button" onClick={() => setSort({ key: k, down: key === k ? !down : k !== "name" })}>{name}{k === "name" && <span className="o-etroit">, prix</span>} {key === k ? (down ? "↓" : "↑") : ""}</button>
     </th>
   );
   return (
@@ -59,14 +59,16 @@ export function HoldingsCard({ rows, held, ledger, onAdd }: { rows: Row[]; held:
         {onAdd && <button type="button" className="o-bt o-pale" onClick={onAdd}>Ajouter</button>}
       </div>
       <table className="o-table" style={{ tableLayout: "auto" }}>
-        <thead><tr>{head("name", "Placement")}{head("value", "Valeur")}<th scope="col" className="o-large">Part</th>{head("gain", "Gain total", "o-large")}{head("lately", periodOf(period).name)}<th scope="col" className="o-outil"><span className="lu">Modifier</span></th></tr></thead>
+        <thead><tr>{head("name", "Placement")}<th scope="col" className="o-large">Prix</th>{head("value", "Valeur")}<th scope="col" className="o-large">Part</th>{head("gain", "Gain total", "o-large")}{head("lately", periodOf(period).name)}<th scope="col" className="o-outil"><span className="lu">Modifier</span></th></tr></thead>
         <tbody>
           {list.map(({ asset, name, value, whole, lately }) => {
+            const unit = prices.get(asset.id);
             const blank = asset.costUnknown || !whole;
             const flat = !lately || lately.ratio === null || (period === "all" && asset.costUnknown);
             return (
               <tr key={asset.id}>
-                <th scope="row" style={{ maxWidth: 0, width: "36%" }}><button type="button" style={{ width: "100%" }} title={asset.name} onClick={() => nav.focusOn({ type: "asset", id: asset.id })}><span className="o-coupe o-fort" style={{ display: "block" }}>{name}</span></button></th>
+                <th scope="row" style={{ maxWidth: 0, width: "36%" }}><button type="button" style={{ width: "100%" }} title={asset.name} onClick={() => nav.focusOn({ type: "asset", id: asset.id })}><span className="o-coupe o-fort" style={{ display: "block" }}>{name}</span>{unit && <span className="o-etroit o-doux o-prix">{unit}</span>}</button></th>
+                <td className="o-large">{unit ?? <span className="o-doux">—</span>}</td>
                 <td className="o-fort">{eur(value)}</td>
                 <td className="o-large o-doux">{Math.round(total > 0 ? (value / total) * 100 : 0)} %</td>
                 <td className="o-large">{blank ? <span className="o-doux">—</span> : <><span className={tone(whole.gain)}>{signed(whole.gain)}</span> {whole.ratio !== null && <span className="o-doux">{percent(whole.ratio)}</span>}</>}</td>

@@ -5,7 +5,7 @@ import type { Movement } from "@/domain/types";
 import type { AssetState, Ledger } from "@/domain/valuation";
 import { nav } from "../nav";
 import { tone } from "../tool/scale";
-import { pillarName, pillarOf, priceLine, roughly, shortDate, verb } from "../words";
+import { pillarName, pillarOf, priceLine, priceNow, roughly, shortDate, verb } from "../words";
 
 /** Un placement seul : ce qu'il a coûté, ce qu'il a gagné, et de quoi le corriger. */
 export function PositionCard({ h, ledger, total }: { h: AssetState; ledger: Ledger; total: number }) {
@@ -15,17 +15,20 @@ export function PositionCard({ h, ledger, total }: { h: AssetState; ledger: Ledg
   const own = ledger.only((a) => a.id === asset.id);
   const put = own.investedAt(ledger.today);
   const gain = own.gainAt(ledger.today);
+  const unit = priceNow(h);
+  const paid = asset.costUnknown || !h.quantity ? null : price(h.cost / h.quantity);
   const lines: { name: string; value: string; tone?: string }[] = [
     { name: "Catégorie", value: pillarName(pillarOf(asset)) },
-    ...(gold ? [{ name: "Poids", value: `${num(h.quantity, h.quantity % 1 ? 2 : 0)} g` }, ...(h.price ? [{ name: "Or aujourd'hui, le gramme", value: price(h.price.value) }] : []), ...(asset.costUnknown || !h.quantity ? [] : [{ name: "Payé, le gramme", value: price(h.cost / h.quantity) }])] : []),
-    ...(asset.costUnknown ? [{ name: "Plus-value", value: "Prix d'achat à ajouter" }] : [{ name: noted ? "Prix d'achat" : "Versé en tout", value: eur(put) }, { name: noted ? "Plus-value" : "Gain total", value: `${signed(gain)}${put > 0 ? ` (${percent(gain / put)})` : ""}`, tone: tone(gain) }]),
+    ...(unit ? [{ name: "Prix actuel", value: unit }] : []),
+    ...(asset.pricing === "market" && h.quantity > 0 ? [{ name: gold ? "Poids" : "Tu en as", value: gold ? `${num(h.quantity, h.quantity % 1 ? 2 : 0)} g` : roughly(h.quantity) }, ...(paid ? [{ name: "Payé en moyenne", value: gold ? `${paid} le g` : paid }] : [])] : []),
+    ...(asset.costUnknown ? [{ name: "Plus-value", value: "Prix d'achat à ajouter" }] : [{ name: noted ? "Payé en tout" : "Versé en tout", value: eur(put) }, { name: noted ? "Plus-value" : "Gain total", value: `${signed(gain)}${put > 0 ? ` (${percent(gain / put)})` : ""}`, tone: tone(gain) }]),
     { name: "Part de tes placements", value: `${Math.round(total > 0 ? (h.value / total) * 100 : 0)} %` },
   ];
   return (
     <section className="o-bloc o-c4" style={{ display: "flex", flexDirection: "column" }}>
       <h2 style={{ marginBottom: 6 }}>Ta position</h2>
       {lines.map((l) => <div key={l.name} className="o-ligne"><span className="o-doux">{l.name}</span><span className={`num o-fort ${l.tone ?? ""}`} style={{ textAlign: "right" }}>{l.value}</span></div>)}
-      {asset.pricing === "market" && !gold && <p className="o-doux o-petit" style={{ marginTop: 10, textWrap: "pretty" }}>{priceLine(h.price, ledger.today)}</p>}
+      {asset.pricing === "market" && <p className="o-doux o-petit" style={{ marginTop: 10, textWrap: "pretty" }}>{priceLine(h.price, ledger.today)}</p>}
       <div style={{ marginTop: "auto", paddingTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         {noted && <button type="button" className="o-bt o-or" onClick={() => nav.open({ type: "noted", assetId: asset.id })}>Modifier</button>}
         <button type="button" className={`o-bt ${noted ? "o-pale" : "o-or"}`} onClick={() => nav.open({ type: "movement", assetId: asset.id, kind: "buy" })}>Noter une opération</button>

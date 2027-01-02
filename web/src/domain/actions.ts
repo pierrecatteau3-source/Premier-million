@@ -1,6 +1,7 @@
 import { balance, risk, sum, TOLERANCE, weights } from "./analysis";
+import { asideGoal, chapterOf, CHAPTERS } from "./chapters";
 import type { MonthPlan } from "./quests";
-import type { PerPillar, Profile } from "./types";
+import type { Facts, PerPillar } from "./types";
 
 /** Ce qu'on peut faire pour équilibrer. `after` : la note de risque une fois l'action faite. */
 export type Action =
@@ -12,12 +13,14 @@ export type Action =
   | { type: "cushion"; months: number; missing: number };
 
 const ESTATE = 2;
-/** Sans cible, on essaie de déplacer un dixième du total */
+const STABLE = 3;
+/** Sans cible, on ne déplace qu'un dixième du total à la fois */
 const TRY = 0.1;
+/** Ce qui vient d'abord, à chaque chapitre : verser, puis répartir, puis mettre à l'abri. */
+const ORDER: Action["type"][][] = [["cushion", "monthly", "add", "move", "target"], ["target", "monthly", "add", "move", "cushion"], ["target", "cushion", "move", "monthly", "add"]];
 
 const score = (values: PerPillar): number => risk(weights(values)).score;
 const add = (values: PerPillar, more: PerPillar): PerPillar => values.map((v, i) => v + more[i]!) as PerPillar;
-const only = (pillar: number, amount: number): PerPillar => [0, 1, 2, 3].map((i) => (i === pillar ? amount : 0)) as PerPillar;
 const move = (values: PerPillar, from: number, to: number, amount: number): PerPillar => values.map((v, i) => v + (i === to ? amount : i === from ? -amount : 0)) as PerPillar;
 /** Un montant facile à passer en ordre : « 950 », « 12 000 » */
 const roundDown = (n: number): number => {
@@ -33,38 +36,32 @@ function afterYear(values: PerPillar, targets: PerPillar, saving: number): PerPi
   return v;
 }
 
-/** Avec une cible, on la vise. Sans cible, on cherche seulement ce qui baisse la note de risque. L'immobilier ne se vend pas par morceaux. `months` : l'argent de côté qu'il faut, en mois de dépenses. */
-export function actions(values: PerPillar, profile: Profile, plan: MonthPlan, months: number): Action[] {
+/** On vise la cible choisie, ou à défaut le repère du chapitre. L'immobilier ne se vend pas par morceaux, et au premier chapitre l'épargne suffit : rien ne se vend. */
+export function actions(values: PerPillar, { profile, progress }: Pick<Facts, "profile" | "progress">, plan: MonthPlan): Action[] {
   const total = sum(values);
   if (total <= 0) return [];
+  const { n, mix } = chapterOf(progress.flags);
   const { targets, targetsChosen, monthlySaving, emergencyFund, monthlyExpenses } = profile;
-  const now = score(values);
+  const aim = targetsChosen ? targets : mix;
   const list: Action[] = [];
-  const small = Math.max(50, total * 0.01);
 
-  if (targetsChosen) {
-    if (monthlySaving > 0) list.push({ type: "monthly", split: plan.monthly, missing: plan.balanced ? 0 : plan.total, done: plan.quests.length > 0 && plan.quests.every((i) => plan.done[i]), after: score(afterYear(values, targets, monthlySaving)) });
-    else if (!plan.balanced) list.push({ type: "add", split: plan.missing, after: score(add(values, plan.missing)) });
-    const gaps = values.map((v, i) => v - (total * targets[i]!) / 100);
-    const from = most(gaps.map((g, i) => (i === ESTATE ? -Infinity : g)));
-    const to = most(gaps.map((g) => -g));
-    const amount = roundDown(Math.min(gaps[from]!, -gaps[to]!));
-    if (!plan.balanced && gaps[from]! > (total * TOLERANCE) / 100 && amount >= small) list.push({ type: "move", from, to, amount, after: score(move(values, from, to, amount)) });
-  } else {
-    list.push({ type: "target" });
-    const places = [0, 1, 3];
-    if (monthlySaving > 0) {
-      const scores = places.map((i) => score(add(values, only(i, monthlySaving * 12))));
-      const after = Math.min(...scores);
-      if (after < now) list.push({ type: "monthly", split: only(places[scores.indexOf(after)]!, monthlySaving), missing: 0, done: false, after });
-    }
-    const amount = roundDown(total * TRY);
-    const best = places
-      .flatMap((from) => places.filter((to) => to !== from && values[from]! >= amount).map((to) => ({ type: "move" as const, from, to, amount, after: score(move(values, from, to, amount)) })))
-      .sort((a, b) => a.after - b.after)[0];
-    if (best && amount >= small && best.after <= now - 2) list.push(best);
+  if (!targetsChosen) list.push({ type: "target" });
+  if (monthlySaving > 0) {
+    const split = targetsChosen ? plan.monthly : balance(values, aim, monthlySaving).monthly;
+    list.push({ type: "monthly", split, missing: !targetsChosen || plan.balanced ? 0 : plan.total, done: plan.quests.length > 0 && plan.quests.every((i) => plan.done[i]), after: score(afterYear(values, aim, monthlySaving)) });
+  } else if (targetsChosen && !plan.balanced) list.push({ type: "add", split: plan.missing, after: score(add(values, plan.missing)) });
+
+  const gaps = values.map((v, i) => v - (total * aim[i]!) / 100);
+  const from = most(gaps.map((g, i) => (i === ESTATE ? -Infinity : g)));
+  /* Au dernier chapitre, sans cible choisie, le stable passe avant le reste */
+  const to = !targetsChosen && n === CHAPTERS.length && gaps[STABLE]! < 0 ? STABLE : most(gaps.map((g) => -g));
+  const amount = roundDown(Math.min(gaps[from]!, -gaps[to]!, targetsChosen ? Infinity : total * TRY));
+  if (gaps[from]! > (total * TOLERANCE) / 100 && amount >= Math.max(50, total * 0.01) && !(n === 1 && monthlySaving > 0)) {
+    const after = score(move(values, from, to, amount));
+    /* Sans cible choisie, l'appli ne propose jamais d'elle-même un déplacement plus risqué */
+    if (targetsChosen || after < score(values)) list.push({ type: "move", from, to, amount, after });
   }
-  const aside = monthlyExpenses * months - emergencyFund;
-  if (monthlyExpenses > 0 && aside >= 1) list.push({ type: "cushion", months, missing: aside });
-  return list;
+  const months = asideGoal({ profile, progress });
+  if (months) list.push({ type: "cushion", months, missing: monthlyExpenses * months - emergencyFund });
+  return ORDER[n - 1]!.flatMap((type) => list.filter((a) => a.type === type));
 }

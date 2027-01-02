@@ -6,7 +6,7 @@ import { PILLARS } from "@/domain/types";
 import { nav, useNav } from "../nav";
 import { PERIODS } from "../periods";
 import { Icon, ICONS } from "../tool/Icon";
-import { nick, pillarName, pillarOf } from "../words";
+import { nick, pillarName, pillarOf, priceNow } from "../words";
 import { CurveCard } from "./CurveCard";
 import { GoalCard } from "./GoalCard";
 import { HoldingsCard, useRows } from "./HoldingsCard";
@@ -80,7 +80,7 @@ export function Analyse() {
         </section>
       ) : (
         <div className="o-grille">
-          <CurveCard ledger={own} name={name || "Mes placements"} wide={pillar >= 0} />
+          <CurveCard ledger={own} name={name || "Mes placements"} unit={state && priceNow(state)} wide={pillar >= 0} />
           {state ? <PositionCard h={state} ledger={ledger} total={total} /> : pillar < 0 && <SplitCard />}
           {!state && <HoldingsCard rows={rows} held={held} ledger={ledger} onAdd={pillar >= 0 ? addIn(pillar) : undefined} />}
           {!state && <WinnersCard rows={rows} />}

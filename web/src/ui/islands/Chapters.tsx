@@ -1,14 +1,15 @@
 import type { CSSProperties } from "react";
 import { useApp } from "@/data/app";
 import { sum, weights } from "@/domain/analysis";
-import { budgetOf, chapterOf, CHAPTERS, dropOf, stepOf, type Chapter } from "@/domain/chapters";
+import { budgetOf, chapterOf, CHAPTERS, stepOf, type Chapter } from "@/domain/chapters";
 import { eur } from "@/domain/format";
 import { keepMark } from "@/domain/quests";
 import { OBJETS, PAR_ID, SUCCES } from "@/engine/catalogue";
 import { game, nameOf, settled } from "../game";
 import { nav } from "../nav";
 import { ThingImage } from "../parts/ThingImage";
-import { duration, pillarName } from "../words";
+import { says } from "../pio";
+import { pillarName } from "../words";
 import { Card, Part } from "./Card";
 
 const percent = (part: number): string => `${Math.round(part)}\u00a0%`;
@@ -67,14 +68,13 @@ export function ChapterLink() {
 /** Où il en est, face au repère du chapitre. */
 function Mine({ chapter }: { chapter: Chapter }) {
   const { facts, view } = useApp();
-  const { targets, targetsChosen, monthlySaving } = facts.profile;
-  const { pillars, value } = view.context;
+  const { targets, targetsChosen } = facts.profile;
+  const { pillars } = view.context;
   if (sum(pillars) <= 0) return null;
   const share = weights(pillars);
-  const { loss, months } = dropOf(value, monthlySaving);
   return (
     <>
-      <p className="essaye">Une baisse de 10 % sur tes placements, c'est {eur(loss)}{months !== null && `, soit ${duration(months)} d'épargne`}.</p>
+      <p className="essaye">{says(facts, view.ledger)}</p>
       <Part title="Ta répartition" more="trait clair : le repère" />
       <ul className="barres">{share.map((w, i) => <li key={i}><span>{pillarName(i)}</span><span className="num"><b>{percent(w * 100)}</b><small>{targetsChosen && `cible ${percent(targets[i]!)}, `}repère {percent(chapter.mix[i]!)}</small></span><i><i style={{ width: `${w * 100}%` }} /><u style={{ left: `${chapter.mix[i]}%` }} /></i></li>)}</ul>
     </>

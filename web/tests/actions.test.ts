@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { actions } from "@/domain/actions";
 import { risk, weights } from "@/domain/analysis";
 import { monthPlan } from "@/domain/quests";
-import type { PerPillar, Profile } from "@/domain/types";
+import { emptyProgress, type PerPillar, type Profile } from "@/domain/types";
 import { ledger, manual, profile } from "./helpers";
 
 /** Quatre biens notés à la main, un par pilier. */
-const suggest = (values: PerPillar, patch: Partial<Profile>) => {
+const suggest = (values: PerPillar, patch: Partial<Profile>, flags = 5) => {
   const assets = values.map((_, i) => manual({ pillar: (["stocks", "crypto", "realEstate", "other"] as const)[i]! }));
   const movements = assets.flatMap((a, i) => (values[i] ? [{ id: `m${i}`, assetId: a.id, type: "buy" as const, date: "2026-01-05", quantity: 0, amount: values[i]!, fees: 0 }] : []));
   const p = profile(patch);
   const l = ledger({ assets, movements });
   expect(l.pillars()).toEqual(values);
-  return actions(values, p, monthPlan({ profile: p }, l), 3);
+  return actions(values, { profile: p, progress: { ...emptyProgress(), flags } }, monthPlan({ profile: p }, l));
 };
 const score = (values: PerPillar): number => risk(weights(values)).score;
 const TARGETS: PerPillar = [50, 10, 30, 10];
@@ -46,5 +46,32 @@ describe("quoi faire pour équilibrer", () => {
   it("rappelle trois mois de dépenses de côté, si on connaît les dépenses", () => {
     expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS, monthlyExpenses: 1000, emergencyFund: 1800 })).toEqual([{ type: "cushion", months: 3, missing: 1200 }]);
   });
-  it("ne dit rien d'un compte vide", () => expect(actions([0, 0, 0, 0], profile(), monthPlan({ profile: profile() }, ledger({})), 3)).toEqual([]));
+  it("ne dit rien d'un compte vide", () => expect(actions([0, 0, 0, 0], { profile: profile(), progress: emptyProgress() }, monthPlan({ profile: profile() }, ledger({})))).toEqual([]));
+});
+
+describe("équilibrer, selon le chapitre", () => {
+  const types = (flags: number, patch: Partial<Profile> = {}) => suggest([2000, 8000, 0, 0], { monthlySaving: 200, monthlyExpenses: 1000, emergencyFund: 1200, ...patch }, flags).map((a) => a.type);
+  it("d'abord verser, puis répartir, puis mettre à l'abri", () => {
+    expect(types(0)).toEqual(["cushion", "monthly", "target"]);
+    expect(types(5)).toEqual(["target", "monthly", "move", "cushion"]);
+    expect(types(10)).toEqual(["target", "cushion", "move", "monthly"]);
+  });
+  it("au premier, rien ne se vend tant qu'on épargne", () => {
+    expect(types(0, { targetsChosen: true, targets: TARGETS })).not.toContain("move");
+    expect(types(0, { monthlySaving: 0 })).toContain("move");
+  });
+  it("sans cible, met du stable à l'abri au dernier", () => {
+    const to = (flags: number) => suggest([80_000, 0, 20_000, 0], {}, flags).find((a) => a.type === "move");
+    expect(to(10)).toMatchObject({ from: 0, to: 3, amount: 10_000 });
+  });
+  it("demande un mois de côté, puis ce que veut le chapitre", () => {
+    const aside = (flags: number, emergencyFund: number) => suggest([5000, 1000, 3000, 1000], { monthlyExpenses: 1000, emergencyFund }, flags).find((a) => a.type === "cushion");
+    expect([aside(0, 200), aside(5, 1000), aside(10, 1000), aside(10, 6000)]).toEqual([{ type: "cushion", months: 1, missing: 800 }, { type: "cushion", months: 3, missing: 2000 }, { type: "cushion", months: 6, missing: 5000 }, undefined]);
+  });
+  it("sans cible, l'épargne suit le repère du chapitre", () => {
+    const split = (flags: number) => suggest([8000, 500, 0, 1500], { monthlySaving: 200 }, flags).find((a) => a.type === "monthly");
+    /* Au premier, c'est déjà le repère. Au dernier, il manque surtout du stable et de l'immobilier */
+    expect(split(0)).toMatchObject({ split: [160, 10, 0, 30] });
+    expect(split(10)).toMatchObject({ split: [0, 10, 100, 90] });
+  });
 });

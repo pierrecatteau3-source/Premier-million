@@ -88,6 +88,7 @@ dialog.fenetre:not(.vaste) .petit{font-size:14px;color:#bda989}dialog.fenetre:no
 .o-table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.o-table :is(th,td){text-align:right;padding:0 10px;height:52px;border-bottom:1px solid #2c2014;font-weight:400;white-space:nowrap}.o-table :is(th,td):first-child{text-align:left;padding-left:0}.o-table :is(th,td):last-child{padding-right:0}
 .o-table thead th{height:40px;font-size:13px;color:#bda989}.o-table tbody tr:last-child>*{border-bottom:0}.o-table tbody tr:hover>*{background:#21180f}
 .o-table button{min-height:44px;font-weight:inherit;max-width:100%}.o-table thead button{min-height:38px}.o-table button:hover{color:#ffe08a}
+.o-prix{font-size:13px;line-height:1.2}
 .o-table .o-outil{width:44px;padding-left:4px;padding-right:0}
 :where(.o) .o-crayon{flex:none;width:44px;height:44px;display:grid;place-items:center;color:#bda989;border-radius:10px;margin-left:auto}.o-crayon:hover{color:#ffe08a;background:#2b1f12}
 .o-ligne{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #2c2014}.o-ligne:last-child{border-bottom:0}.o-ligne>.o-nw{flex:none}.o-ligne>:first-child:not(.o-icone){flex:1 1 auto}

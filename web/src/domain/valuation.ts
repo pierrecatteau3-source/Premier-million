@@ -45,6 +45,9 @@ export interface AssetState {
   price: PriceInfo | null;
 }
 
+/** Faute de cours, celui de la dernière opération : ce n'est pas le prix du marché. */
+export const PAID = "Prix payé";
+
 export interface PriceInfo {
   /** En euros */
   value: number;
@@ -155,7 +158,7 @@ export class Ledger {
     for (const m of this.movementsOf(asset.id)) {
       if (m.date > date) break;
       if (m.type !== "income" && m.quantity > 0 && m.amount > 0)
-        last = { value: this.unitPrice(asset, m), date: m.date, at: null, source: "Prix payé" };
+        last = { value: this.unitPrice(asset, m), date: m.date, at: null, source: PAID };
     }
     return last;
   }

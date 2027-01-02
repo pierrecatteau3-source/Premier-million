@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useApp } from "@/data/app";
 import { STORM_DROP, sum } from "@/domain/analysis";
+import { chapterOf } from "@/domain/chapters";
 import { about, eur, num, percent } from "@/domain/format";
 import { afterStorm, BASE_RATE, grow, monthsUntil, recovery, SPREAD, YEARS, type Way } from "@/domain/future";
 import { game, useGame } from "../game";
 import { nav } from "../nav";
 import { Choices } from "../parts/Choices";
+import { stormSays } from "../pio";
 import { duration, goalName } from "../words";
 import { baseOf } from "./base";
 import { Card } from "./Card";
@@ -69,7 +71,7 @@ function Crash() {
   const longest = Math.max(...ways.map((w) => w.months ?? 600));
   return (
     <>
-      <p>Un krach te retire {eur(lost)}. Le temps pour retrouver tes {eur(value)} de placements dépend surtout de toi.</p>
+      <p>Un krach te retire {eur(lost)}. {stormSays(facts, pillars)} Le temps pour retrouver tes {eur(value)} de placements dépend surtout de toi.</p>
       <ul className="barres">{ways.map((w) => <li key={w.id}><span>{WAYS[w.id]}</span><b className="num">{howLong(w.months)}</b><i><i style={{ width: `${Math.max(2, ((w.months ?? 600) / longest) * 100)}%` }} /></i></li>)}</ul>
       <p className="petit">Vendre : l'argent sorti rapporte 2 % par an, sans nouveau versement.{monthlySaving > 0 && ` Continuer : tes ${eur(monthlySaving)} par mois achètent moins cher.`}</p>
     </>
@@ -88,15 +90,20 @@ function Fees() {
   );
 }
 
-const TOPICS = [{ value: "more" as const, name: "Je verse plus" }, { value: "crash" as const, name: "Ça chute" }, { value: "fees" as const, name: "Moins de frais" }];
+type Topic = "more" | "crash" | "fees";
+const TOPICS: Record<Topic, string> = { more: "Je verse plus", crash: "Ça chute", fees: "Moins de frais" };
+/** La question qui compte le plus vient d'abord : verser au début, puis encaisser une chute. À la fin, les frais pèsent plus qu'un versement. */
+const ASKED: Topic[][] = [["more", "fees", "crash"], ["crash", "more", "fees"], ["crash", "fees", "more"]];
 
 /** « Et si… » : trois questions qui changent vraiment la suite. */
 export function WhatIf() {
-  const [topic, setTopic] = useState<"more" | "crash" | "fees">("more");
-  const empty = !(useApp().view.context.value > 0);
+  const { facts, view } = useApp();
+  const topics = ASKED[chapterOf(facts.progress.flags).n - 1]!;
+  const [topic, setTopic] = useState(topics[0]!);
+  const empty = !(view.context.value > 0);
   return (
     <Card title="Et si…">
-      <Choices wide label="Quelle question" value={topic} options={TOPICS} onChange={setTopic} />
+      <Choices wide label="Quelle question" value={topic} options={topics.map((value) => ({ value, name: TOPICS[value] }))} onChange={setTopic} />
       {empty && topic !== "more" ? <Nothing /> : topic === "more" ? <More /> : topic === "crash" ? <Crash /> : <Fees />}
     </Card>
   );
@@ -105,13 +112,14 @@ export function WhatIf() {
 /** Un krach comme il y en a déjà eu. */
 export function StormCard() {
   const { storm } = useGame();
-  const { pillars, value } = useApp().view.context;
+  const { facts, view } = useApp();
+  const { pillars, value } = view.context;
   const lost = sum(pillars) - afterStorm(pillars);
   const [stocks, crypto, homes] = STORM_DROP.map((d) => percent(-d, 0));
   return (
     <Card title="La tempête">
       <p className="petit">Un krach comme il y en a déjà eu : actions {stocks}, crypto {crypto}, immobilier {homes}.</p>
-      {value > 0 && <p><b className="jeu grand num">−{eur(lost)}</b>soit {num((lost / value) * 100)} % de tes placements.</p>}
+      {value > 0 && <p><b className="jeu grand num">−{eur(lost)}</b>soit {num((lost / value) * 100)} % de tes placements. {stormSays(facts, pillars)}</p>}
       <button type="button" className={`lien ${storm ? "sombre" : "or"}`} onClick={() => game.toggleStorm()}>{storm ? "Calmer le ciel" : "Déclencher la tempête"}</button>
       <button type="button" className="sombre lien" onClick={() => game.open("whatIf")}>Et après, on fait quoi ?</button>
     </Card>
