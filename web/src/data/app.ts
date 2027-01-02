@@ -180,9 +180,9 @@ class App extends Store<AppState> {
 
   private apply(facts: Facts, meta: Meta, patch: Partial<AppState> = {}, quiet = false): void {
     const priced = isPriced(facts, this.state.market, this.hopeless);
-    const next = settle(facts, this.state.market, meta, todayIso(), priced);
-    /* `quiet` : ce que le serveur vient de rendre n'est pas une nouveauté, le reste oui */
     const before = this.saved ?? this.state.facts;
+    const next = settle(facts, this.state.market, meta, todayIso(), priced, before);
+    /* `quiet` : ce que le serveur vient de rendre n'est pas une nouveauté, le reste oui */
     this.set({ ...patch, facts: next.facts, meta: next.meta, view: next.view, priced });
     this.persist(before, next.facts, next.meta);
     const fresh = next.won.length + next.quests.length > 0;

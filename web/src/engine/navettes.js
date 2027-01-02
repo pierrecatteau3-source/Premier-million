@@ -78,7 +78,7 @@ Object.assign(Ile.prototype, {
   garer() { const k = this.actif, Q = this.quais[k], q = this.engin.o.quai; Q.g.add(this.nav); this.nav.position.set(...q); this.nav.rotation.set(0, this.engin.o.vole ? -0.5 : 0.06, 0); this.nav.scale.setScalar(Math.min(1.3, this.tailles[k])); },
   /* La navette au repos flotte ; en route, elle laisse une traînée */
   flotter(t, dt) {
-    if (!this.nav) return; const e = this.engin, v = this.navige ? this.navige.v : 0; e.f(t, v); if (!this.navige) { const q = e.o.quai; this.nav.position.y = q[1] + Math.sin(t * 1.5) * (e.o.vole ? 0.05 : 0.028); this.nav.rotation.x = Math.sin(t * 1.1) * 0.03; this.nav.rotation.z = Math.sin(t * 1.3 + 1) * (e.o.vole ? 0.03 : 0.05); }
+    if (!this.nav) return; const e = this.engin, v = this.navige ? this.navige.v : 0; e.f(t, v); if (!this.navige) { const q = e.o.quai; /* elle s'efface pendant un film : la caméra passe tout près */ this.nav.visible = this.berce > 0.03; this.nav.scale.setScalar(Math.min(1.3, this.tailles[this.actif]) * Math.max(0.01, this.berce)); this.nav.position.y = q[1] + Math.sin(t * 1.5) * (e.o.vole ? 0.05 : 0.028); this.nav.rotation.x = Math.sin(t * 1.1) * 0.03; this.nav.rotation.z = Math.sin(t * 1.3 + 1) * (e.o.vole ? 0.03 : 0.05); }
     this.traine.forEach((q) => { if (q.a > 1) { if (q.s.visible) q.s.visible = false; return; } q.a += dt / (e.o.vole ? 1.1 : 1.7); q.s.scale.setScalar(q.t * (0.35 + q.a * 1.5)); q.s.material.opacity = (1 - q.a) * (e.o.vole ? 0.5 : 0.42); });
   },
   /* ── Le voyage : il saute dedans, elle file, il descend sur l'autre ponton ── */

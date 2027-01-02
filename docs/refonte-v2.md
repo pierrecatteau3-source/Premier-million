@@ -173,6 +173,62 @@ l'emporte sur la 2 bis et la 2 ter quand elles se contredisent.
 - Les pièces communes : `chantier.js` (formes et matières), `batiments.js`, `faune.js`, `flotte.js` et `etendues.js` (mer, lave, nuages).
 - `ui/islands/` : une fiche par objet touché. `ui/game.ts` tient l'état des îles et parle au moteur.
 
+## 2 quinquies. Les chapitres, et la nouvelle Lave (décidé et codé le 02/01/2027)
+
+Pierre a demandé les deux et laissé le choix des détails : ce qui suit est à relire par lui.
+
+### Trois chapitres, puis un épilogue
+
+Un chapitre, c'est un tour des cinq mondes. Plus la somme grandit, plus on change de souci : d'abord verser, puis ne pas
+tout mettre au même endroit, puis ne pas perdre ce qu'on a mis des années à bâtir.
+
+| | 1. Poser les bases | 2. Élargir | 3. Protéger |
+|---|---|---|---|
+| Budget | jusqu'à 20 000 € (drapeaux 1 à 5) | jusqu'à 150 000 € (6 à 10) | jusqu'à 1 000 000 € (11 à 15) |
+| L'idée | Ce que tu verses compte plus que ce que tu choisis | Un seul pilier ne suffit plus | Une baisse coûte plus qu'une année d'épargne |
+| Placements | L'argent de côté, puis un fonds large | Plusieurs piliers : immobilier, quelques actions, un peu de crypto | Moins de paris, plus de stable, et des revenus |
+| Repère de répartition (actions, crypto, immobilier, autre) | 80, 5, 0, 15 | 55, 10, 25, 10 | 40, 5, 25, 30 |
+| Un placement seul, au plus | 30 % | 20 % | 10 % |
+| Argent de côté | 1 mois de dépenses, puis 3 | 3 mois | 6 mois |
+| Le personnage | L'apprenti | L'explorateur | Le capitaine |
+| À gagner | Cochon tirelire, bouclier, bouquet, parapluie | Biplan, marmite, hotte, casque doré | Voilier, haut-de-forme, tortue, casquette de marin |
+| Au bout | Lunettes d'aviateur (20 000 €) | Mallette pleine (150 000 €) | Couronne du million |
+
+- **Le film** : le cinquième et le dixième drapeau plantés, le décor change, puis le film du chapitre se lance, 24 secondes. La caméra fait le
+  tour de la montagne pendant que quatre scènes se suivent : le bilan (les drapeaux plantés), le titre, l'idée en dessin animé avec ses vrais chiffres
+  (le cochon tirelire, le plateau qui penche sur un seul pilier, le voilier dans la tempête), puis la stratégie (la répartition qui glisse de
+  l'ancien repère au nouveau, et trois règles). Il finit sur un récapitulatif. Un clic passe à la scène suivante, « Passer » va au récapitulatif.
+  Il se joue une fois par chapitre (`progress.marks`, « chapitre:2 »), y compris la première fois pour quelqu'un qui arrive, et se revoit depuis
+  la fiche du chapitre. Le quinzième drapeau joue l'épilogue. Si l'appareil demande moins d'animations, seul le récapitulatif s'affiche.
+- **Ton chiffre à toi** : 10 % de baisse sur tes placements, en euros et en mois d'épargne. Calculé sur l'appareil, jamais envoyé.
+- **La fiche du chapitre** se relit depuis les quêtes et depuis la fiche d'un drapeau.
+- **Les quêtes** suivent le chapitre, toujours deux par mois au plus, et seulement si elles servent. Nouvelles : l'argent de côté, verser ce
+  qui était prévu (chapitre 1, sans répartition choisie), revoir sa répartition une fois au début des chapitres 2 et 3.
+- **Les succès** : pas de nouveau. Quatre par chapitre sont mis en avant, avec leur objet. Les caps à 25 000 € et 145 000 € passent à 20 000 €
+  et 150 000 €, pour tomber pile à la fin d'un chapitre. Ils étaient déjà privés.
+- `domain/chapters.ts` : les chapitres et leurs repères, lus par les quêtes et par l'écran. Le chapitre se déduit du nombre de drapeaux,
+  il n'est pas enregistré. Rien de plus ne part au serveur.
+
+### Les caméras, revues
+
+Dans presque tous les mondes, l'éruption traversait un décor, et le zoom entrait dans la montagne quand l'île était tournée.
+
+- **Rien ne se traverse** (`engine/survol.js`) : à chaque décor, on relève une fois la hauteur de tout ce qui est solide, vu du dessus. La caméra
+  se lève avant l'obstacle et garde la même visée. Vaut pour les films, les trajets entre îles, la carte et le zoom.
+- **Un film est toujours le même** (`engine/film.js`) : l'île se remet de face pendant que la caméra s'élance, d'où qu'on parte.
+- **Rien ne passe devant** : un animal ou un ballon tout proche de la caméra rapetisse jusqu'à disparaître, et la navette au ponton s'efface.
+- Un nouveau décor posé près des îles n'a rien à déclarer : il est relevé tout seul, sauf s'il est transparent ou vivant.
+
+### La Lave, refaite
+
+Les trois niveaux étaient trop chargés. La règle pour ce monde : une seule grande idée par niveau, et de l'air autour.
+
+- **1. La mer de lave** : une lave calme, aux grandes plaques sombres. Quelques récifs, une arche d'où la lave coule. Ni chauves-souris, ni squelette.
+- **2. La grande forge** : une forge taillée dans la montagne, qui ferme tout l'horizon. Une porte incandescente, un marteau géant qui tombe
+  lentement, deux forgerons de pierre. Des chaussées mènent aux îles. Plus de roues dans la lave, ni chaînes, ni hauts fourneaux.
+- **3. Le trésor du serpent** : un serpent-dragon fait le tour de l'archipel, comme celui des Vikings fait le tour du monde. Au fond, sa tête et
+  ses yeux qui brillent. Les îles sont posées sur des dunes d'or. Rien ne vole.
+
 ## 3. Comment ça marche (codé)
 
 | Partie | Où elle tourne | Ce qu'elle voit |

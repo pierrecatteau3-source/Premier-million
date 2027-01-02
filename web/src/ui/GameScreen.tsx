@@ -3,6 +3,7 @@ import { ILES } from "@/engine/catalogue";
 import { MONDES, type Palier } from "@/engine/mondes-liste";
 import { game, useGame } from "./game";
 import { Groups } from "./Groups";
+import { ChapterFilm } from "./islands/ChapterFilm";
 import { Head } from "./islands/Head";
 import { IslandBar } from "./islands/IslandBar";
 import { Panels } from "./islands/Panels";
@@ -24,8 +25,8 @@ export function GameScreen() {
   const { offline, facts } = useApp();
   const world = game.world();
   const arrival = s.veil ?? world;
-  const quiet = arriving || s.traveling || s.film || !!s.veil;
-  const pose = arriving ? "route attente" : s.film ? "route film" : s.map ? "archi" : s.traveling || s.veil ? "route" : "pose3";
+  const quiet = arriving || s.traveling || s.film || !!s.veil || !!s.chapter;
+  const pose = arriving ? "route attente" : s.film || s.chapter ? "route film" : s.map ? "archi" : s.traveling || s.veil ? "route" : "pose3";
   const name = s.map ? "Ton archipel" : s.guest ? `Chez ${s.guest.pseudo}` : ILES[s.island]!.nom;
   return (
     <>
@@ -41,6 +42,7 @@ export function GameScreen() {
             {!quiet && !s.planting && !s.map && !s.panel && !s.guest && !s.flat && !("marche" in facts.progress.marks) && <WalkHint />}
             {s.film && <button type="button" className="passer-film sombre jeu" onClick={() => game.skipFilm()}>Passer</button>}
             <div className={`rideau-monde monde-${arrival.id} niv-${arrival.niveau}${s.veil ? " tendu" : ""}`} aria-hidden={!s.veil}><p className="jeu">{MONDES[arrival.id].nom}<small>{MONDES[arrival.id].etapes[arrival.niveau]}</small></p></div>
+            <ChapterFilm />
             <Toast />
             {s.book && <Journal />}
             <Party />

@@ -9,10 +9,9 @@ export type Action =
   | { type: "monthly"; split: PerPillar; missing: number; done: boolean; after: number }
   | { type: "add"; split: PerPillar; after: number }
   | { type: "move"; from: number; to: number; amount: number; after: number }
-  | { type: "cushion"; missing: number };
+  | { type: "cushion"; months: number; missing: number };
 
 const ESTATE = 2;
-const MONTHS_ASIDE = 3;
 /** Sans cible, on essaie de déplacer un dixième du total */
 const TRY = 0.1;
 
@@ -34,8 +33,8 @@ function afterYear(values: PerPillar, targets: PerPillar, saving: number): PerPi
   return v;
 }
 
-/** Avec une cible, on la vise. Sans cible, on cherche seulement ce qui baisse la note de risque. L'immobilier ne se vend pas par morceaux. */
-export function actions(values: PerPillar, profile: Profile, plan: MonthPlan): Action[] {
+/** Avec une cible, on la vise. Sans cible, on cherche seulement ce qui baisse la note de risque. L'immobilier ne se vend pas par morceaux. `months` : l'argent de côté qu'il faut, en mois de dépenses. */
+export function actions(values: PerPillar, profile: Profile, plan: MonthPlan, months: number): Action[] {
   const total = sum(values);
   if (total <= 0) return [];
   const { targets, targetsChosen, monthlySaving, emergencyFund, monthlyExpenses } = profile;
@@ -65,7 +64,7 @@ export function actions(values: PerPillar, profile: Profile, plan: MonthPlan): A
       .sort((a, b) => a.after - b.after)[0];
     if (best && amount >= small && best.after <= now - 2) list.push(best);
   }
-  const aside = monthlyExpenses * MONTHS_ASIDE - emergencyFund;
-  if (monthlyExpenses > 0 && aside >= 1) list.push({ type: "cushion", missing: aside });
+  const aside = monthlyExpenses * months - emergencyFund;
+  if (monthlyExpenses > 0 && aside >= 1) list.push({ type: "cushion", months, missing: aside });
   return list;
 }

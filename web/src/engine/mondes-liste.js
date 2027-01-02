@@ -6,7 +6,7 @@ const MONDES = {
   mer: { id: 'mer', nom: 'Mer', teinte: 0x2f86b8, etapes: ['La plage', 'Le port pirate', 'La cité engloutie'], navettes: [['barque', 'Le bateau'], ['galion', 'Le galion'], ['tortue', 'La tortue géante']] },
   oasis: { id: 'oasis', nom: 'Oasis', teinte: 0xe8912a, etapes: ['Les palmiers', 'Le grand souk', 'La vallée des pharaons'], navettes: [['tapis', 'Le tapis volant'], ['lampe', 'La lampe magique'], ['solaire', 'La barque solaire']] },
   banquise: { id: 'banquise', nom: 'Banquise', teinte: 0x8ccbe6, etapes: ['Les igloos', 'Le village de chalets', 'Le palais de glace'], navettes: [['traineau', 'Le traîneau'], ['harfang', 'La chouette des neiges'], ['cygne', 'Le cygne de glace']] },
-  lave: { id: 'lave', nom: 'Lave', teinte: 0xc93a26, etapes: ['La mer de lave', 'La grande forge', 'L\'antre du dragon'], navettes: [['ptero', 'Le ptérodactyle'], ['wagonnet', 'Le wagonnet'], ['dragonR', 'Le dragon rouge']] },
+  lave: { id: 'lave', nom: 'Lave', teinte: 0xc93a26, etapes: ['La mer de lave', 'La grande forge', 'Le trésor du serpent-monde'], navettes: [['ptero', 'Le ptérodactyle'], ['wagonnet', 'Le wagonnet'], ['dragonR', 'Le dragon rouge']] },
   or: { id: 'or', nom: 'Le million', teinte: 0xffc93c, etapes: ['L\'île d\'or'], navettes: [['carrosse', 'Le carrosse d\'or']] },
 };
 const ORDRE = ['ciel', 'mer', 'oasis', 'banquise', 'lave'], NIVEAUX = 3, DRAPEAUX = ORDRE.length * NIVEAUX;

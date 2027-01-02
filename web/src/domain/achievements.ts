@@ -148,8 +148,8 @@ const RULES: Record<string, Rule> = {
   carte: is(({ facts: { profile: p } }) => p.monthlySaving > 0 && p.emergencyFund > 0 && p.monthlyExpenses > 0 && p.birthYear > 0, "Année de naissance, épargne, argent de côté et dépenses du mois, dans tes infos"),
   avion: is((c) => c.facts.profile.targetsChosen, "Dans tes infos"),
   /* Les caps */
-  borne: cap(1e3), de: cap(5e3), medaille: cap(1e4), marches: cap(25e3), barres: cap(5e4), casque: cap(1e5),
-  mallette: cap(145e3), etoile: cap(25e4), sablier: cap(5e5), lunettes: cap(9e5), trophee: cap(1e6),
+  borne: cap(1e3), de: cap(5e3), medaille: cap(1e4), marches: cap(2e4), barres: cap(5e4), casque: cap(1e5),
+  mallette: cap(15e4), etoile: cap(25e4), sablier: cap(5e5), lunettes: cap(9e5), trophee: cap(1e6),
   /* Régularité */
   calendrier: inARow(3), coureur: inARow(6), basket: inARow(12), haltere: inARow(24), ble: inARow(36), sapin: inARow(60),
   gateau: (c) => {

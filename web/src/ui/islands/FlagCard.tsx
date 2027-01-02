@@ -9,6 +9,7 @@ import { game, settled, useGame } from "../game";
 import { nav } from "../nav";
 import { duration, nth, worldName } from "../words";
 import { Card, Part } from "./Card";
+import { ChapterLink } from "./Chapters";
 import { baseOf } from "./base";
 
 const color = (tint: number): string => `#${tint.toString(16).padStart(6, "0")}`;
@@ -61,6 +62,7 @@ function MyFlag({ n }: { n: number }) {
           <p className="petit essaye">Il ouvre un autre décor : {worldName(n + 1)}.</p>
         </>
       )}
+      <ChapterLink />
       <Part title="Tes mondes" more="un par drapeau" />
       <Worlds flags={settled(facts.progress)} />
     </Card>

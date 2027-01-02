@@ -1,5 +1,6 @@
 import { useApp } from "@/data/app";
 import { isAwake, status, WINS_TO_WAKE } from "@/domain/achievements";
+import { chapterOfWin } from "@/domain/chapters";
 import { longDate } from "@/domain/dates";
 import { CORPS, FAMILLES, LIEUX, METAUX, OBJETS, PAR_FAMILLE, SECRETS, SUCCES, type Success } from "@/engine/catalogue";
 import { game, nameOf, THEATRE, useGame } from "../game";
@@ -20,6 +21,7 @@ export function MedalCard({ n }: { n: number }) {
   const won = unlocked[q.id];
   const hidden = isHidden(q, unlocked);
   const st = status(q.id, view.context);
+  const chapter = chapterOfWin(q.id);
   const onBody = thing.lieu < CORPS;
   const tryOn = (): void => game.goTo(THEATRE, () => {
     game.open("wardrobe");
@@ -28,7 +30,7 @@ export function MedalCard({ n }: { n: number }) {
   });
   return (
     <Card title={hidden ? "Un secret" : q.nom}>
-      <div className="medaille"><Medal n={n} won={!!won} hidden={hidden} /><p>{hidden ? `« ${q.i![0]} »` : `${q.dit}.`}<small>{won ? `Gagné le ${longDate(won)}` : METAUX[q.m]}</small></p></div>
+      <div className="medaille"><Medal n={n} won={!!won} hidden={hidden} /><p>{hidden ? `« ${q.i![0]} »` : `${q.dit}.`}<small>{won ? `Gagné le ${longDate(won)}` : `${METAUX[q.m]}${chapter ? `, chapitre ${chapter.n}` : ""}`}</small></p></div>
       {hidden && (hints[n] ? <p className="jaune">« {q.i![1]} »</p> : <button type="button" className="sombre lien" onClick={() => game.set({ hints: { ...hints, [n]: true } })}>Un indice de plus</button>)}
       {!hidden && !won && st.part > 0.005 && <Gauge part={st.part} />}
       {!hidden && !won && st.text && <p className="petit num">{st.text}</p>}

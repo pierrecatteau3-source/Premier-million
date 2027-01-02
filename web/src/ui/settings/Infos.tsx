@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { app, useApp } from "@/data/app";
+import { chapterOf } from "@/domain/chapters";
 import { quantity } from "@/domain/format";
 import { DEFAULT_TARGETS, type PerPillar, type Profile } from "@/domain/types";
 import { isInstalled } from "../device";
@@ -71,6 +72,12 @@ export function Infos() {
     later();
   };
   const show = (key: keyof typeof faults): string | undefined => (editing !== key && faults[key]) || undefined;
+  /** Le repère du chapitre où on en est. */
+  const propose = (): void => {
+    const { mix } = chapterOf(facts.progress.flags);
+    setTargets(mix.map(String));
+    change({ targets: mix, targetsChosen: true });
+  };
   const goals = [...GOALS, ...(GOALS.includes(profile.goal) ? [] : [profile.goal])].sort((a, b) => a - b);
   return (
     <section className="o-bloc" onBlur={now}>
@@ -87,7 +94,7 @@ export function Infos() {
           <div className="o-tete" style={{ marginBottom: 8, minHeight: 32 }}>
             <h3 className="o-petit" style={{ fontWeight: 500 }}>Répartition cible</h3>
             {blank
-              ? <button type="button" className="o-lien o-petit" style={{ margin: "-6px 0" }} onClick={() => { setTargets(DEFAULT_TARGETS.map(String)); change({ targets: DEFAULT_TARGETS, targetsChosen: true }); }}>M'en proposer une</button>
+              ? <button type="button" className="o-lien o-petit" style={{ margin: "-6px 0" }} onClick={propose}>M'en proposer une</button>
               : <span className={`num o-petit o-fort ${total === 100 ? "o-doux" : "o-perte"}`} role="status">{total === 100 ? "Total 100 %" : `Total ${quantity(total)} %, il faut 100`}</span>}
           </div>
           <div className="o-quatre">{targets.map((t, i) => <Field key={i} label={pillarName(i)} inputMode="decimal" value={t} onChange={type("targets", (text) => setTargets((all) => all.map((x, j) => (j === i ? text : x))))} placeholder="0" />)}</div>

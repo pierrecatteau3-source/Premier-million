@@ -1,4 +1,5 @@
 import { balance, sum, TOLERANCE, weights, type Balance } from "./analysis";
+import { asideGoal, chapterOf } from "./chapters";
 import { addDays, addMonths, endOfMonth, mondayOf, monthOf, weekday } from "./dates";
 import { eur } from "./format";
 import { PILLARS, type Asset, type Facts, type PerPillar } from "./types";
@@ -39,7 +40,7 @@ export interface Quest {
   text: string;
   why: string;
   done: boolean;
-  do: "note" | "add" | "sell";
+  do: "note" | "add" | "sell" | "infos" | "chapter";
 }
 export interface Quests {
   week: Quest[];
@@ -51,7 +52,7 @@ const IN_PILLAR = ["les actions", "la crypto", "l'immobilier", "tes autres place
 const points = (ratio: number): string => `${Math.round(ratio * 100)}\u00a0%`;
 
 /** Tu as vendu cette semaine : la raison se note tant qu'elle est fraîche. */
-function why({ decisions }: Known, ledger: Ledger): Omit<Quest, "id"> | null {
+function why({ decisions }: Known, ledger: Ledger): Quest | null {
   const monday = mondayOf(ledger.today);
   const sales = ledger.movements.filter((m) => m.type === "sell" && m.date >= monday && m.date <= ledger.today);
   const last = sales.at(-1);
@@ -59,6 +60,7 @@ function why({ decisions }: Known, ledger: Ledger): Omit<Quest, "id"> | null {
   const sold = new Set(sales.map((m) => m.assetId));
   const what = sold.size > 1 ? `${sold.size} placements` : ledger.assets.find((a) => a.id === last.assetId)!.name;
   return {
+    id: `${monday}:pourquoi`,
     text: `Tu as vendu ${what} ${last.date === ledger.today ? "aujourd'hui" : weekday(last.date)}, note pourquoi`,
     why: "Une phrase dans ton journal suffit",
     done: decisions.some((d) => d.date >= last.date),
@@ -67,18 +69,18 @@ function why({ decisions }: Known, ledger: Ledger): Omit<Quest, "id"> | null {
 }
 
 /** La part d'une action ou d'une crypto à elle seule au-delà de laquelle elle pèse trop lourd. */
-function limitOf(asset: Asset, { targets, targetsChosen }: Facts["profile"]): number {
-  const alone = 20;
+function limitOf(asset: Asset, { profile: { targets, targetsChosen }, progress }: Known): number {
+  const { alone } = chapterOf(progress.flags);
   const target = targetsChosen ? targets[PILLARS.indexOf(asset.pillar)]! : alone;
   return (asset.kind === "crypto" ? target : Math.min(alone, target)) / 100;
 }
 
 /** L'action ou la crypto qui dépasse le plus sa limite ce jour-là. Un fonds contient déjà beaucoup d'entreprises. */
-function heaviest({ profile }: Known, ledger: Ledger, date: string, only?: Asset): { asset: Asset; share: number; limit: number } | null {
+function heaviest(known: Known, ledger: Ledger, date: string, only?: Asset): { asset: Asset; share: number; limit: number } | null {
   const total = ledger.totalAt(date);
   if (total <= 0) return null;
   const over = (only ? [only] : ledger.assets.filter((a) => a.kind === "stock" || a.kind === "crypto"))
-    .map((asset) => ({ asset, share: ledger.valueAt(asset, date) / total, limit: limitOf(asset, profile) }))
+    .map((asset) => ({ asset, share: ledger.valueAt(asset, date) / total, limit: limitOf(asset, known) }))
     .filter((x) => x.share > x.limit + TOLERANCE / 100)
     .sort((a, b) => b.share - b.limit - (a.share - a.limit));
   return over[0] ?? null;
@@ -86,14 +88,14 @@ function heaviest({ profile }: Known, ledger: Ledger, date: string, only?: Asset
 
 const lightenId = (month: string): string => `${month}:alleger`;
 
-function lighten(known: Known, ledger: Ledger): Omit<Quest, "id"> | null {
+function lighten(known: Known, ledger: Ledger): Quest | null {
   const start = heaviest(known, ledger, addDays(`${monthOf(ledger.today)}-01`, -1));
   const now = heaviest(known, ledger, ledger.today, start?.asset);
   const found = now ?? start;
   if (!found) return null;
   const { asset, share, limit } = found;
   const aim = asset.kind === "crypto" && known.profile.targetsChosen ? "pour une cible crypto de" : "mieux vaut rester sous";
-  return { text: `${asset.name} pèse trop lourd, allège-le ou n'en rachète pas`, why: `${points(share)} de tes placements à lui seul, ${aim} ${points(limit)}`, done: !now, do: "sell" };
+  return { id: lightenId(monthOf(ledger.today)), text: `${asset.name} pèse trop lourd, allège-le ou n'en rachète pas`, why: `${points(share)} de tes placements à lui seul, ${aim} ${points(limit)}`, done: !now, do: "sell" };
 }
 
 /** Le mois d'avant, un placement trop lourd n'a pas été racheté : c'était l'autre façon de finir la quête. */
@@ -119,19 +121,76 @@ function reinforce({ profile, progress }: Known, ledger: Ledger, plan: MonthPlan
   };
 }
 
-/** Ce qui aide vraiment à structurer le portefeuille : une quête par semaine et deux par mois au plus, aucune pour meubler. */
-export function questsOf(facts: Known, ledger: Ledger, plan: MonthPlan): Quests {
-  const { quests } = facts.progress;
-  const named = (id: string, q: Omit<Quest, "id"> | null): Quest[] => (q ? [{ ...q, id, done: q.done || id in quests }] : []);
-  const first = reinforce(facts, ledger, plan);
+/** Au premier chapitre, sans répartition choisie : verser compte plus que choisir. */
+function save({ profile }: Known, ledger: Ledger): Quest | null {
+  const { monthlySaving, targetsChosen } = profile;
+  if (targetsChosen || monthlySaving <= 0 || !ledger.holdings().length) return null;
+  const month = monthOf(ledger.today);
+  const paid = sum(PILLARS.map((_, i) => ledger.netInPillar(i, month)));
+  return { id: `${month}:verser`, text: "Verse ce que tu avais prévu ce mois-ci", why: `${eur(monthlySaving)}. À ce stade, c'est ce qui compte le plus`, done: paid >= monthlySaving * 0.95, do: "add" };
+}
+
+/** L'argent de côté n'a pas d'historique : une fois finie, la quête se relit dans ce qui est noté. */
+function cushion(known: Known, ledger: Ledger): Quest | null {
+  const start = `${monthOf(ledger.today)}:coussin`;
+  const kept = Object.keys(known.progress.quests).filter((id) => id.startsWith(start)).sort().at(-1);
+  const months = kept ? Number(kept.slice(start.length)) : asideGoal(known);
+  if (!months) return null;
+  const { monthlyExpenses, emergencyFund } = known.profile;
+  return { id: `${start}${months}`, text: `Mets de côté ${months === 1 ? "un" : months} mois de dépenses`, why: `Il manque ${eur(months * monthlyExpenses - emergencyFund)}. Un imprévu ne t'obligera jamais à vendre`, done: !!kept, do: "infos" };
+}
+
+/** Le geste « je garde ma répartition », noté une fois par chapitre. */
+export const keepMark = (chapter: number): string => `cibles:${chapter}`;
+
+/** Une fois par chapitre, à partir du deuxième : la répartition se choisit, ou se relit. */
+function review({ profile, progress }: Known, ledger: Ledger): Quest | null {
+  const { n } = chapterOf(progress.flags);
+  if (n < 2 || !ledger.holdings().length) return null;
+  const month = monthOf(ledger.today);
+  const end = `:repartition${n}`;
+  const kept = Object.keys(progress.quests).find((id) => id.endsWith(end));
+  if (kept && !kept.startsWith(month)) return null;
   return {
-    week: named(`${mondayOf(ledger.today)}:pourquoi`, why(facts, ledger)),
-    month: [...named(first?.id ?? "", first), ...named(lightenId(monthOf(ledger.today)), lighten(facts, ledger))],
+    id: kept ?? month + end,
+    text: profile.targetsChosen ? "Relis ta répartition, tu as changé de chapitre" : "Choisis la répartition que tu vises",
+    why: n === 2 ? "L'immobilier entre en jeu, et un peu de crypto" : "Moins de paris, plus de stable",
+    done: !!kept || keepMark(n) in progress.marks,
+    do: "chapter",
   };
 }
 
+/** Ce qui compte d'abord, à chaque chapitre. */
+function wanted(known: Known, ledger: Ledger, plan: MonthPlan): (Quest | null)[] {
+  const { n } = chapterOf(known.progress.flags);
+  const aside = cushion(known, ledger);
+  const more = reinforce(known, ledger, plan);
+  const less = lighten(known, ledger);
+  if (n === 1) return [aside, asideGoal(known) === 1 ? null : (more ?? save(known, ledger)), less];
+  return n === 2 ? [review(known, ledger), less, more, aside] : [review(known, ledger), less, aside, more];
+}
+
+/** Ce qui aide vraiment à structurer le portefeuille : une quête par semaine et deux par mois au plus, aucune pour meubler. */
+export function questsOf(facts: Known, ledger: Ledger, plan: MonthPlan): Quests {
+  const { quests } = facts.progress;
+  const keep = (list: (Quest | null)[], most: number): Quest[] => list.filter((q) => q !== null).slice(0, most).map((q) => ({ ...q, done: q.done || q.id in quests }));
+  return { week: keep([why(facts, ledger)], 1), month: keep(wanted(facts, ledger, plan), 2) };
+}
+
+/** Ce qui vient de changer dans les infos : l'argent de côté a passé son but, ou la répartition a été choisie. */
+function crossed(facts: Known, ledger: Ledger, before: Known): string[] {
+  const { profile } = facts;
+  const was = before.profile;
+  const months = asideGoal(before);
+  const aside = months > 0 && profile.emergencyFund > was.emergencyFund && profile.emergencyFund >= months * profile.monthlyExpenses;
+  const again = review(facts, ledger);
+  const chosen = profile.targetsChosen && (!was.targetsChosen || profile.targets.some((t, i) => t !== was.targets[i]));
+  return [...(aside ? [`${monthOf(ledger.today)}:coussin${months}`] : []), ...(again && chosen ? [again.id] : [])];
+}
+
 /** Les quêtes finies qui ne sont pas encore notées. Sans les cours, le poids de chacun serait faux : on attend. */
-export function finished(facts: Known, ledger: Ledger, { week, month }: Quests, priced: boolean): string[] {
-  const before = priced ? restrained(facts, ledger) : null;
-  return [...[...week, ...(priced ? month : [])].filter((q) => q.done).map((q) => q.id), ...(before ? [before] : [])].filter((id) => !(id in facts.progress.quests));
+export function finished(facts: Known, ledger: Ledger, { week, month }: Quests, priced: boolean, before: Known = facts): string[] {
+  const last = priced ? restrained(facts, ledger) : null;
+  const done = [...week, ...(priced ? month : [])].filter((q) => q.done).map((q) => q.id);
+  return [...new Set([...done, ...crossed(facts, ledger, before), ...(last ? [last] : [])])].filter((id) => !(id in facts.progress.quests));
 }

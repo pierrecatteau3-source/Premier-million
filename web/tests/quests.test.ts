@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finished, monthPlan, questsOf } from "@/domain/quests";
+import { finished, keepMark, monthPlan, questsOf } from "@/domain/quests";
 import { emptyProgress, type Facts } from "@/domain/types";
 import { asset, buy, facts, ledger, manual, profile, sell } from "./helpers";
 
@@ -60,4 +60,45 @@ describe("Les quêtes du mois", () => {
     const id = "2026-12:alleger";
     expect(run({ assets: [fund, coin], movements: [...heavy, sell(coin, "2026-12-05", 3_200, 0.8)], profile: aims, progress: { ...emptyProgress(), quests: { [id]: "2026-12-05" } } }).done).not.toContain(id);
   });
+});
+
+describe("Les quêtes suivent le chapitre", () => {
+  const today = "2026-12-29";
+  const owned = { assets: [fund], movements: [buy(fund, "2026-01-02", 30_000, 300)] };
+  const at = (flags: number, o: Partial<Facts["progress"]> = {}) => ({ ...emptyProgress(), flags, ...o });
+  const ids = (f: Partial<Facts>) => run({ ...owned, ...f }).month.map((q) => q.id.split(":")[1]);
+  /** Ce qui se coche en passant d'un état à l'autre. */
+  const step = (from: Partial<Facts>, to: Partial<Facts>) => {
+    const [before, after] = [facts({ ...owned, ...from }), facts({ ...owned, ...to })];
+    const book = ledger(after, undefined, today);
+    return finished(after, book, questsOf(after, book, monthPlan(after, book)), true, before);
+  };
+  const poor = profile({ monthlyExpenses: 1_000, emergencyFund: 400, monthlySaving: 500 });
+
+  it("au premier : un mois de côté, puis trois, et verser ce qui était prévu", () => {
+    expect(ids({ profile: poor })).toEqual(["coussin1"]);
+    expect(ids({ profile: { ...poor, emergencyFund: 1_200 } })).toEqual(["coussin3", "verser"]);
+    expect(run({ ...owned, movements: [...owned.movements, buy(fund, "2026-12-10", 500, 5)], profile: { ...poor, emergencyFund: 3_000 } }).done).toEqual(["2026-12:verser"]);
+  });
+  it("l'argent de côté se coche quand il passe le but, pas quand il y était déjà", () => {
+    expect(step({ profile: poor }, { profile: { ...poor, emergencyFund: 1_000 } })).toContain("2026-12:coussin1");
+    expect(step({ profile: poor }, { profile: { ...poor, emergencyFund: 900 } })).not.toContain("2026-12:coussin1");
+    expect(step({ profile: { ...poor, monthlyExpenses: 0, emergencyFund: 5_000 } }, { profile: { ...poor, emergencyFund: 5_000 } })).toEqual([]);
+    const noted = run({ ...owned, profile: { ...poor, emergencyFund: 1_000 }, progress: at(0, { quests: { "2026-12:coussin1": today } }) });
+    expect(noted.month[0]).toMatchObject({ id: "2026-12:coussin1", done: true });
+  });
+  it("aux suivants : la répartition se relit une fois", () => {
+    expect(ids({ profile: aims, progress: at(5) })[0]).toBe("repartition2");
+    expect(ids({ profile: aims, progress: at(5, { quests: { "2026-11:repartition2": "2026-11-03" } }) })).not.toContain("repartition2");
+    expect(run({ ...owned, profile: aims, progress: at(5, { marks: { [keepMark(2)]: today } }) }).done).toContain("2026-12:repartition2");
+    expect(step({ profile: aims, progress: at(10) }, { profile: { ...aims, targets: [40, 5, 25, 30] }, progress: at(10) })).toContain("2026-12:repartition3");
+    expect(step({ profile: aims, progress: at(10) }, { profile: { ...aims, monthlySaving: 700 }, progress: at(10) })).not.toContain("2026-12:repartition3");
+  });
+  it("une action seule pèse trop lourd de plus en plus tôt", () => {
+    const share = asset({ name: "Air Liquide", kind: "stock" });
+    const held = { assets: [fund, share], movements: [buy(fund, "2026-01-02", 8_500, 85), buy(share, "2026-01-02", 1_500, 10)] };
+    const heavy = (flags: number) => run({ ...held, progress: at(flags) }).month.some((q) => q.id.endsWith(":alleger"));
+    expect([0, 5, 10].map(heavy)).toEqual([false, false, true]);
+  });
+  it("restent deux au plus", () => expect(ids({ profile: { ...aims, monthlyExpenses: 2_000 }, progress: at(12) })).toHaveLength(2));
 });

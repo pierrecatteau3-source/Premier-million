@@ -3,6 +3,7 @@ import { app } from "@/data/app";
 import { ownedFlags } from "@/data/progress";
 import { Store, useStore } from "@/data/store";
 import { isAwake } from "@/domain/achievements";
+import { CHAPTERS, stepOf } from "@/domain/chapters";
 import { toNext } from "@/domain/flags";
 import { plural } from "@/domain/format";
 import { YEARS } from "@/domain/future";
@@ -18,8 +19,8 @@ export const HOME = 0, THEATRE = 3, SIMULATION = ANALYSE;
 /** Les îles, dans l'ordre de la barre. */
 export const ISLANDS = [HOME, THEATRE, SIMULATION, VOLCAN];
 
-export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "house" | "quests" | "camp" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
-/** La fiche ouverte. `n` : le drapeau, la médaille ou la catégorie dont elle parle. */
+export type PanelId = "face" | "me" | "wardrobe" | "flag" | "world" | "chapter" | "house" | "quests" | "camp" | "time" | "whatIf" | "storm" | "medal" | "family" | "volcano";
+/** La fiche ouverte. `n` : le drapeau, le chapitre, la médaille ou la catégorie dont elle parle. */
 export interface Panel {
   id: PanelId;
   n: number;
@@ -51,6 +52,8 @@ export interface UiState {
   raised: boolean;
   /** Le voile tendu pendant que le décor change, aux couleurs du monde qui arrive */
   veil: Palier | null;
+  /** Le chapitre dont le film passe, sur tout l'écran. 0 : aucun, 4 : l'épilogue */
+  chapter: number;
   guest: Friend | null;
   /** Les indices demandés */
   hints: Record<number, boolean>;
@@ -79,6 +82,16 @@ export const nameOf = (p: Pick<Progress, "name">): string => p.name || NAMELESS;
 /** Les drapeaux dont le monde est déjà en place. Avant d'avoir un personnage, rien n'attend d'être fêté. */
 export const settled = ({ avatar: look, flags, cheered }: Progress): number => (look ? Math.min(flags, cheered) : flags);
 
+/** Ce qu'une quête finie a demandé, en deux mots. */
+function questName(what: string): string {
+  const pillar = PILLARS.indexOf(what as (typeof PILLARS)[number]);
+  if (pillar >= 0) return pillarName(pillar);
+  if (what === "pourquoi") return "Une vente expliquée";
+  if (what === "verser") return "Ton versement du mois";
+  if (what.startsWith("coussin")) return "Ton argent de côté";
+  return what.startsWith("repartition") ? "Ta répartition" : "Un placement moins lourd";
+}
+
 /** Tient ensemble l'écran et l'île en 3D : les gestes entrent ici, l'île et les fiches en sortent. */
 class Game extends Store<UiState> {
   readonly canvas = ref<HTMLCanvasElement>();
@@ -101,7 +114,7 @@ class Game extends Store<UiState> {
   private stops: (() => void)[] = [];
 
   constructor() {
-    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, guest: null, hints: {}, faces: {}, toast: -1, party: null });
+    super({ map: false, traveling: false, island: HOME, flat: false, ...PLAIN, slot: 0, film: false, planting: false, raised: false, veil: null, chapter: 0, guest: null, hints: {}, faces: {}, toast: -1, party: null });
   }
 
   /* ── Vie de l'île ── */
@@ -109,7 +122,7 @@ class Game extends Store<UiState> {
   mount(): void {
     const first = this.nobody;
     this.drawn = {};
-    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
+    this.set({ ...PLAIN, map: false, traveling: false, island: first ? THEATRE : HOME, film: false, planting: false, raised: false, veil: null, chapter: 0, guest: null, faces: {}, ...(first && { panel: { id: "face", n: 0 }, draft: { avatar: avatar(AVATAR), name: "" } }) });
     window.addEventListener("keydown", this.escape);
     this.stops = [app.subscribe(() => this.push()), this.subscribe(() => this.push()), nav.subscribe(() => this.push())];
     nav.celebrate((ids, quests) => this.celebrate(ids, quests));
@@ -163,7 +176,7 @@ class Game extends Store<UiState> {
     this.engine = null;
     this.sent = {};
     nav.celebrate(null);
-    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, guest: null };
+    this.state = { ...this.state, ...PLAIN, toast: -1, party: null, film: false, planting: false, veil: null, chapter: 0, guest: null };
     if (nav.state.busy) nav.set({ busy: false });
   }
 
@@ -237,7 +250,7 @@ class Game extends Store<UiState> {
 
   private push(): void {
     const s = this.state;
-    const busy = s.film || s.planting || !!s.veil || !!s.party || !!s.draft;
+    const busy = s.film || s.planting || !!s.veil || !!s.chapter || !!s.party || !!s.draft;
     const island = s.map ? MAP : s.island;
     if (nav.state.busy !== busy || nav.state.island !== island) return nav.set({ busy, island });
     if (s.flat) this.lay();
@@ -306,10 +319,10 @@ class Game extends Store<UiState> {
   }
 
   /* ── Voyages ── */
-  /** Rien ne se touche pendant un film, une fête ou un changement de décor. */
+  /** Rien ne se touche pendant un film, une fête, un changement de décor ou de chapitre. */
   private get locked(): boolean {
-    const { film, planting, veil } = this.state;
-    return film || planting || !!veil || this.nobody;
+    const { film, planting, veil, chapter } = this.state;
+    return film || planting || !!veil || !!chapter || this.nobody;
   }
 
   showMap(): void {
@@ -392,9 +405,10 @@ class Game extends Store<UiState> {
   }
 
   private escape = (e: KeyboardEvent): void => {
-    const { film, panel, draft, book, groups } = this.state;
+    const { film, chapter, panel, draft, book, groups } = this.state;
     if (e.key !== "Escape" || nav.state.dialog || book || groups) return;
     if (film) this.skipFilm();
+    else if (chapter) this.endChapter();
     else if (draft && !this.nobody) this.keep();
     else if (panel && !draft) this.close();
   };
@@ -524,7 +538,7 @@ class Game extends Store<UiState> {
   watch(): void {
     this.set({ panel: null });
     this.engine?.regarder(null);
-    if (this.engine?.filmer()) this.set({ film: true });
+    if (this.engine?.filmer("volcan")) this.set({ film: true });
     else this.wake();
   }
   skipFilm(): void {
@@ -566,7 +580,7 @@ class Game extends Store<UiState> {
     };
     const tell = (): void => {
       this.set({ planting: false });
-      this.open("world");
+      if (!this.turnPage()) this.open("world");
     };
     this.later("scene", () => {
       this.set({ raised: true });
@@ -578,8 +592,37 @@ class Game extends Store<UiState> {
     }, quick ? 0 : 900);
   }
 
+  /* ── Les chapitres ── */
+  /** Annonce le chapitre où on en est, une seule fois. */
+  private turnPage(): boolean {
+    const { progress } = app.state.facts;
+    const chapter = stepOf(settled(progress));
+    if (`chapitre:${chapter}` in progress.marks) return false;
+    this.tellChapter(chapter);
+    return true;
+  }
+  /** Son film : la caméra fait le tour de l'île pendant qu'il se raconte. */
+  private tellChapter(chapter: number): void {
+    this.engine?.regarder(null);
+    this.engine?.filmer("chapitre");
+    this.set({ panel: null, chapter });
+  }
+  /** Le même film, à la demande. */
+  playChapter(chapter: number): void {
+    this.goTo(HOME, () => this.tellChapter(chapter));
+  }
+  /** Il est lu : sa fiche prend la suite. */
+  endChapter(): void {
+    const { chapter } = this.state;
+    if (!chapter) return;
+    this.mark(`chapitre:${chapter}`);
+    this.skipFilm();
+    this.set({ chapter: 0 });
+    this.open(chapter > CHAPTERS.length ? "world" : "chapter", chapter);
+  }
+
   /* ── Fêtes ── */
-  /** Une chose à la fois : le réveil du volcan, un drapeau, puis les fêtes en attente. */
+  /** Une chose à la fois : le réveil du volcan, un drapeau, un chapitre, puis les fêtes en attente. */
   private flow(): void {
     const s = this.state;
     if (app.state.phase !== "ready" || nav.state.arriving || nav.state.dialog || s.traveling || s.book || s.groups || s.guest || s.draft || this.locked) return;
@@ -587,6 +630,8 @@ class Game extends Store<UiState> {
     const idle = !s.map && !s.panel && !s.storm && !s.time && s.toast < 0 && !s.party;
     if (idle && s.island === VOLCAN && isAwake(progress) && !("boussole" in progress.marks)) return this.watch();
     if (idle && s.island === HOME && progress.flags > progress.cheered) return this.plant();
+    /* Son visage est sur le chemin des chapitres : il se dessine d'abord */
+    if (idle && s.island === HOME && (this.drawn.me || !this.engine) && this.turnPage()) return;
     if (s.toast < 0) this.nextToast();
     if (!s.party) this.nextParty();
   }
@@ -601,8 +646,7 @@ class Game extends Store<UiState> {
     const { unlocked } = app.state.facts.progress;
     for (const q of quests) {
       const what = q.split(":")[1]!;
-      const pillar = PILLARS.indexOf(what as (typeof PILLARS)[number]);
-      this.celebrateWith("Quête finie", `${pillar >= 0 ? pillarName(pillar) : what === "pourquoi" ? "Une vente expliquée" : "Un placement moins lourd"} : 60 points de plus`, 3400);
+      this.celebrateWith("Quête finie", `${questName(what)} : 60 points de plus`, 3400);
     }
     /* Un import peut en faire gagner vingt d'un coup : on en montre trois, et on compte le reste */
     const fresh = ids.filter((id) => id !== "boussole").map((id) => PAR_ID[id]!);

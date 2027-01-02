@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useGame, type Panel, type PanelId } from "../game";
 import { room } from "../room";
 import { Camp } from "./Camp";
+import { ChapterCard } from "./Chapters";
 import { Editor } from "./Editor";
 import { FlagCard, WorldCard } from "./FlagCard";
 import { StormCard, TimeCard, WhatIf } from "./Future";
@@ -17,6 +18,7 @@ const CARDS: Record<PanelId, (panel: Panel) => ReactNode> = {
   wardrobe: () => <Wardrobe />,
   flag: ({ n }) => <FlagCard n={n} />,
   world: () => <WorldCard />,
+  chapter: ({ n }) => <ChapterCard n={n} />,
   house: () => <House />,
   quests: () => <QuestsCard />,
   camp: () => <Camp />,

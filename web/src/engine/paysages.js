@@ -10,9 +10,11 @@ import { palier } from './paliers.js';
 const COTE = 1.05, cote = (R, a, s) => R + COTE + 0.28 * Math.sin(2 * a + s) + 0.14 * Math.sin(5 * a + s * 2);
 Object.assign(Ile.prototype, {
   /* Dernière étape de la construction : le monde choisi se met en place */
-  paysage() { this.changerMonde(this.monde2.id, this.monde2.niveau, true); },
+  paysage() { this.changerMonde(this.monde2.id, this.monde2.niveau, true); const a = this.attend; this.attend = null; if (a) this.changerMonde(...a); },
   /* Change de monde ou de niveau, même en cours de route : les îles ne bougent pas, tout le reste si */
   changerMonde(id, niveau, debut) {
+    /* demandé trop tôt : ce sera fait dès que tout est construit */
+    if (!debut && !this.bati) { this.attend = [id, niveau]; return; }
     const m = palier(id, niveau); if (!debut && m === this.monde2) return; this.monde2 = m; const J = this.jour = m.jour;
     if (m.pose && !this.plages) this.batirPlages(); if (this.plages) this.plages.forEach((p) => { p.visible = !!m.pose; if (m.pose) p.material = this.sables[m.cle] || (this.sables[m.cle] = m.plage(this)); });
     if (m.eau && !this.mer) this.batirMer(); const M = this.mer; if (M) { [M.eau, ...M.coquilles].forEach((o) => { o.visible = !!m.eau; }); M.g.visible = !!m.voiles; M.pres.visible = !!m.eau; M.la = !!m.betes; if (m.eau) Object.entries(m.eau).forEach(([n, q]) => { const u = M.eau.material.uniforms[n]; if (Array.isArray(q)) u.value.set(...q); else u.value = q; }); }
@@ -26,7 +28,7 @@ Object.assign(Ile.prototype, {
     if (!this.bati) return; const m = this.monde2, cle = m.cle + this.place.map((p) => p.x.toFixed(1) + p.z.toFixed(1)).join(); if (this.dec && this.dec.cle === cle) return; clearTimeout(this.decT); if (this.dec && this.dec.m === m && !this.fixe) { this.decT = setTimeout(() => { if (!this.mort) this.batirDecor(cle); }, 260); return; } this.batirDecor(cle);
   },
   batirDecor(cle) {
-    if (this.dec) this.dec.tout.forEach((g) => this.defaire(g, 'decor')); const T = this.T, m = this.monde2, neuf = (pa) => { const g = new T.Group(); g.userData.vivant = true; pa.add(g); D.tout.push(g); return g; }, iles = {}, D = this.dec = { cle, m, tout: [], A: this.place[0], ile: (k) => iles[k] || (iles[k] = neuf(this.G[k])) }; D.g = neuf(this.sc); if (m.decor) m.decor(this, D); this.animerMonde(this.t, 0); if (this.fixe) this.lancer();
+    if (this.dec) this.dec.tout.forEach((g) => this.defaire(g, 'decor')); const T = this.T, m = this.monde2, neuf = (pa) => { const g = new T.Group(); g.userData.vivant = true; pa.add(g); D.tout.push(g); return g; }, iles = {}, D = this.dec = { cle, m, tout: [], A: this.place[0], ile: (k) => iles[k] || (iles[k] = neuf(this.G[k])) }; D.g = neuf(this.sc); if (m.decor) m.decor(this, D); this.relief = null; this.animerMonde(this.t, 0); if (this.fixe) this.lancer();
   },
   /* La hauteur du sol entre les îles */
   solPays(x, z) { return this.terre ? this.surSol(x, z) : this.monde2.sol0 ?? NIVEAU; },

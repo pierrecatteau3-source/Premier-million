@@ -12,7 +12,7 @@ const suggest = (values: PerPillar, patch: Partial<Profile>) => {
   const p = profile(patch);
   const l = ledger({ assets, movements });
   expect(l.pillars()).toEqual(values);
-  return actions(values, p, monthPlan({ profile: p }, l));
+  return actions(values, p, monthPlan({ profile: p }, l), 3);
 };
 const score = (values: PerPillar): number => risk(weights(values)).score;
 const TARGETS: PerPillar = [50, 10, 30, 10];
@@ -44,7 +44,7 @@ describe("quoi faire pour équilibrer", () => {
     expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS })).toEqual([]);
   });
   it("rappelle trois mois de dépenses de côté, si on connaît les dépenses", () => {
-    expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS, monthlyExpenses: 1000, emergencyFund: 1800 })).toEqual([{ type: "cushion", missing: 1200 }]);
+    expect(suggest([5000, 1000, 3000, 1000], { targetsChosen: true, targets: TARGETS, monthlyExpenses: 1000, emergencyFund: 1800 })).toEqual([{ type: "cushion", months: 3, missing: 1200 }]);
   });
-  it("ne dit rien d'un compte vide", () => expect(actions([0, 0, 0, 0], profile(), monthPlan({ profile: profile() }, ledger({})))).toEqual([]));
+  it("ne dit rien d'un compte vide", () => expect(actions([0, 0, 0, 0], profile(), monthPlan({ profile: profile() }, ledger({})), 3)).toEqual([]));
 });

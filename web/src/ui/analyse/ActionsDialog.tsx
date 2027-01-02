@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useApp } from "@/data/app";
 import { actions, type Action } from "@/domain/actions";
 import { weights } from "@/domain/analysis";
+import { chapterOf } from "@/domain/chapters";
 import { eur } from "@/domain/format";
 import { nav } from "../nav";
 import { Dialog } from "../parts/Dialog";
@@ -29,7 +30,7 @@ function words(action: Action, chosen: boolean, saving: number, now: number): { 
     case "move":
       return { title: `Passe ${eur(action.amount)} ${from(action.from)} vers ${pillarName(action.to)}`, text: `${chosen ? "Tu dépasses ta cible d'un côté, il en manque de l'autre." : "C'est le déplacement qui baisse le plus ton risque."} ${SOLD}`, when: "Risque" };
     case "cushion":
-      return { title: `Mets ${eur(action.missing)} de côté`, text: "De quoi tenir 3 mois de dépenses, sans devoir vendre au mauvais moment." };
+      return { title: `Mets ${eur(action.missing)} de côté`, text: `De quoi tenir ${action.months} mois de dépenses, sans devoir vendre au mauvais moment.` };
   }
 }
 
@@ -48,7 +49,7 @@ export function ActionsDialog({ onClose }: { onClose: () => void }) {
   const { facts, view } = useApp();
   const { pillars, riskScore } = view.context;
   const { targetsChosen, monthlySaving } = facts.profile;
-  const list = actions(pillars, facts.profile, view.plan);
+  const list = actions(pillars, facts.profile, view.plan, chapterOf(facts.progress.flags).aside);
   const share = weights(pillars);
   const main = heaviest(share);
   return (

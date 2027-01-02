@@ -52,8 +52,8 @@ export class Ile {
   reveiller(awake: boolean, instantly?: boolean): void;
   /** Place prise par un panneau, en pixels */
   caler(right: number, bottom: number): void;
-  /** Le film du volcan. false s'il ne peut pas être joué */
-  filmer(): boolean;
+  /** Un film : l'éruption, ou le tour de l'île qui ouvre un chapitre. false s'il ne peut pas être joué */
+  filmer(film: "volcan" | "chapitre"): boolean;
   couperFilm(): void;
   feuilleter(): void;
   eruption(strength: number): void;

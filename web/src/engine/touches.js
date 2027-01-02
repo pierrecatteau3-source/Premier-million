@@ -1,20 +1,8 @@
-import { ANALYSE, VOLCAN } from './scene.js';
-import { DEUX_PI, HASARD, lisser } from './rendu.js';
 import { Ile } from './ile.js';
 
-/* ───────── Ce qu'on touche sur les îles, et le film du volcan ─────────
+/* ───────── Ce qu'on touche sur les îles ─────────
    Une cible a un nom : « 0 », « 1 »… pour les repères d'une île, sinon « maison », « machine », « pio »… */
 const OR = 0xffd070;
-/* Le film du volcan : [seconde, œil, point visé], dans le repère de l'île. La première et la dernière vue sont calculées */
-const PLANS = [
-  [2.4, [3.9, 1.35, 14.2], [0, 2.25, -2.6]],
-  [3.9, [2.25, 1.05, 11.2], [0, 4.05, -2.6]],
-  [5.2, [-5.1, 3.3, 15.4], [0, 4.8, -2.6]],
-  [7.2, [-8.4, 9.6, 20.35], [0, 3.6, -2.6]],
-];
-const FIN = 9;
-const COUPS = [[1.1, 0.3], [2.1, 0.45], [2.9, 0.6], [3.5, 0.75], [4.1, 2.2], [4.4, 1.6], [4.9, 1.3], [5.5, 1.8], [6.2, 1.2], [6.9, 1.6], [7.7, 1.0]];
-
 Object.assign(Ile.prototype, {
   /* ── Cibles ── */
   /* Une matière dorée, plus vive sur les bords, posée par-dessus l'objet montré */
@@ -57,7 +45,7 @@ Object.assign(Ile.prototype, {
   /* La caméra s'approche d'une cible et la suit. Sans nom, elle revient */
   approcher(nom, serre) {
     const c = nom ? this.cible(this.actif, nom) : null; if (!c) { this.suivie = null; this.dezoomer(); return; }
-    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; if (this.fixe) this.lancer();
+    const u = c.zone.userData, h = u.h || 1.6, r = u.r || 1; this.suivie = c; this.serreV = serre || Math.max(0.34, Math.min(0.72, Math.max(h * 1.05, r * 2) / 4.4)); this.elan = 0; if (/^d\d/.test(nom)) this.montrerFace(c.zone); if (this.fixe) this.lancer();
   },
   /* Place prise par un panneau, en pixels, à droite et en bas : l'île se décale pour rester visible */
   caler(droite, bas) { this.calX = droite / 2; this.calY = bas / 2; if (this.neuve && this.t < 1) { this.decX = this.calX; this.decY = this.calY || (this.large ? 0 : this.h * -0.085); this.cadre = -1; } if (this.fixe) this.lancer(); },
@@ -83,20 +71,5 @@ Object.assign(Ile.prototype, {
   touches() {
     const T = this.T, P = this.pio.groupe, z = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 1.5, 10), this.mCible || (this.mCible = new T.MeshBasicMaterial({ visible: false }))), a = new T.Object3D(); z.position.y = 0.72; z.userData = { nom: 'pio', vivant: true, h: 1.5, r: 0.42 }; a.position.y = 1.62; P.add(z, a); this.cPio = { zone: z, ancre: a, aura: null };
     const A = this.anneau = new T.Group(), an = new T.Mesh(new T.TorusGeometry(1, 0.022, 8, 64), new T.MeshBasicMaterial({ color: OR, transparent: true, depthWrite: false })), d = new T.Mesh(new T.CircleGeometry(1.35, 40), new T.MeshBasicMaterial({ map: this.halo, color: OR, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); an.material.color.multiplyScalar(1.6); an.rotation.x = d.rotation.x = -Math.PI / 2; an.renderOrder = d.renderOrder = 4; A.add(an, d); A.visible = false; this.sc.add(A);
-  },
-
-  /* ── Le film du volcan : la caméra plonge, la terre gronde, puis tout saute ── */
-  filmer() {
-    if (this.film || !this.pret || this.fixe) return false; this.montrerCible(''); this.suivie = null; this.elan = 0; this.serre = this.serreV = 1; this.vers.set(0, 0, 0); this.versV.set(0, 0, 0); const o = this.cam.position.clone().add(this.place[this.actif]), c = this.vL.clone();
-    this.lieu = VOLCAN; this.tr = null; this.migrer(VOLCAN); const P = this.place[VOLCAN], L = this.vueDe(VOLCAN, this.vE), fin = this.vE.sub(P);
-    this.film = { t: 0, n: 0, l: [[0, o.sub(P).toArray(), c.sub(P).toArray()], ...PLANS, [FIN, [fin.x, fin.y + L * 0.45, fin.z + L * 0.88], fin.toArray()]] }; if (this.erup) this.erup.t = 60; return true;
-  },
-  couperFilm() { const F = this.film; if (F && F.t < 7.2) { F.t = 7.2; F.n = COUPS.length; } },
-  /* Une image du film : passe par chaque plan sans à-coup (courbe d'Hermite), secoue, et fait cracher le volcan */
-  tourner(dt) {
-    const F = this.film, l = F.l; F.t = Math.min(FIN, F.t + dt); while (F.n < COUPS.length && F.t >= COUPS[F.n][0]) this.eruption(COUPS[F.n++][1]);
-    let i = 0; while (i < l.length - 2 && F.t > l[i + 1][0]) i++; const a = l[i], b = l[i + 1], d = b[0] - a[0], u = (F.t - a[0]) / d, pente = (j, q, z) => { const p = l[j - 1], n = l[j + 1]; return p && n ? (n[q][z] - p[q][z]) / (n[0] - p[0]) : 0; }, h = (q, z) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[q][z] + (u3 - 2 * u2 + u) * d * pente(i, q, z) + (3 * u2 - 2 * u3) * b[q][z] + (u3 - u2) * d * pente(i + 1, q, z); };
-    const o = this.cam.position.set(h(1, 0), h(1, 1), h(1, 2)), L = this.regard.set(h(2, 0), h(2, 1), h(2, 2)), dist = o.distanceTo(L), gronde = lisser(1, 4, F.t) * lisser(8.4, 7, F.t) * 0.5 + (this.secousse || 0) * 0.9; this.reveiller(F.t > 3.2 || this.eveilV > 0.5); o.x += Math.sin(this.t * 47) * gronde * 0.09; o.y += Math.sin(this.t * 59 + 1) * gronde * 0.075; this.secousse = (this.secousse || 0) * Math.exp(-dt * 3); this.cam.lookAt(L); this.vL.copy(L).add(this.place[VOLCAN]); this.dReel = dist; this.carte = Math.max(0, Math.min(1, Math.log(dist / this.dist) / Math.log(this.dm / this.dist))); this.cadrer(); this.semer(dt);
-    if (F.t >= FIN) { this.film = null; this.carte = 0; if (this.erup) this.erup.t = 2.5; this.port.finFilm(); }
   },
 });

@@ -30,13 +30,13 @@ const islands = (worn: Set<string>): number => new Set(PLACES.filter((l) => l >=
 
 /**
  * Relit tout, puis note ce qui vient d'être gagné : quêtes, succès, points. Rien n'est jamais repris.
- * Rend les mêmes objets quand rien n'a changé, pour ne rien réécrire inutilement.
+ * Rend les mêmes objets quand rien n'a changé, pour ne rien réécrire inutilement. `before` : les faits juste avant.
  */
-export function settle(facts: Facts, market: Market, meta: Meta, today: string, priced: boolean): { facts: Facts; meta: Meta; view: View; won: string[]; quests: string[] } {
+export function settle(facts: Facts, market: Market, meta: Meta, today: string, priced: boolean, before: Facts = facts): { facts: Facts; meta: Meta; view: View; won: string[]; quests: string[] } {
   const ledger = new Ledger(facts, market, today);
   const plan = monthPlan(facts, ledger);
   const asked = questsOf(facts, ledger, plan);
-  const quests = finished(facts, ledger, asked, priced);
+  const quests = finished(facts, ledger, asked, priced, before);
   let progress = quests.length ? { ...facts.progress, quests: { ...facts.progress.quests, ...Object.fromEntries(quests.map((q) => [q, today])) } } : facts.progress;
 
   const worn = new Set(progress.worn);
@@ -56,7 +56,7 @@ export function settle(facts: Facts, market: Market, meta: Meta, today: string, 
   return {
     facts: progress === facts.progress ? facts : { ...facts, progress },
     meta: total === meta.pointsFloor ? meta : { ...meta, pointsFloor: total },
-    view: { ledger, context, plan, quests: asked, points: total, level: levelOf(total) },
+    view: { ledger, context, plan, quests: progress === facts.progress ? asked : questsOf({ ...facts, progress }, ledger, plan), points: total, level: levelOf(total) },
     won,
     quests,
   };
